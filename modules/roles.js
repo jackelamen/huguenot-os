@@ -77,13 +77,20 @@
     return out;
   }
 
+  /** Roles data for other modules (falls back to the v1 draft when the collections are empty). */
+  window.HHOS_ROLES = {
+    people() { const l = HHOS.store.list('roles_people'); return l.length ? l : PEOPLE; },
+    raci() { const l = HHOS.store.list('roles_raci'); return l.length ? l : RACI; },
+    signsOff(id) { return this.raci().filter((r) => has((r.codes || {})[id], 'A')); },
+  };
+
   HHOS.register({
     id: 'roles', label: 'Roles & duties', group: 'Company', order: 20, icon: 'roles',
     sample: { roles_people: PEOPLE, roles_raci: RACI },
     mount(el, ctx) {
       css();
       const { ui, store } = ctx; const e = ui.esc;
-      const state = { view: 'area', who: '', q: '', area: '' };
+      const state = ctx.params.id ? { view: 'person', who: ctx.params.id, q: '', area: '' } : { view: 'area', who: '', q: '', area: '' };
       const draw = () => {
         const sp = store.list('roles_people'); const sr = store.list('roles_raci');
         const ppl = sp.length ? sp : PEOPLE; const rows = sr.length ? sr : RACI;
