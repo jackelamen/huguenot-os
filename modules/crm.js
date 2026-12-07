@@ -242,7 +242,8 @@
             <div class="meta">${a.owner ? `<span>${esc(personName(a.owner))}</span>` : ''}${a.region ? `<span>${esc(a.region)}</span>` : ''}
             ${state.pipeline === 'opening' && a.openingDate ? `<span>Opens ${esc(a.openingDate)}</span>` : ''}
             ${num(s.won ? a.actualMonthly : a.expMonthly) ? `<span>${krw(s.won ? a.actualMonthly : a.expMonthly)}/mo</span>` : ''}</div>
-            ${a.nextAction ? `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>` : ''}`;
+            ${a.nextAction ? `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>` : ''}
+            ${(() => { const PB = window.HHOS_PLAYBOOKS; const r = PB && PB.runsFor('account', a.id).find((x) => x.status === 'open'); return r ? `<div style="margin-top:6px">${PB.chip(r)}</div>` : ''; })()}`;
           c.onclick = () => openRecord(a.id);
           c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', a.id); };
           col.appendChild(c);
@@ -263,9 +264,12 @@
       const to = p && p.stages.find((s) => s.id === stage);
       a.stage = stage;
       if (to && to.won && !a.tradeStart) a.tradeStart = today();
-      store.put('crm_accounts', a);
+      const saved = store.put('crm_accounts', a);
+      if (saved.stage !== stage) return; // not allowed: store.put already explained why
       logActivity({ accountId: id, type: 'stage', by: a.owner || '', text: `Stage: ${from ? from.label : '–'} → ${to ? to.label : stage}` });
       ui.toast && ui.toast(`${a.name} moved to ${to ? to.label : stage}`);
+      // A stage can start its checklist (e.g. Trading starts New account set-up), see modules/playbooks.js
+      if (window.HHOS_PLAYBOOKS) window.HHOS_PLAYBOOKS.onCrmStage(saved);
     }
 
     // ----- Accounts table -----
@@ -399,6 +403,9 @@
       tree.querySelectorAll('a[data-id]').forEach((l) => (l.onclick = () => openRecord(l.dataset.id)));
 
       const right = document.createElement('div'); right.style.display = 'flex'; right.style.flexDirection = 'column'; right.style.gap = '16px';
+      if (window.HHOS_PLAYBOOKS && (a.type === 'clinic' || window.HHOS_PLAYBOOKS.runsFor('account', a.id).length)) {
+        const pc = document.createElement('div'); window.HHOS_PLAYBOOKS.renderAccountCard(pc, a, !!(s && s.won)); right.appendChild(pc);
+      }
       const cs = L.contacts().filter((c) => c.accountId === a.id);
       const cc = document.createElement('div'); cc.className = 'card crm-sect';
       cc.innerHTML = `<h3><span>Contacts · ${cs.length}</span><button class="btn ghost" data-addc>+ Contact</button></h3>
@@ -457,6 +464,7 @@
         const saved = store.put('crm_accounts', a);
         if (!id) logActivity({ accountId: saved.id, type: 'note', by: a.owner, text: 'Account created' });
         else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '–'} → ${(stageOf(a) || {}).label || a.stage || '–'}` });
+        if ((!id || prevStage !== a.stage || prevPipe !== a.pipeline) && saved.stage === a.stage && window.HHOS_PLAYBOOKS) window.HHOS_PLAYBOOKS.onCrmStage(saved);
         if (!id) openRecord(saved.id);
       }, id ? { extra: { label: 'Delete account', onClick: () => {
         if (!confirm(`Delete ${a.name}? Its contacts and activity stay but lose the link.`)) return false;
@@ -481,7 +489,7 @@
       }, id ? { extra: { label: 'Delete contact', onClick: () => { if (!confirm(`Delete ${c.name}?`)) return false; store.remove('crm_contacts', id); } } } : {});
     }
 
-    const unsubs = ['crm_accounts', 'crm_contacts', 'crm_activities', 'crm_review'].map((coll) => store.on(coll, () => {
+    const unsubs = ['crm_accounts', 'crm_contacts', 'crm_activities', 'crm_review', 'pb_runs', 'tasks'].map((coll) => store.on(coll, () => {
       if (document.activeElement && root.contains(document.activeElement) && document.activeElement.matches('input,textarea') && document.activeElement.value) return; // don't clobber typing
       renderBody();
     }));

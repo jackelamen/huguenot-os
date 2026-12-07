@@ -445,7 +445,8 @@
     if (coll === 'activity') return !old && next.by === me() ? '' : 'The activity log cannot be edited.';
     if (coll === 'people') return old && old.id === me() ? '' : 'Only admins change the team list.';
     if (coll === 'teams') return 'Only admins change teams.';
-    if (!old) return next.assignee && next.assignee !== me() ? 'Giving work to someone else needs their acceptance.' : '';
+    // A checklist step (tasks.run) goes straight to its owner: the Roles chart already decided who does it (modules/playbooks.js).
+    if (!old) return next.assignee && next.assignee !== me() && !(coll === 'tasks' && next.run) ? 'Giving work to someone else needs their acceptance.' : '';
     const ch = changedKeys(old, next);
     if (!ch.length) return '';
     if (canEdit(old)) {
@@ -477,6 +478,7 @@
     if (coll !== 'tasks' || isAdmin() || !('assignee' in row)) return row;
     const to = row.assignee || '';
     if (!to || to === me() || (old && to === (old.assignee || ''))) return row;
+    if (!old && row.run) return row; // checklist steps are assigned by the Roles chart, not proposed
     if (old && (!canEdit(old) || old.proposedAssignee === me())) return row;
     return Object.assign({}, row, { assignee: old ? old.assignee || '' : '', proposedAssignee: to, proposedBy: me(), proposedAt: new Date().toISOString() });
   }

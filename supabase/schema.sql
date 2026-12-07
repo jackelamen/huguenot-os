@@ -155,6 +155,8 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
+    -- Checklist steps (tasks with a run id, modules/playbooks.js) go straight to the owner the Roles chart names.
+    if c = 'tasks' and coalesce(new.data ->> 'run', '') <> '' then return new; end if;
     if coalesce(new.data ->> 'assignee', '') not in ('', me) then
       raise exception 'Giving work to someone else needs their acceptance.' using errcode = '42501';
     end if;

@@ -236,6 +236,8 @@
     ['checked in {n}d ago', '{n}일 전 체크인'], ['checked in {n}h ago', '{n}시간 전 체크인'], ['checked in today', '오늘 체크인'], ['{n} people', '{n}명'], ['{n} invoices', '계산서 {n}건'],
     ['To confirm ({n})', '확인 필요 ({n})'], ['Check-in due on {n}', '체크인 필요 {n}'], ['{n} company objectives', '회사 목표 {n}개'], ['{n} company objective', '회사 목표 {n}개'],
     ['Target · {n}', '목표 · {n}'], ['Contacted · {n}', '접촉함 · {n}'], ['Negotiating terms · {n}', '조건 협상 · {n}'], ['Trading · {n}', '거래 중 · {n}'], ['Growing · {n}', '확대 · {n}'], ['Lost · {n}', '실패 · {n}'],
+    ['{a} started {b}: {n} steps are yours', '{a}님이 {b} 체크리스트를 시작했습니다. 내 단계 {n}개'], ['{a} started {b}: 1 step is yours', '{a}님이 {b} 체크리스트를 시작했습니다. 내 단계 1개'],
+    ['{b} is complete: all {n} steps done', '{b} 완료: {n}단계 모두 끝났습니다'], ['Set-up · {b}', '등록 · {b}'],
     ['{n} days left in Q{q} {y}', '{y}년 {q}분기 {n}일 남음'], ['December {y}', '{y}년 12월'], ['January {y}', '{y}년 1월'], ['February {y}', '{y}년 2월'], ['March {y}', '{y}년 3월'],
     ['April {y}', '{y}년 4월'], ['May {y}', '{y}년 5월'], ['June {y}', '{y}년 6월'], ['July {y}', '{y}년 7월'], ['August {y}', '{y}년 8월'], ['September {y}', '{y}년 9월'],
     ['October {y}', '{y}년 10월'], ['November {y}', '{y}년 11월'], ['Joins {n} Dec {y}', '{y}년 12월 {n}일 합류'], ['Sun · {x}', '일 · {x}'], ['Mon · {x}', '월 · {x}'],
