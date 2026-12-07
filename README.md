@@ -24,7 +24,7 @@ To share data across the team and turn on accounts:
 
 ### Accounts and access
 
-- People sign in with their email: the app sends a 6-digit code and a link. No passwords.
+- People sign in with Google, or with a 6-digit code emailed to them. No passwords. (Google needs the Google provider enabled in Supabase > Authentication > Providers.)
 - Anyone can request a code, but only emails on the **members** list can read or write anything. Row-level security in the database enforces this, not just the app.
 - Roles: **Admin** (everything, and manages who has access), **Member** (reads and edits all work), **Viewer** (read-only).
 - Admins add, change or switch off access in Settings > Sign-in access. Each email is linked to a person in Team, so tasks and records show the right name.

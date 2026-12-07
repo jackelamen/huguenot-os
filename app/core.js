@@ -502,7 +502,12 @@
     let email = '';
     try { email = localStorage.getItem(LS + '_email') || ''; } catch {}
     const step1 = () => {
-      authCard('<form id="f1"><div class="field"><label for="em">Work email</label><input type="email" id="em" required autocomplete="email" value="' + esc(email) + '"></div><button class="btn primary" style="width:100%;margin-top:14px">Send me a sign-in code</button><p class="muted small" id="msg" style="margin:12px 0 0">' + esc(note || 'We email you a 6-digit code and a link. No password needed. Only team members added by an admin can get in.') + '</p></form>');
+      authCard('<button type="button" class="btn" id="google" style="width:100%;min-height:44px;gap:10px"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button><div class="row muted small" style="margin:16px 0;flex-wrap:nowrap"><span style="flex:1;border-top:1px solid var(--line)"></span>or use an email code<span style="flex:1;border-top:1px solid var(--line)"></span></div><form id="f1"><div class="field"><label for="em">Work email</label><input type="email" id="em" required autocomplete="email" value="' + esc(email) + '"></div><button class="btn primary" style="width:100%;margin-top:14px">Send me a sign-in code</button><p class="muted small" id="msg" style="margin:12px 0 0">' + esc(note || 'Only team members added by an admin can get in.') + '</p></form>');
+      document.querySelector('#google').onclick = async (e) => {
+        e.target.disabled = true;
+        const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
+        if (error) { e.target.disabled = false; document.querySelector('#msg').textContent = 'Google sign-in failed: ' + error.message; }
+      };
       document.querySelector('#f1').onsubmit = async (e) => {
         e.preventDefault();
         email = document.querySelector('#em').value.trim().toLowerCase();
@@ -529,7 +534,7 @@
     step1();
   }
   function noAccessScreen(email) {
-    authCard('<h2 style="margin-bottom:8px">No access yet</h2><p>You are signed in as <b>' + esc(email) + '</b>, but this address is not on the Huguenot OS team list.</p><p class="muted small">Ask an admin to add it under Settings, Team. Then reload this page.</p><div class="row" style="margin-top:14px"><button class="btn primary" id="rl">Reload</button><button class="btn" id="so">Sign out</button></div>');
+    authCard('<h2 style="margin-bottom:8px">No access yet</h2><p>You are signed in as <b>' + esc(email) + '</b>, but this address is not on the Huguenot OS team list.</p><p class="muted small">Ask an admin to add it under Settings, Sign-in access. Then reload this page. If you used the wrong Google account, sign out and choose another.</p><div class="row" style="margin-top:14px"><button class="btn primary" id="rl">Reload</button><button class="btn" id="so">Sign out</button></div>');
     document.querySelector('#rl').onclick = () => location.reload();
     document.querySelector('#so').onclick = signOut;
   }
