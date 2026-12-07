@@ -184,6 +184,16 @@
     'unit': '단위', '₩, %, clinics': '₩, %, 의원', 'Extra key results': '추가 핵심 결과', 'Task for this objective': '이 목표의 작업', 'Supporting objective': '하위 목표',
     'Sprint 2 (active)': '스프린트 2 (진행 중)', 'Sprint 1 (active)': '스프린트 1 (진행 중)', 'Sprint 3 (active)': '스프린트 3 (진행 중)', '+ Add a task': '+ 작업 추가',
     'Nothing here yet. When someone assigns you work, asks you to take a task, comments on your work or changes it, you will see it here.': '아직 없습니다. 누군가 일을 맡기거나, 작업을 요청하거나, 내 작업에 댓글을 달거나 바꾸면 여기에 표시됩니다.',
+    // settings (profile and preferences)
+    'Your profile': '내 프로필', 'Edit profile': '프로필 편집', 'Preferences': '환경 설정', 'Language': '언어', 'Theme': '테마', 'No job title yet': '아직 직함 없음',
+    'Access for': '권한:', 'Add person': '사람 추가', 'Admin (demo)': '관리자 (데모)', 'Member (demo)': '멤버 (데모)', 'Admin: changes anything and manages access': '관리자: 모든 항목을 바꾸고 권한을 관리',
+    'Ask an admin to add someone.': '사람을 추가하려면 관리자에게 요청하세요.', 'Click again to delete everything': '한 번 더 누르면 모두 삭제됩니다', 'Could not load:': '불러올 수 없음:',
+    'Give someone access': '권한 주기', 'Viewer (read-only)': '열람자 (읽기 전용)', 'Loading…': '불러오는 중…',     'e.g. Minji Kim': '예: Minji Kim',
+    'As an admin you can change anything in the OS and manage the team.': '관리자는 OS의 모든 항목을 바꾸고 팀을 관리할 수 있습니다.',
+    'As a member you can edit your own work and propose changes to others.': '멤버는 자기 일을 편집하고 다른 사람에게 변경을 제안할 수 있습니다.',
+    'Everyone who can be assigned work. Add member creates the person and, with an email, lets them sign in.': '일을 맡을 수 있는 모든 사람입니다. 팀원 추가로 사람을 만들고, 이메일을 넣으면 로그인할 수 있습니다.',
+    'Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).': '데이터는 이 브라우저에만 저장됩니다. 다른 사람은 볼 수 없고 브라우저를 지우면 사라집니다. 팀과 공유하려면 Supabase를 연결하세요 (저장소의 README 참고).',
+    'you': '나',
   };
 
   // Text with numbers in it. {n}, {m}, {q}, {y} match a number; {x} matches an amount that starts
@@ -194,7 +204,7 @@
     ['{n}d overdue', '{n}일 지남'], ['just now', '방금'], ['{n}m ago', '{n}분 전'], ['{n}h ago', '{n}시간 전'], ['{n}d ago', '{n}일 전'],
     ['Check in on my {n} objectives', '내 목표 {n}개 체크인'], ['Check in on my {n} objective', '내 목표 {n}개 체크인'], ['on {n} objective', '목표 {n}개'], ['on {n} objectives', '목표 {n}개'],
     ['Working backwards from {x}', '{x}에서 거꾸로 계산'], ['{x} to go', '{x} 남음'], ['of {x}', '/ {x}'], ['{n} tasks added', '작업 {n}개 추가됨'], ['{n} task added', '작업 {n}개 추가됨'],
-    ['Q{q} {y}', '{y}년 {q}분기'], ['Add a task for {p}… (press Enter)', '{p} 작업 추가… (Enter)'], ['in #{p}', '#{p}'], ['Company objective owned by {p}', '회사 목표 · 담당 {p}'], ['Team objective owned by {p}', '팀 목표 · 담당 {p}'], ['Personal objective owned by {p}', '개인 목표 · 담당 {p}'],
+    ['Q{q} {y}', '{y}년 {q}분기'], ['Add a task for {p}… (press Enter)', '{p} 작업 추가… (Enter)'], ['in #{p}', '#{p}'], ['{n} records in {m} collections: {p}', '기록 {n}개, 컬렉션 {m}개: {p}'], ['Company objective owned by {p}', '회사 목표 · 담당 {p}'], ['Team objective owned by {p}', '팀 목표 · 담당 {p}'], ['Personal objective owned by {p}', '개인 목표 · 담당 {p}'],
     ['Current value for {p}', '{p} 현재값'], ['{n} of 2 to 4', '{n}개 / 2~4개'], ['target · now {x}', '목표 · 현재 {x}'], ['needed · now {x}', '필요 · 현재 {x}'], ['{n} due this week', '이번 주 마감 {n}'], ['{n} due', '마감 {n}'], ['target {x}', '목표 {x}'],
     ['Signs off {n} things', '승인 {n}건'], ['Signs off {n}', '승인 {n}'], ['Does {n}', '실무 {n}'], ['You sign off on {n} activities.', '내가 승인하는 활동 {n}개.'],
     ['{n}% done', '{n}% 완료'], ['{n}% done, {m}% expected by today', '{n}% 완료, 오늘 기준 {m}% 예상'], ['Where it should be today: {n}%', '오늘 있어야 할 위치: {n}%'],

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   HHOS.register({
-    id: 'settings', label: 'Settings', group: 'Admin', order: 90, icon: 'settings',
+    id: 'settings', label: 'Settings', group: 'You', order: 90, icon: 'settings',
     mount(el, ctx) {
       const { ui, store } = ctx; const e = ui.esc;
       const draw = () => {
@@ -21,10 +21,10 @@
             <p class="small muted" style="margin-bottom:0">${admin ? 'As an admin you can change anything in the OS and manage the team.' : 'You can change your own work. To give a task to someone else, assign it and they will be asked to accept. Admins can change anything.'}</p></div>
           <div class="card"><h2>Preferences</h2>
             <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-              <div class="field"><label>Language</label><select id="lang"><option value="en">English</option><option value="ko"${I && I.lang === 'ko' ? ' selected' : ''}>한국어</option></select></div>
+              <div class="field"><label>Language</label><select id="lang" data-no-i18n><option value="en">English</option><option value="ko"${I && I.lang === 'ko' ? ' selected' : ''}>한국어</option></select></div>
               <div class="field"><label>Theme</label><select id="theme">${[['', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}"${theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             </div>
-            <p class="small muted" style="margin-bottom:0">Notifications appear in the bell and your <a href="#inbox">Inbox</a>${unread ? ` (${unread} unread)` : ''}: when someone assigns you work, asks you to take a task, mentions you, comments on or changes your work.</p></div>
+            <p class="small muted" style="margin-bottom:0" data-no-i18n>${I && I.lang === 'ko' ? `누군가 일을 맡기거나, 작업을 요청하거나, 나를 언급하거나, 내 작업에 댓글을 달거나 바꾸면 종 아이콘과 <a href="#inbox">받은 알림</a>${unread ? ` (안 읽음 ${unread})` : ''}에 표시됩니다.` : `Notifications appear in the bell and your <a href="#inbox">Inbox</a>${unread ? ` (${unread} unread)` : ''}: when someone assigns you work, asks you to take a task, mentions you, comments on or changes your work.`}</p></div>
           <div class="card"><div class="card-head"><h2>Team</h2>${admin ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
             <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${admin ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
             <div class="scroll"><table class="tbl"><thead><tr><th></th><th>Name</th><th>Korean</th><th>Role</th>${admin ? '<th>Id</th>' : ''}</tr></thead><tbody>${ppl.map((p) => `<tr class="${admin || p.id === meId ? 'click' : ''}" data-p="${e(p.id)}"><td>${ui.avatar(p.id)}</td><td>${e(p.name)}${p.id === meId ? ' <span class="pill">you</span>' : ''}</td><td>${e(p.ko || '')}</td><td class="small">${e(p.role || '')}${p.note ? '<br><span class="muted">' + e(p.note) + '</span>' : ''}</td>${admin ? `<td class="small muted">${e(p.id)}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>
