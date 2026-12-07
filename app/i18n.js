@@ -21,6 +21,9 @@
     'Nothing: a top-level project': '없음: 최상위 프로젝트', 'part of, company, status, dates, colour': '상위 프로젝트, 회사, 상태, 날짜, 색상',
     'Show projects': '프로젝트 펼치기', 'Hide projects': '프로젝트 접기', 'Expand': '펼치기', 'Collapse': '접기', 'Company goals': '회사 목표',
     'Edit duties': '책임 편집', 'New activity': '새 업무',
+    'Lead (info received)': '리드 (정보 입수)', 'Opening prep': '개원 준비', 'Supply proposal': '공급 제안', 'Opened & trading': '개원 및 거래 중',
+    'Prospect': '잠재 파트너', 'In talks': '협의 중', 'Contract & rates': '계약 및 수수료', 'Signed': '계약 완료', 'Settling monthly': '월 정산 중', 'Ended': '종료',
+    'Digital check-up': '디지털 진단', 'Proposal': '제안', 'Contracted': '계약', 'In delivery': '진행 중',
     // teams
     'Teams': '팀', 'All teams': '전체 팀', 'No team': '팀 없음', 'New team': '새 팀', 'Create team': '팀 만들기', 'Same as its project': '프로젝트와 같은 팀', 'Whole company': '회사 전체',
     'Team projects': '팀 프로젝트', 'Team objectives': '팀 목표', 'Lead': '리더', 'People on this team': '이 팀의 사람', 'Nobody yet': '아직 없음', 'Team created': '팀을 만들었습니다', 'Team saved': '팀을 저장했습니다',

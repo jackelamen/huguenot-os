@@ -6,7 +6,9 @@
    Routes: #home (last lens used), #home/me, #home/project/<projectId>, #home/team, #home/company */
 (function () {
   'use strict';
-  const LENSES = [['me', 'Me'], ['project', 'Project'], ['team', 'Team'], ['company', 'Company']];
+  // The Team lens only shows while teams are on (config.teams); projects and Company cover a small team.
+  const ALL_LENSES = [['me', 'Me'], ['project', 'Project'], ['team', 'Team'], ['company', 'Company']];
+  const LENSES = ALL_LENSES.filter((l) => l[0] !== 'team' || (window.HHOS && HHOS.teams && HHOS.teams.enabled));
   const KEY = 'hhos._lens';
 
   function css() {
@@ -76,7 +78,7 @@
         const qNow = G ? G.currentPeriod() : '';
         const qi = G ? G.quarter(qNow) : null;
         const tasks = store.list('tasks');
-        const goals = store.list('goals').filter((g) => g.period === qNow);
+        const goals = store.list('goals').filter((g) => (G && G.isPast ? !G.isPast(g) : g.period === qNow));
         const tops = goals.filter((g) => !g.parentId || !goals.some((x) => x.id === g.parentId));
         const gp = (g) => (G ? G.goalPct(g) : 0);
         const hTag = (g) => { if (!G) return ''; const h = G.health(g); return `<span class="hd tone-${h.tone}">${e(h.label)}</span>`; };
