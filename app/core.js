@@ -270,6 +270,8 @@
 
   // ---------------------------------------------------------------- tasks (shared by every module)
   const POINTS = !!CFG.storyPoints;
+  // Sprints are optional (Jack, 7 Dec 2026): off by default so boards show every task. Sprint data is kept; set sprints: true in config.js to bring them back.
+  const SPRINTS = !!CFG.sprints;
   /** Weight of a task in progress bars: its story points when enabled, otherwise 1 (count tasks). */
   const taskWeight = (t) => (POINTS ? (t.points == null || t.points === '' ? 1 : Number(t.points)) : 1);
   const STATUSES = [['backlog', 'Backlog'], ['todo', 'To do'], ['doing', 'In progress'], ['review', 'Review'], ['done', 'Done']];
@@ -285,7 +287,7 @@
   function dueHtml(t) {
     if (!t.due) return '';
     const n = daysBetween(today(), t.due); const cls = t.status !== 'done' && n < 0 ? 'over' : n === 0 && t.status !== 'done' ? 'today' : '';
-    return '<span class="due ' + cls + '">' + esc(relDay(t.due)) + '</span>';
+    return '<span class="due ' + cls + '">' + esc(t.status === 'done' ? fmtDate(t.due) : relDay(t.due)) + '</span>';
   }
   function taskRow(t, opts) {
     opts = opts || {};
@@ -325,7 +327,7 @@
       '<details class="more"' + (moreOpen ? ' open' : '') + '><summary>More options <span class="muted">status, priority, sprint, team, goal</span></summary><div class="form">' +
       '<div class="field"><label>Status</label><select name="status">' + STATUSES.map(([v, l]) => '<option value="' + v + '"' + (t.status === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
       '<div class="field"><label>Priority</label><select name="priority">' + PRIOS.map(([v, l]) => '<option value="' + v + '"' + (t.priority === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
-      '<div class="field"><label>Sprint</label><select name="sprintId"><option value="">Backlog (no sprint)</option>' + sprints.filter((s) => s.status !== 'done' || s.id === t.sprintId).map((s) => '<option value="' + esc(s.id) + '"' + (s.id === t.sprintId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' +
+      (SPRINTS ?       '<div class="field"><label>Sprint</label><select name="sprintId"><option value="">Backlog (no sprint)</option>' + sprints.filter((s) => s.status !== 'done' || s.id === t.sprintId).map((s) => '<option value="' + esc(s.id) + '"' + (s.id === t.sprintId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' : '<input type="hidden" name="sprintId" value="' + esc(t.sprintId || '') + '">') +
       (POINTS ? '<div class="field"><label>Story points</label><input type="number" min="0" step="1" name="points" value="' + esc(t.points == null ? '' : t.points) + '"></div>' : '') +
       (teams.list().length ? '<div class="field"><label>Team</label><select name="teamId">' + teams.options(t.teamId, 'Same as its project') + '</select></div>' : '') +
       '<div class="field"><label>Supports goal</label><select name="goalId"><option value="">None</option>' + goals.map((g) => '<option value="' + esc(g.id) + '"' + (g.id === t.goalId ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></div>' +
@@ -363,7 +365,7 @@
         const showHint = () => { hint.textContent = !isAdmin() && as.value && as.value !== me() && as.value !== (t.assignee || '') ? personName(as.value, true) + (t.id && t.assignee ? ' will be asked to accept. Until then it stays with ' + personName(t.assignee, true) + '.' : ' will be asked to accept. Until they do, it has no assignee.') : ''; };
         as.addEventListener('change', showHint); showHint();
         const ps = form.querySelector('[name=projectId]'), ss = form.querySelector('[name=sprintId]');
-        ps.onchange = () => { const list = store.list('sprints').filter((s) => s.projectId === ps.value && s.status !== 'done'); ss.innerHTML = '<option value="">Backlog (no sprint)</option>' + list.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join(''); };
+        if (SPRINTS) ps.onchange = () => { const list = store.list('sprints').filter((s) => s.projectId === ps.value && s.status !== 'done'); ss.innerHTML = '<option value="">Backlog (no sprint)</option>' + list.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join(''); };
         form.querySelectorAll('a[data-x]').forEach((a) => a.addEventListener('click', () => setTimeout(() => document.querySelector('.overlay')?.remove(), 0)));
       },
     });
@@ -772,7 +774,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
-  const ui = { points: POINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
+  const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
     canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
 

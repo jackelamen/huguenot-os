@@ -206,7 +206,7 @@
     'More options': '추가 옵션', 'status, priority, sprint, team, goal': '상태, 우선순위, 스프린트, 팀, 목표', 'team, company, status, dates, colour': '팀, 회사, 상태, 날짜, 색상',
     'team, level, what it supports': '팀, 수준, 상위 목표', 'Notes, links, what done looks like': '메모, 링크, 완료 기준', 'What done looks like': '완료 기준', 'Made from the name': '이름으로 자동 생성',
     'Agenda filled in': '안건 자동 작성', 'Create tasks from action items': '실행 항목으로 작업 만들기', 'Pick a meeting on the left, or press New meeting.': '왼쪽에서 회의를 고르거나 새 회의를 누르세요.',
-    'Delete one section': '섹션 하나 삭제', 'Hide notes': '메모 숨기기',
+    'Delete one section': '섹션 하나 삭제', 'Hide notes': '메모 숨기기', 'status, priority, team, goal': '상태, 우선순위, 팀, 목표', 'Open tasks': '진행 중인 작업',
   };
 
   // Text with numbers or names in it. {n}, {m}, {q}, {y} match a number; {x} matches an amount that starts

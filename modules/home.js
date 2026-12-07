@@ -156,7 +156,7 @@
           const picker = projects.length ? `<select id="pick" style="width:auto;margin-bottom:16px" aria-label="Project">${projects.map((x) => `<option value="${e(x.id)}"${x.id === id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>` : '';
           if (!p) return head('Project', 'No open projects.') + '<div class="empty">No open projects. <a href="#projects">Create one in Projects</a>.</div>';
           const ts = tasks.filter((t) => t.projectId === p.id);
-          const sp = store.list('sprints').find((s) => s.projectId === p.id && s.status === 'active');
+          const sp = (ui.sprints ? store.list('sprints') : []).find((s) => s.projectId === p.id && s.status === 'active');
           const spT = sp ? ts.filter((t) => t.sprintId === sp.id) : [];
           const pts = (t) => ui.taskWeight(t);
           const spPct = spT.length ? Math.round((spT.filter((t) => t.status === 'done').reduce((a, t) => a + pts(t), 0) / spT.reduce((a, t) => a + pts(t), 0)) * 100) : 0;
@@ -168,7 +168,7 @@
             <div class="kpis figs">
               <div class="kpi"><div class="v">${ts.length ? Math.round((done / ts.length) * 100) : 0}%</div><div class="l">Tasks done (${done} of ${ts.length})</div></div>
               <div class="kpi ${lateT.length ? 'bad' : ''}"><div class="v">${lateT.length}</div><div class="l">Late tasks</div></div>
-              <div class="kpi"><div class="v">${sp ? spPct + '%' : '–'}</div><div class="l">${sp ? e(sp.name) + ', ' + Math.max(0, ui.daysBetween(T, sp.end)) + ' days left' : 'No sprint running'}</div></div>
+              ${ui.sprints ? `<div class="kpi"><div class="v">${sp ? spPct + '%' : '–'}</div><div class="l">${sp ? e(sp.name) + ', ' + Math.max(0, ui.daysBetween(T, sp.end)) + ' days left' : 'No sprint running'}</div></div>` : `<div class="kpi"><div class="v">${ts.filter(open).length}</div><div class="l">Open tasks</div></div>`}
               <div class="kpi"><div class="v">${people.length}</div><div class="l">People with open work</div></div>
             </div>
             <div class="home-grid"><div class="stack">

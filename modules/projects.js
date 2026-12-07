@@ -15,7 +15,7 @@
 .prj-card:hover{border-color:var(--muted)}
 .prj-card .k{font-size:12px;color:var(--muted)}
 .prj-sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
-.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(180px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .col{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:200px;display:flex;flex-direction:column;gap:8px}
 .col.over{outline:2px dashed var(--accent);outline-offset:-4px}
 .col-h{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 4px 4px;letter-spacing:.02em}
@@ -38,6 +38,9 @@
     document.head.appendChild(s);
   }
 
+  // Sprints are optional (config.sprints). Off: every view sees no sprints and boards show all tasks.
+  const sprintList = (store) => (HHOS.ui.sprints ? store.list('sprints') : []);
+
   function projectModal(ctx, p) {
     const { ui, store } = ctx; const e = ui.esc;
     p = p || { status: 'active', company: 'healthcare', owner: ctx.me, start: ui.today(), color: ['#2f6fb0', '#2f8a5f', '#a8781c', '#b5473a', '#6f4fa0', '#12808a', '#b0476f'][store.list('projects').length % 7] };
@@ -56,18 +59,18 @@
         <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
         <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#173849')}" style="min-height:40px;padding:2px"></div>
         <div class="field"><label>Short key</label><input name="key" maxlength="6" placeholder="Made from the name" value="${e(p.key || '')}"></div>
-        <div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>
+        ${ui.sprints ? `<div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>` : ''}
         </div></details>
       </div>`,
       onSave(f) { const d = ui.formData(f); if (!d.name) return false; if (!d.key) d.key = d.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'PRJ'; const saved = store.put('projects', Object.assign({}, p, d)); ui.toast('Project saved'); if (!p.id) ui.go('projects/' + saved.id); },
-      onDelete: p.id ? () => { store.list('tasks').filter((t) => t.projectId === p.id).forEach((t) => store.put('tasks', { id: t.id, projectId: '', sprintId: '' })); store.list('sprints').filter((s) => s.projectId === p.id).forEach((s) => store.remove('sprints', s.id)); store.remove('projects', p.id); ui.go('projects'); } : null,
+      onDelete: p.id ? () => { store.list('tasks').filter((t) => t.projectId === p.id).forEach((t) => store.put('tasks', { id: t.id, projectId: '', sprintId: '' })); sprintList(store).filter((s) => s.projectId === p.id).forEach((s) => store.remove('sprints', s.id)); store.remove('projects', p.id); ui.go('projects'); } : null,
     });
   }
 
   function sprintModal(ctx, project, s) {
     const { ui, store } = ctx; const e = ui.esc;
-    const n = store.list('sprints').filter((x) => x.projectId === project.id).length + 1;
-    const last = store.list('sprints').filter((x) => x.projectId === project.id).sort((a, b) => (b.end || '').localeCompare(a.end || ''))[0];
+    const n = sprintList(store).filter((x) => x.projectId === project.id).length + 1;
+    const last = sprintList(store).filter((x) => x.projectId === project.id).sort((a, b) => (b.end || '').localeCompare(a.end || ''))[0];
     const start = last && last.end ? ui.addDays(last.end, 1) : ui.today();
     s = s || { projectId: project.id, name: 'Sprint ' + n, start, end: ui.addDays(start, (project.sprintDays || 14) - 1), status: 'planned' };
     ui.modal({
@@ -105,14 +108,14 @@
         <button class="btn primary" id="np">${ui.icon('plus', 16)} New project</button></div>
         ${ps.length ? '<div class="prj-cards">' + ps.map((p) => {
           const ts = store.list('tasks').filter((t) => t.projectId === p.id);
-          const pr = progress(ts); const sp = store.list('sprints').find((s) => s.projectId === p.id && s.status === 'active');
+          const pr = progress(ts); const sp = sprintList(store).find((s) => s.projectId === p.id && s.status === 'active');
           const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
           const open = ts.filter((t) => t.status !== 'done').length;
           return `<a class="prj-card" href="#projects/${e(p.id)}"><div class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')}"></span><h3 style="flex:1">${e(p.name)}</h3>${ui.avatar(p.owner)}</div>
             <div class="row small"><span class="pill ${st[2]}">${st[1]}</span><span class="muted">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}</span></div>
             <div><div class="row small" style="justify-content:space-between"><span class="muted">${open} open · ${ts.length - open} done</span><b>${pr.pct}%</b></div><div class="bar ok" style="margin-top:4px"><i style="width:${pr.pct}%"></i></div></div>
             ${p.goalId && store.get('goals', p.goalId) ? `<div class="small" style="display:flex;gap:6px;align-items:flex-start">${ui.icon('target', 14)}<span>${e(store.get('goals', p.goalId).title)}</span></div>` : ''}
-            <div class="small muted">${sp ? 'Sprint: ' + e(sp.name) + ' · ends ' + e(ui.fmtDate(sp.end)) : 'No active sprint'}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</div></a>`;
+            <div class="small muted">${sp ? 'Sprint: ' + e(sp.name) + ' · ends ' + e(ui.fmtDate(sp.end)) + (p.due ? ' · ' : '') : ui.sprints ? 'No active sprint' + (p.due ? ' · ' : '') : ''}${p.due ? 'target ' + e(ui.fmtDate(p.due)) : ''}</div></a>`;
         }).join('') + '</div>' : '<div class="empty">No projects yet. Create one to start a board.</div>'}`;
       el.querySelector('#np').onclick = () => projectModal(ctx, null);
       el.querySelector('#pf').onchange = (ev) => { state.filter = ev.target.value; draw(); };
@@ -124,13 +127,13 @@
   // ------------------------------------------------------------- one project
   function viewProject(el, ctx, id) {
     const { ui, store } = ctx; const e = ui.esc;
-    const state = { tab: ctx.params.sub || 'board', sprint: null, assignee: '' };
+    const state = { tab: ctx.params.sub === 'sprints' && !ui.sprints ? 'board' : ctx.params.sub || 'board', sprint: null, assignee: '' };
     let dragId = null;
 
     function draw() {
       const p = store.get('projects', id);
       if (!p) { el.innerHTML = '<div class="empty">Project not found. <a href="#projects">Back to projects</a></div>'; return; }
-      const sprints = store.list('sprints').filter((s) => s.projectId === id).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+      const sprints = sprintList(store).filter((s) => s.projectId === id).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
       const active = sprints.find((s) => s.status === 'active');
       if (state.sprint === null) state.sprint = active ? active.id : 'all';
       const all = store.list('tasks').filter((t) => t.projectId === id);
@@ -138,7 +141,7 @@
       el.innerHTML = `<div class="page-head"><div>${(() => { const gl = p.goalId ? store.get('goals', p.goalId) : null; return `<nav class="crumbs" aria-label="Where this sits">${gl ? `<a href="#goals">Goals</a><span>/</span><a href="#goals/${e(gl.id)}" title="The objective this project drives">${e(gl.title)}</a><span>/</span>` : ''}<a href="#projects">Projects</a><span>/</span></nav>`; })()}<h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
         <p class="row small" style="margin-top:6px"><span class="pill ${st[2]}">${st[1]}</span>${ui.avatar(p.owner)} ${e(ui.personName(p.owner))}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</p></div>
         <button class="btn" id="ep">Edit project</button><button class="btn primary" id="nt">${ui.icon('plus', 16)} Add task</button></div>
-        <div class="tabs">${[['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List'], ['overview', 'Overview']].map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="tabs">${[['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List'], ['overview', 'Overview']].filter(([v]) => v !== 'sprints' || ui.sprints).map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div id="pb"></div>`;
       el.querySelector('#ep').onclick = () => projectModal(ctx, p);
       el.querySelector('#nt').onclick = () => ui.taskModal(null, { projectId: id, sprintId: state.sprint && state.sprint !== 'all' ? state.sprint : '' });
@@ -157,7 +160,7 @@
       const sp = sprints.find((s) => s.id === state.sprint);
       const pr = progress(tasks);
       pb.innerHTML = `<div class="row" style="margin-bottom:12px">
-        <select id="ss" style="width:auto">${sprints.filter((s) => s.status !== 'done').map((s) => `<option value="${e(s.id)}"${s.id === state.sprint ? ' selected' : ''}>${e(s.name)}${s.status === 'active' ? ' (active)' : ''}</option>`).join('')}<option value="all"${state.sprint === 'all' ? ' selected' : ''}>All tasks</option></select>
+        ${ui.sprints ? '' : '<!--'}<select id="ss" style="width:auto">${sprints.filter((s) => s.status !== 'done').map((s) => `<option value="${e(s.id)}"${s.id === state.sprint ? ' selected' : ''}>${e(s.name)}${s.status === 'active' ? ' (active)' : ''}</option>`).join('')}<option value="all"${state.sprint === 'all' ? ' selected' : ''}>All tasks</option></select>${ui.sprints ? '' : '-->'}
         <select id="sa" style="width:auto"><option value="">Everyone</option>${ctx.people.map((x) => `<option value="${e(x.id)}"${state.assignee === x.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>
         ${sp ? `<span class="small muted">${e(ui.fmtDate(sp.start))} to ${e(ui.fmtDate(sp.end))} · ${Math.max(0, ui.daysBetween(ui.today(), sp.end))} days left · ${pr.done}/${pr.total} ${ui.points ? 'pts' : 'tasks done'}</span><div class="bar ok" style="width:140px"><i style="width:${pr.pct}%"></i></div>` : ''}
         ${sp && sp.goal ? `<span class="small" style="flex-basis:100%"><b>Sprint goal:</b> ${e(sp.goal)}</span>` : ''}</div>
@@ -167,7 +170,7 @@
             ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${ui.points && t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
             ${s === 'todo' || s === 'backlog' ? `<form class="qa" data-qa="${s}"><input placeholder="+ Add a task" aria-label="Quick add task"></form>` : ''}</div>`;
         }).join('')}</div>`;
-      pb.querySelector('#ss').onchange = (ev) => { state.sprint = ev.target.value; draw(); };
+      const ssel = pb.querySelector('#ss'); if (ssel) ssel.onchange = (ev) => { state.sprint = ev.target.value; draw(); };
       pb.querySelector('#sa').onchange = (ev) => { state.assignee = ev.target.value; draw(); };
       pb.querySelectorAll('.kc').forEach((c) => {
         c.onclick = () => ui.taskModal(store.get('tasks', c.dataset.id));

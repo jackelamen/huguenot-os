@@ -8,4 +8,6 @@ window.HHOS_CONFIG = {
   supabaseAnonKey: 'sb_publishable_iBiiER9BzKbprnRAAXhKsQ_dbnv88qO',
   // Story points on tasks. Off: hidden everywhere and progress counts tasks. Data is kept.
   storyPoints: false,
+  // Sprints (agile time-boxes) on projects. Off: boards show every open task, no Sprints tab or sprint field. Data is kept.
+  sprints: false,
 };
