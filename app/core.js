@@ -611,12 +611,14 @@
     const state = opts.state || {};
     if (state.person == null) state.person = opts.person || '';
     if (state.project == null) state.project = opts.project || '';
+    if (state.team == null) state.team = opts.team || '';
     if (state.limit == null) state.limit = opts.limit || 30;
     const draw = () => {
       const projects = store.list('projects');
       let rows = store.list('activity').slice();
       if (state.person) rows = rows.filter((a) => a.by === state.person || a.target === state.person);
       if (state.project) rows = rows.filter((a) => a.projectId === state.project);
+      if (state.team) rows = rows.filter((a) => { const p = a.projectId ? store.get('projects', a.projectId) : null; if (p && p.teamId === state.team) return true; return teams.of(a.coll, store.get(a.coll, a.rid)) === state.team; });
       rows.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
       const more = rows.length > state.limit; rows = rows.slice(0, state.limit);
       let day = '';

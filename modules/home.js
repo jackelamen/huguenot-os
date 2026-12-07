@@ -75,8 +75,8 @@
         const T = ui.today(); const me = ctx.me;
         const qNow = G ? G.currentPeriod() : '';
         const qi = G ? G.quarter(qNow) : null;
-        const tasks = store.list('tasks'); const allTasks = tasks;
-        const goals = store.list('goals').filter((g) => g.period === qNow); const allGoals = goals;
+        const tasks = store.list('tasks');
+        const goals = store.list('goals').filter((g) => g.period === qNow);
         const tops = goals.filter((g) => !g.parentId || !goals.some((x) => x.id === g.parentId));
         const gp = (g) => (G ? G.goalPct(g) : 0);
         const hTag = (g) => { if (!G) return ''; const h = G.health(g); return `<span class="hd tone-${h.tone}">${e(h.label)}</span>`; };
@@ -184,44 +184,25 @@
 
         // ------------------------------------------------ Team
         function teamLens() {
-          // Which team: #home/team/<teamId|all>, else the last one picked, else my first team.
-          const TM = HHOS.teams; const allTeams = TM.list(); const admin = HHOS.isAdmin();
-          const myTeams = admin ? allTeams : TM.mine(me);
-          let tid = ctx.params.sub || ''; try { if (!tid) tid = localStorage.getItem('hhos._team') || ''; } catch {}
-          if (!(tid === 'all' && admin) && !myTeams.some((t) => t.id === tid)) tid = allTeams.length ? (myTeams[0] ? myTeams[0].id : '') : 'all';
-          if (!allTeams.length) tid = 'all';
-          try { if (tid) localStorage.setItem('hhos._team', tid); } catch {}
-          const team = tid !== 'all' ? TM.get(tid) : null;
-          if (allTeams.length && !team && tid !== 'all') return head('Team', 'You are not on a team yet.') + `<div class="empty">Ask an admin to add you to a team in <a href="#settings">Settings</a>. Until then, Company shows the whole picture.</div>`;
-          const inTeam = (coll, row) => !team || TM.of(coll, row) === team.id;
-          const people = team ? ctx.people.filter((x) => (team.members || []).includes(x.id)) : ctx.people;
-          const tasks = allTasks.filter((t) => inTeam('tasks', t));
-          const goals = allGoals.filter((g) => inTeam('goals', g));
-          const projects = store.list('projects').filter((p) => p.status !== 'done' && inTeam('projects', p));
-          const switcher = allTeams.length ? `<nav class="lens tswitch" aria-label="Team" style="margin-bottom:16px">${myTeams.map((t) => `<a href="#home/team/${e(t.id)}" class="${t.id === tid ? 'on' : ''}"><i class="pdot" style="background:${e(t.color || 'var(--muted)')};margin-right:6px"></i>${e(t.name)}</a>`).join('')}${admin ? `<a href="#home/team/all" class="${tid === 'all' ? 'on' : ''}">All teams</a>` : ''}</nav>` : '';
           const R = window.HHOS_ROLES;
           const raci = R ? R.raci() : [];
           const rp = R ? R.people() : [];
           const signs = (id) => (R ? R.signsOff(id).length : 0);
-          const rows = people.map((x) => {
+          const rows = ctx.people.map((x) => {
             const mine = tasks.filter((t) => t.assignee === x.id && open(t));
             const lt = mine.filter(late).length; const wk = mine.filter((t) => t.due && t.due >= T && t.due <= ui.addDays(T, 7)).length;
             const own = goals.filter((g) => g.owner === x.id);
             const due = G ? own.filter(G.checkinDue).length : 0;
             const status = (rp.find((r) => r.id === x.id) || {}).status || x.note || '';
-            const max = Math.max(8, ...people.map((y) => tasks.filter((t) => t.assignee === y.id && open(t)).length));
+            const max = Math.max(8, ...ctx.people.map((y) => tasks.filter((t) => t.assignee === y.id && open(t)).length));
             const w = (n) => (n / max) * 100;
             return `<div class="tm"><a class="who" href="#tasks/${e(x.id)}">${ui.avatar(x.id, 'lg')}<span><b>${e(x.name)}</b><small>${e(x.role || '')}${status && !/^active$/i.test(status) ? ' · ' + e(status) : ''}</small></span></a>
               <div><div class="small"><b>${mine.length}</b> open · <span class="${lt ? 'tone-bad' : 'muted'}">${lt} late</span> · <span class="muted">${wk} due this week</span></div><div class="load" role="img" aria-label="${mine.length} open tasks, ${lt} late"><i style="width:${w(lt)}%;background:var(--bad)"></i><i style="width:${w(mine.length - lt)}%;background:var(--ink);opacity:.55"></i></div></div>
               <div>${own.length ? `<ul>${own.map((g) => `<li><span><a href="#goals/${e(g.id)}">${e(g.title)}</a></span>${hTag(g)}</li>`).join('')}</ul>` : '<span class="small muted">No objectives this quarter</span>'}${due ? `<div class="small tone-warn" style="margin-top:4px">Check-in due on ${due}</div>` : ''}</div>
               <div class="small">${raci.length ? `<a href="#roles/${e(x.id)}">Signs off ${signs(x.id)} things</a>` : '<a href="#roles">Roles & duties</a>'}</div></div>`;
           });
-          const projRows = projects.map((p) => { const ts = tasks.filter((t) => t.projectId === p.id); const pct = ts.length ? Math.round((ts.filter((t) => t.status === 'done').length / ts.length) * 100) : 0; const lt = ts.filter(late).length; return `<a class="sp-row" href="#home/project/${e(p.id)}"><div><b>${e(p.name)}</b><div class="small muted">${e(ui.personName(p.owner, true))}${lt ? ` · <span class="tone-bad">${lt} late</span>` : ''}</div></div><div class="bar"><i style="width:${pct}%"></i></div><b class="small" style="text-align:right">${pct}%</b></a>`; }).join('');
-          const goalRows = goals.filter((g) => !g.parentId || !goals.some((x) => x.id === g.parentId)).map(goalRow).join('');
-          return head(team ? e(team.name) : 'All teams', `${people.length} people · <b>${tasks.filter(open).length}</b> open tasks${tasks.filter(late).length ? ` · <span class="bad">${tasks.filter(late).length} late</span>` : ''}${team && team.lead ? ' · led by ' + e(ui.personName(team.lead, true)) : ''}`) + switcher + `
-            <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px"><div class="tm tm-h"><span>Person</span><span>Workload${team ? ' in this team' : ''}</span><span>Objectives owned, ${e(qi ? qi.label : '')}</span><span>Roles</span></div>${rows.join('') || '<div class="empty" style="border:0">Nobody on this team yet.</div>'}</div>
-            ${allTeams.length ? `<div class="home-grid"><div class="card"><div class="card-head"><h2>${team ? 'Team projects' : 'Projects'}</h2><a class="btn sm ghost" href="#projects">Projects</a></div>${projRows || '<div class="empty">No open projects for this team. Set the team in a project’s settings.</div>'}</div>
-              <div class="card"><div class="card-head"><h2>${team ? 'Team objectives' : 'Objectives'}</h2><a class="btn sm ghost" href="#goals">Goals</a></div>${goalRows || '<div class="empty">No objectives for this team this quarter. Set the team when you create or edit an objective.</div>'}</div></div>` : ''}`;
+          return head('Team', `${ctx.people.length} people · <b>${tasks.filter(open).length}</b> open tasks${tasks.filter(late).length ? ` · <span class="bad">${tasks.filter(late).length} late</span>` : ''}`) + `
+            <div class="card" style="padding:0;overflow:hidden"><div class="tm tm-h"><span>Person</span><span>Workload</span><span>Objectives owned, ${e(qi ? qi.label : '')}</span><span>Roles</span></div>${rows.join('')}</div>`;
         }
 
         // ------------------------------------------------ Company
@@ -251,7 +232,7 @@
                 ${(() => { const list = G ? goals.map((g) => [g, G.health(g)]).filter(([g, h]) => h.key === 'off' || h.key === 'risk' || G.checkinDue(g)) : []; return list.length ? list.map(([g, h]) => `<a class="prow" href="#goals/${e(g.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${e(g.title)}</b><span class="small muted" style="display:block">${e(ui.personName(g.owner, true))}${G.checkinDue(g) ? ' · check-in due' : ''}</span></span>${h.key === 'off' || h.key === 'risk' ? hTag(g) : '<span></span>'}</a>`).join('') : '<div class="empty">Every objective is on track and checked in.</div>'; })()}</div></div></div>`;
         }
       };
-      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people', 'teams'], draw);
+      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people'], draw);
       return () => { off(); if (feedOff) feedOff(); };
     },
   });
