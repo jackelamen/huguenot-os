@@ -78,6 +78,7 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[₩,\s]/g, '')); return isNaN(n) ? null : n; };
   const personName = (id) => { const p = people.find((x) => x.id === id); return p ? (p.ko || p.name) : id || ''; };
+  const tr = (en, k) => (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && k != null ? k : en);
   const typeLabel = (t) => (TYPES.find((x) => x[0] === t) || [t, t])[1];
   const stageOf = (a) => { const p = PIPELINES[a.pipeline]; return p && p.stages.find((s) => s.id === a.stage); };
   // An account's place in one pipeline: {stage, st, owner, value, pkg} or null.
@@ -98,30 +99,65 @@
     if (document.getElementById('crm-css')) return;
     const s = document.createElement('style'); s.id = 'crm-css';
     s.textContent = `
-.crm{display:flex;flex-direction:column;gap:16px;min-height:100%}
-.crm-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.crm-top h2{margin:0;font:600 30px/1.1 var(--display);margin-right:auto}
-.crm-top .crm-q{width:auto;flex:0 1 300px;min-width:180px}
-@media(max-width:600px){.crm-top .crm-q{flex:1 1 100%;order:3}}
-.crm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.crm-tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;color:var(--muted);font:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
-.crm-tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
-.crm-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
-.crm-kpi{padding:12px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.crm{display:flex;flex-direction:column;gap:20px;min-height:100%}
+.crm-top{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.crm-title{margin-right:auto;flex:1 1 380px}
+.crm-top h2{margin:0;font:700 32px/1.12 var(--display);letter-spacing:-.022em}
+.crm-title p{margin:8px 0 0;color:var(--muted);font-size:14.5px}
+.crm-top .crm-q{width:auto;flex:0 1 240px;min-width:170px}
+@media(max-width:600px){.crm-top .crm-q{flex:1 1 100%;order:3}.figs .crm-goal{grid-column:1/-1}}
+.crm-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.crm-tabs button{background:none;border:0;padding:9px 14px;cursor:pointer;color:var(--muted);font:inherit;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;min-height:42px}
+.crm-tabs button:hover{color:var(--ink)}
+.crm-tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.crm-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.crm-own{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
+.crm-own button{border:0;background:none;border-radius:999px;padding:3px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:var(--muted);min-height:32px;display:inline-grid;place-items:center}
+.crm-own button:first-child{padding:4px 12px}
+.crm-own button.on{background:var(--panel);box-shadow:0 0 0 2px var(--accent)}
+.crm-own button .avatar{width:26px;height:26px}
+.crm-figs{margin-bottom:16px}
+.crm-figs .fig-n{font-size:26px}
+.crm-goal{display:flex!important;flex-direction:column;justify-content:center;text-decoration:none;background:linear-gradient(135deg,var(--accent-soft),transparent 70%)}
+.crm-goal b{font-size:13.5px;line-height:1.3;font-weight:650}
+.crm-gp{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.crm-gp .bar{flex:1;height:5px}
+.crm-due{display:flex;gap:8px;align-items:stretch;overflow-x:auto;padding:2px 2px 10px;margin-bottom:6px}
+.crm-due-h{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650;align-self:center;white-space:nowrap;padding-right:4px}
+.crm-due-h em{font-style:normal;color:var(--ink)}
+.crm-due button{display:flex;gap:9px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px 7px 8px;cursor:pointer;font:inherit;min-width:200px;max-width:280px;box-shadow:var(--lift);border-left:3px solid var(--warn)}
+.crm-due button.late{border-left-color:var(--bad)}
+.crm-due button:hover{border-color:var(--line-2)}
+.crm-due button b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-due button small{display:block;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crm-due button.late small{color:var(--bad)}
+.crm-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--lift)}
+.crm-kpi{padding:16px 20px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .crm-kpi:first-child{border-left:0}
-.crm-kpi b{display:block;font:600 24px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.crm-kpi b{display:block;font:700 26px/1.15 var(--display);font-variant-numeric:tabular-nums}
 .crm-kpi span{color:var(--muted);font-size:12px}
-@media(max-width:900px){.crm-kpis{grid-auto-flow:row;grid-template-columns:1fr 1fr}.crm-kpi{border-left:0;border-top:1px solid var(--line)}}
-.crm-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
-.crm-col{background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:var(--radius);padding:8px;min-height:180px;display:flex;flex-direction:column;gap:8px}
-.crm-col.drop{outline:2px dashed var(--accent);outline-offset:-2px}
-.crm-col h4{margin:2px 4px 4px;font-size:13px;font-weight:600;color:var(--ink);display:flex;justify-content:space-between}
-.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--radius) - 2px);padding:10px;cursor:grab;display:flex;flex-direction:column;gap:4px;font-size:13px}
-.crm-card:hover{border-color:var(--muted)}
-.crm-card .nm{font-weight:600;font-size:14px}
-.crm-card .meta{color:var(--muted);font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
-.crm-card .nx{font-size:12px}
-.crm-card .nx.late{color:var(--bad)}
+@media(max-width:900px){.crm-kpis{grid-auto-flow:row;grid-template-columns:1fr 1fr}.crm-kpi{border-left:0;border-top:1px solid var(--line)}.crm-own{margin-left:0}}
+.crm-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(232px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px}
+.crm-col{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:var(--radius);padding:10px;min-height:200px;display:flex;flex-direction:column;gap:8px}
+.crm-col.won{background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.crm-col.lost{opacity:.7}
+.crm-col.drop{outline:2px dashed var(--sky);outline-offset:-2px}
+.crm-col h4{margin:4px 6px 4px;font-size:12px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.crm-col h4 em{font-style:normal;color:var(--ink);margin-left:4px}
+.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:grab;display:flex;flex-direction:column;gap:8px;font-size:13px;box-shadow:var(--lift)}
+.crm-card:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+.crm-card.drag{opacity:.5}
+.crm-card .hd2{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.crm-card .nm{font-weight:650;font-size:14px;line-height:1.3}
+.crm-card .en{font-size:12px;color:var(--muted);margin-top:1px}
+.crm-card .meta{color:var(--muted);font-size:12px;display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center}
+.crm-card .nx{display:flex;gap:7px;align-items:baseline;font-size:12.5px;padding-top:8px;border-top:1px solid var(--line)}
+.crm-card .nx i{width:7px;height:7px;border-radius:50%;background:var(--sky);flex:none;transform:translateY(-1px)}
+.crm-card .nx span{flex:1;min-width:0}
+.crm-card .nx time{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.crm-card .nx.late i{background:var(--bad)}.crm-card .nx.late time{color:var(--bad);font-weight:650}
+.crm-card .nx.done{color:var(--muted)}.crm-card .nx.done i{background:var(--ok)}
+.crm-card .nx.none{color:var(--muted)}.crm-card .nx.none i{background:none;box-shadow:inset 0 0 0 1.5px var(--warn)}
 .crm-tbl-wrap{overflow-x:auto}
 .crm table.tbl tr.clk{cursor:pointer}
 .crm table.tbl tr.clk:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
@@ -221,7 +257,7 @@
     const render = () => {
       root.innerHTML = '';
       const top = document.createElement('div'); top.className = 'crm-top';
-      top.innerHTML = `<h2>CRM</h2><input class="crm-q" placeholder="Search accounts, contacts…" value="${esc(state.q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:220px">
+      top.innerHTML = `<div class="crm-title"><h2>CRM</h2><p>${esc(tr('Every clinic, partner and client in one place. Each account carries one next action, and that action is a task on someone’s list.', '모든 의원, 파트너, 고객을 한곳에서 관리합니다. 거래처마다 다음 할 일이 하나 있고, 그 일은 담당자의 작업 목록에 들어갑니다.'))}</p></div><input class="crm-q" type="search" placeholder="Search accounts, contacts…" value="${esc(state.q)}">
         <button class="btn" data-a="contact">${ui.icon ? ui.icon('plus', 16) : '+'} Contact</button><button class="btn primary" data-a="account">${ui.icon ? ui.icon('plus', 16) : '+'} Account</button>`;
       root.appendChild(top);
       const qi = top.querySelector('.crm-q');
@@ -252,56 +288,74 @@
 
     // ----- Pipeline -----
     function viewPipeline(body) {
-      body.appendChild(reviewCard('crm_review', '검토 질문 · Questions for 광수 and 정우', CRM_QUESTIONS));
       if (!PIPELINES[state.pipeline]) state.pipeline = 'sales';
       const pid = state.pipeline; const p = PIPELINES[pid];
       const E = (a) => entry(a, pid);
-      const accs = L.accounts().filter((a) => E(a));
-      const t = today();
+      const all = L.accounts();
+      const accs = all.filter((a) => E(a));
+      const mineF = (a) => !state.owner || E(a).owner === state.owner;
       const open = accs.filter((a) => { const s = E(a).st; return s && !s.won && !s.lost; });
       const won = accs.filter((a) => { const s = E(a).st; return s && s.won; });
-      const late = accs.filter((a) => nextState(a).late && !(E(a).st || {}).lost);
       const sum = (arr) => arr.reduce((x, a) => x + (E(a).value || 0), 0);
       const K = p.kpi || { won: 'Trading accounts', wonVal: 'Actual monthly (trading)', openVal: 'Expected monthly (open)' };
       const money = (v) => (v ? krw(v) : '–');
-      const sw = document.createElement('div'); sw.className = 'row'; sw.style.alignItems = 'center';
-      sw.innerHTML = Object.entries(PIPELINES).map(([id, pp]) => `<button class="btn ${id === state.pipeline ? '' : 'ghost'}" data-p="${id}"${id === state.pipeline ? ' aria-pressed="true" style="border-color:var(--ink);font-weight:600"' : ''}>${esc(pp.label)} <span style="opacity:.7">${esc(pp.ko)}</span></button>`).join('')
-        + `<label class="crm-note" style="margin-left:auto;display:flex;gap:8px;align-items:center">Owner <select data-own style="width:auto;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><option value="">Everyone</option>${peopleOpts(state.owner, false)}</select></label>`;
-      sw.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { state.pipeline = b.dataset.p; renderBody(); }));
-      sw.querySelector('[data-own]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
-      body.appendChild(sw);
+      const isOpen = (pp, a) => { const e2 = entry(a, pp); return e2 && e2.st && !e2.st.won && !e2.st.lost; };
+
+      // 1 · which pipeline, and whose
+      const bar = document.createElement('div'); bar.className = 'crm-bar';
+      const owners = Array.from(new Set(accs.map((a) => E(a).owner).filter(Boolean)));
+      bar.innerHTML = `<div class="seg" role="tablist">${Object.entries(PIPELINES).map(([id, pp]) => `<button role="tab" data-p="${id}" class="${id === pid ? 'on' : ''}" aria-selected="${id === pid}">${esc(tr(pp.label, pp.ko))} <em>${all.filter((a) => isOpen(id, a)).length}</em></button>`).join('')}</div>
+        <div class="crm-own" aria-label="Owner"><button data-own="" class="${state.owner ? '' : 'on'}">${esc(tr('Everyone', '전체'))}</button>${owners.map((o) => `<button data-own="${esc(o)}" class="${state.owner === o ? 'on' : ''}" title="${esc(personName(o))}">${ui.avatar ? ui.avatar(o) : esc(personName(o))}</button>`).join('')}</div>`;
+      bar.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { state.pipeline = b.dataset.p; state.owner = ''; renderBody(); }));
+      bar.querySelectorAll('[data-own]').forEach((b) => (b.onclick = () => { state.owner = b.dataset.own; renderBody(); }));
+      body.appendChild(bar);
+
+      // 2 · the goal this pipeline feeds, and what it adds up to
+      const G = window.HHOS_GOALS;
+      const goals = store.list('goals').filter((g) => (g.pipelines || []).includes(pid) && (!G || G.active(g)));
+      const late = accs.filter((a) => mineF(a) && nextState(a).late && !(E(a).st || {}).lost);
+      const k = document.createElement('div'); k.className = 'figs crm-figs';
+      k.innerHTML = `<div><span class="fig-n">${open.filter(mineF).length}</span><span class="fig-l">${esc(tr('Open opportunities', '진행 중인 기회'))}</span></div>
+        <div><span class="fig-n">${money(sum(open.filter(mineF)))}</span><span class="fig-l">${esc(tr(K.openVal, '예상 금액 (진행 중)'))}</span></div>
+        <div><span class="fig-n">${won.filter(mineF).length}</span><span class="fig-l">${esc(tr(K.won, '성사'))}</span></div>
+        <div><span class="fig-n">${money(sum(won.filter(mineF)))}</span><span class="fig-l">${esc(tr(K.wonVal, '실제 금액 (성사)'))}</span></div>
+        ${goals.length ? `<a href="#goals/${esc(goals[0].id)}" class="crm-goal"><span class="fig-l" style="margin:0 0 4px">${esc(tr('Feeds company goal', '기여하는 회사 목표'))}</span><b>${esc(goals[0].title)}</b><span class="crm-gp"><span class="bar"><i style="width:${G ? G.goalPct(goals[0]) : 0}%"></i></span>${G ? G.goalPct(goals[0]) : 0}%</span></a>` : `<div><span class="fig-n"${late.length ? ' style="color:var(--bad)"' : ''}>${late.length}</span><span class="fig-l">${esc(tr('Overdue next actions', '기한 지난 다음 할 일'))}</span></div>`}`;
+      body.appendChild(k);
+
+      // 3 · next actions that need doing now: overdue and due this week
+      const wk = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+      const due = accs.filter((a) => mineF(a) && a.nextAction && !nextState(a).done && a.nextDue && a.nextDue <= wk && !(E(a).st || {}).lost).sort((x, y) => x.nextDue.localeCompare(y.nextDue));
+      if (due.length) {
+        const nx = document.createElement('div'); nx.className = 'crm-due';
+        nx.innerHTML = `<span class="crm-due-h">${esc(tr('Next actions due', '마감 임박 다음 할 일'))} <em>${due.length}</em></span>` + due.slice(0, 8).map((a) => `<button data-open="${esc(a.id)}" class="${a.nextDue < today() ? 'late' : ''}">${ui.avatar ? ui.avatar(E(a).owner || a.owner) : ''}<span><b>${esc(a.nextAction)}</b><small>${esc(a.name)} · ${esc(a.nextDue < today() ? tr('overdue', '기한 지남') + ' ' + a.nextDue.slice(5) : a.nextDue === today() ? tr('today', '오늘') : a.nextDue.slice(5))}</small></span></button>`).join('') + (due.length > 8 ? `<span class="crm-note">+${due.length - 8}</span>` : '');
+        nx.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openRecord(b.dataset.open)));
+        body.appendChild(nx);
+      }
       if (p.note || p.lane) {
-        const nt = document.createElement('div'); nt.className = 'row'; nt.style.cssText = 'align-items:center;margin-top:10px';
-        nt.innerHTML = `<span class="crm-note" style="flex:1">${esc(p.note || '')}</span>${p.lane ? '<button class="btn" data-addlane>+ Add an account to this pipeline</button>' : ''}`;
+        const nt = document.createElement('div'); nt.className = 'row'; nt.style.cssText = 'align-items:center;margin:0 0 12px';
+        nt.innerHTML = `<span class="crm-note" style="flex:1">${esc(p.note || '')}</span>${p.lane ? `<button class="btn sm" data-addlane>${ui.icon ? ui.icon('plus', 14) : '+'} ${esc(tr('Add an account to this pipeline', '이 파이프라인에 거래처 추가'))}</button>` : ''}`;
         const ab = nt.querySelector('[data-addlane]'); if (ab) ab.onclick = () => addToLane(pid);
         body.appendChild(nt);
       }
-      const k = document.createElement('div'); k.className = 'crm-kpis'; k.style.margin = '12px 0';
-      k.innerHTML = `<div class="crm-kpi"><span>Open opportunities</span><b>${open.length}</b></div>
-        <div class="crm-kpi"><span>${esc(K.openVal)}</span><b>${money(sum(open))}</b></div>
-        <div class="crm-kpi"><span>${esc(K.won)}</span><b>${won.length}</b></div>
-        <div class="crm-kpi"><span>${esc(K.wonVal)}</span><b>${money(sum(won))}</b></div>
-        <div class="crm-kpi"><span>Overdue next actions</span><b style="color:${late.length ? 'var(--bad)' : 'inherit'}">${late.length}</b></div>`;
-      body.appendChild(k);
+
+      // 4 · the board
       const board = document.createElement('div'); board.className = 'crm-board';
       p.stages.forEach((s) => {
-        const items = accs.filter((a) => E(a).stage === s.id && (!state.owner || E(a).owner === state.owner));
-        const col = document.createElement('div'); col.className = 'crm-col'; col.dataset.stage = s.id;
+        const items = accs.filter((a) => E(a).stage === s.id && mineF(a));
+        const col = document.createElement('div'); col.className = 'crm-col' + (s.won ? ' won' : s.lost ? ' lost' : ''); col.dataset.stage = s.id;
         const total = sum(items);
-        col.innerHTML = `<h4><span>${esc(s.label)} · ${items.length}</span><span>${total ? krw(total) : ''}</span></h4>`;
+        col.innerHTML = `<h4><span>${esc(s.label)} <em>${items.length}</em></span><span>${total ? krw(total) : ''}</span></h4>`;
         items.sort((a, b) => (a.nextDue || '9') < (b.nextDue || '9') ? -1 : 1).forEach((a) => {
           const c = document.createElement('div'); c.className = 'crm-card'; c.draggable = true; c.dataset.id = a.id;
-          const lateC = nextState(a).late;
-          c.innerHTML = `<div class="nm">${esc(a.name)}</div>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
-            <div class="meta">${E(a).owner ? `<span>${esc(personName(E(a).owner))}</span>` : ''}${a.region ? `<span>${esc(a.region)}</span>` : ''}
-            ${state.pipeline === 'opening' && a.openingDate ? `<span>Opens ${esc(a.openingDate)}</span>` : ''}
-            ${E(a).pkg ? `<span>${esc(E(a).pkg)}</span>` : ''}
-            ${E(a).value ? `<span>${krw(E(a).value)}${p.lane ? '' : '/mo'}</span>` : ''}
-            ${memberships(a).filter(([x]) => x !== pid).map(([x, e]) => `<span class="pill" title="${esc(PIPELINES[x].label)}: ${esc(e.st ? e.st.label : '')}">${esc(PIPELINES[x].ko)}</span>`).join('')}</div>
-            ${a.nextAction ? (nextState(a).done ? `<div class="nx" style="color:var(--muted)">✓ ${esc(a.nextAction)} <i>(done, set the next step)</i></div>` : `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>`) : ''}
-            ${(() => { const PB = window.HHOS_PLAYBOOKS; const r = PB && PB.runsFor('account', a.id).find((x) => x.status === 'open'); return r ? `<div style="margin-top:6px">${PB.chip(r)}</div>` : ''; })()}`;
+          const ns = nextState(a);
+          const others = memberships(a).filter(([x]) => x !== pid);
+          c.innerHTML = `<div class="hd2"><div><div class="nm">${esc(a.name)}</div>${a.nameEn ? `<div class="en">${esc(a.nameEn)}</div>` : ''}</div>${E(a).owner && ui.avatar ? ui.avatar(E(a).owner) : ''}</div>
+            ${(a.region || E(a).value || E(a).pkg || others.length || (pid === 'opening' && a.openingDate)) ? `<div class="meta">${a.region ? `<span>${esc(a.region)}</span>` : ''}${pid === 'opening' && a.openingDate ? `<span>${esc(tr('Opens', '개원'))} ${esc(a.openingDate)}</span>` : ''}${E(a).pkg ? `<span>${esc(E(a).pkg)}</span>` : ''}${E(a).value ? `<span>${krw(E(a).value)}${p.lane ? '' : '/mo'}</span>` : ''}${others.map(([x, en]) => `<span class="pill" title="${esc(PIPELINES[x].label)}: ${esc(en.st ? en.st.label : '')}">${esc(PIPELINES[x].ko)}</span>`).join('')}</div>` : ''}
+            ${a.nextAction ? `<div class="nx ${ns.done ? 'done' : ns.late ? 'late' : ''}"><i></i><span>${esc(a.nextAction)}</span>${a.nextDue && !ns.done ? `<time>${esc(a.nextDue.slice(5))}</time>` : ''}</div>` : `<div class="nx none"><i></i><span>${esc(tr('No next action', '다음 할 일 없음'))}</span></div>`}
+            ${(() => { const PB = window.HHOS_PLAYBOOKS; const r = PB && PB.runsFor('account', a.id).find((x) => x.status === 'open'); return r ? `<div>${PB.chip(r)}</div>` : ''; })()}`;
           c.onclick = () => openRecord(a.id);
-          c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', a.id); };
+          c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', a.id); c.classList.add('drag'); };
+          c.ondragend = () => c.classList.remove('drag');
           col.appendChild(c);
         });
         col.ondragover = (e) => { e.preventDefault(); col.classList.add('drop'); };
@@ -311,8 +365,10 @@
       });
       body.appendChild(board);
       const n = document.createElement('p'); n.className = 'crm-note';
-      n.textContent = 'Drag a card to change its stage. Stage changes are logged in the activity history. Click a card to open the account.';
+      n.textContent = tr('Drag a card to change its stage. Every change can be undone for 10 seconds.', '카드를 끌어 단계를 바꿉니다. 모든 변경은 10초 안에 되돌릴 수 있습니다.');
       body.appendChild(n);
+      // Open questions for Gwangsu and Jungwoo sit below the work, not in front of it.
+      body.appendChild(reviewCard('crm_review', '검토 질문 · Questions for 광수 and 정우', CRM_QUESTIONS));
     }
     // ----- Undo: every CRM change shows a 10-second "Undo" toast. Deleted accounts also go to Recently deleted for 30 days. -----
     const snap = (coll, id) => { const r = id && store.get(coll, id); return r ? JSON.parse(JSON.stringify(r)) : null; };

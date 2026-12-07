@@ -80,7 +80,8 @@ create policy "team delete" on public.records for delete to authenticated using 
 --   Admins change anything. Members change rows they own (their person id is in owner,
 --   assignee, createdBy, author, by, person, personId or attendees) and rows nobody owns.
 --   Anyone may add comments. Giving a task to someone else is a proposal (proposedAssignee)
---   that only the person asked can accept or decline. Only admins change the team list.
+--   that only the person asked can accept or decline. Only admins change the team list,
+--   company goals (goals) and the roles chart (roles_*).
 
 create or replace function public.row_owners(d jsonb) returns text[]
 language sql immutable as $$
@@ -97,33 +98,7 @@ language sql immutable as $$
   where (a -> k) is distinct from (b -> k) and k <> 'updatedAt'
 $$;
 
--- A key result's owner may update its current value and add check-ins, nothing else on the goal.
-create or replace function public.kr_owner_change_ok(a jsonb, b jsonb, me text) returns boolean
-language plpgsql immutable as $$
-declare
-  ka jsonb := case when jsonb_typeof(a -> 'krs') = 'array' then a -> 'krs' else '[]'::jsonb end;
-  kb jsonb := case when jsonb_typeof(b -> 'krs') = 'array' then b -> 'krs' else '[]'::jsonb end;
-  ca jsonb := case when jsonb_typeof(a -> 'checkins') = 'array' then a -> 'checkins' else '[]'::jsonb end;
-  cb jsonb := case when jsonb_typeof(b -> 'checkins') = 'array' then b -> 'checkins' else '[]'::jsonb end;
-  i int;
-begin
-  if me is null or jsonb_array_length(ka) <> jsonb_array_length(kb) then return false; end if;
-  if not exists (select 1 from jsonb_array_elements(ka) k where k ->> 'owner' = me) then return false; end if;
-  for i in 0 .. jsonb_array_length(ka) - 1 loop
-    continue when ka -> i = kb -> i;
-    if ka -> i ->> 'owner' is distinct from me then return false; end if;
-    if jsonb_typeof(ka -> i) <> 'object' or jsonb_typeof(kb -> i) <> 'object' then return false; end if;
-    if (ka -> i) - 'current' <> (kb -> i) - 'current' then return false; end if;
-  end loop;
-  if jsonb_array_length(cb) < jsonb_array_length(ca) then return false; end if;
-  for i in 0 .. jsonb_array_length(ca) - 1 loop
-    if ca -> i <> cb -> i then return false; end if;
-  end loop;
-  for i in jsonb_array_length(ca) .. jsonb_array_length(cb) - 1 loop
-    if jsonb_typeof(cb -> i) = 'object' and (cb -> i) ? 'by' and cb -> i ->> 'by' is distinct from me then return false; end if;
-  end loop;
-  return true;
-end $$;
+drop function if exists public.kr_owner_change_ok(jsonb, jsonb, text);
 
 create or replace function public.records_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -153,6 +128,13 @@ begin
   if c = 'teams' then
     raise exception 'Only admins change teams.' using errcode = '42501';
   end if;
+  -- Company goals and the roles chart are set by admins; everyone reads them.
+  if c = 'goals' then
+    raise exception 'Only admins change company goals.' using errcode = '42501';
+  end if;
+  if c like 'roles\_%' then
+    raise exception 'Only admins change roles and duties.' using errcode = '42501';
+  end if;
 
   if tg_op = 'INSERT' then
     -- Checklist steps (tasks with a run id, modules/playbooks.js) go straight to the owner the Roles chart names.
@@ -179,7 +161,6 @@ begin
     return new;
   end if;
   if ch <@ array['comments'] then return new; end if;
-  if c = 'goals' and ch <@ array['krs', 'checkins'] and public.kr_owner_change_ok(old.data, new.data, me) then return new; end if;
   if old.data ->> 'proposedAssignee' = me
      and ch <@ array['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt']
      and coalesce(new.data ->> 'assignee', '') in (me, coalesce(old.data ->> 'assignee', ''))

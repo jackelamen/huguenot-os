@@ -14,7 +14,7 @@
     const s = document.createElement('style'); s.id = 'roles-css';
     s.textContent = `
 .rl-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:22px}
-.rl-p{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:inherit}
+.rl-p{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--lift);text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;color:inherit}
 .rl-p:hover{border-color:var(--muted)}
 .rl-p.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .rl-p .nm{display:flex;gap:10px;align-items:center}
@@ -29,9 +29,9 @@
 .rl-areas button{display:inline-flex;align-items:center;gap:6px}
 .rl-areas button i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
 .rl-areas button.on{border-color:var(--ac,var(--ink));color:var(--ink);background:color-mix(in srgb,var(--ac,var(--panel2)) 12%,var(--panel));font-weight:600}
-.rl-sec{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+.rl-sec{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:20px;overflow:hidden;box-shadow:var(--lift)}
 .rl-sec{border-top:3px solid var(--ac,var(--line))}
-.rl-sec>h2{font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline;background:color-mix(in srgb,var(--ac,var(--panel2)) 9%,var(--panel));color:color-mix(in srgb,var(--ac,var(--ink)) 70%,var(--ink))}
+.rl-sec>h2{font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--ac,var(--panel2)) 9%,var(--panel));color:color-mix(in srgb,var(--ac,var(--ink)) 70%,var(--ink))}
 .rl-sec>h2 span{color:var(--muted);font-weight:500;font-size:13px}
 .rl-head,.rl-row{display:grid;grid-template-columns:minmax(220px,1.6fr) minmax(110px,.8fr) minmax(130px,1fr) minmax(130px,1fr) minmax(110px,.9fr);gap:14px;padding:10px 16px}
 .rl-head{font-size:12px;color:var(--muted);font-weight:600;background:var(--panel2);border-bottom:1px solid var(--line);padding-top:7px;padding-bottom:7px}
@@ -50,7 +50,7 @@
 .tag-guess{display:inline-block;white-space:nowrap;font-size:11px;line-height:16px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
 .tag-dec{display:inline-block;white-space:nowrap;font-size:11px;line-height:16px;font-weight:600;color:var(--ok);background:var(--ok-soft);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
 .rl-me{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.rl-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.rl-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--lift)}
 .rl-card h2{font-size:16px;margin-bottom:2px;display:flex;gap:8px;align-items:baseline}
 .rl-card h2 span{color:var(--muted);font-weight:500;font-size:13px}
 .rl-card .sub{font-size:13px;color:var(--muted);margin-bottom:10px}
@@ -64,6 +64,13 @@
 .rl-hero h2{font-size:22px}
 .rl-hero ol{margin:10px 0 0;padding-left:20px;line-height:1.6;list-style:decimal}
 .rl-card.rl-hero li{display:list-item;border:0;padding:1px 0}
+.rl-row.ed{cursor:pointer}
+.rl-row.ed:hover{background:var(--panel2)}
+.rl-pen{color:var(--muted);margin-left:8px;opacity:0;vertical-align:-1px}
+.rl-row.ed:hover .rl-pen,.rl-row.ed:focus-visible .rl-pen{opacity:1}
+.rl-ed{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.rl-edp{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:4px 8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel2);font-weight:600;font-size:13.5px}
+.rl-edp select{grid-column:1/-1;min-height:34px;font-size:14px}
 .rl-legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:-6px 0 18px}
 .rl-legend b{color:var(--ink);font-weight:600}
 @media(max-width:1180px){.rl-head{display:none}.rl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rl-row>div:first-child{grid-column:1/-1}.rl-row .cell .lb{display:block;width:100%;font-size:11px;color:var(--muted)}.rl-me{grid-template-columns:minmax(0,1fr)}}
@@ -82,11 +89,73 @@
   }
 
   /** Roles data for other modules (falls back to the v1 draft when the collections are empty). */
+  /** Everyone on the team list gets a roles card, even someone added after the v1 draft. */
+  function mergedPeople() {
+    const l = HHOS.store.list('roles_people'); const base = l.length ? l : PEOPLE;
+    const team = HHOS.people();
+    const out = team.map((p) => base.find((r) => r.id === p.id) || { id: p.id, name: p.name, korean: p.ko || '', title_guess: p.role || '', status: 'Active', duties: [] });
+    base.filter((r) => !team.some((p) => p.id === r.id)).forEach((r) => out.push(r));
+    return out;
+  }
   window.HHOS_ROLES = {
-    people() { const l = HHOS.store.list('roles_people'); return l.length ? l : PEOPLE; },
+    people: mergedPeople,
     raci() { const l = HHOS.store.list('roles_raci'); return l.length ? l : RACI; },
     signsOff(id) { return this.raci().filter((r) => has((r.codes || {})[id], 'A')); },
   };
+
+  const ROLE_OPTS = [['', '–'], ['A', 'Signs off'], ['R', 'Does the work'], ['A/R', 'Signs off and does it'], ['C', 'Consulted'], ['I', 'Kept informed']];
+  const ROLE_KO = { '–': '–', 'Signs off': '승인', 'Does the work': '실행', 'Signs off and does it': '승인·실행', 'Consulted': '협의', 'Kept informed': '공유' };
+  const tr = (en, ko) => (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && ko != null ? ko : en);
+  const lbl = (en) => tr(en, ROLE_KO[en]);
+  /** The chart lives in the database once an admin first edits it; until then the v1 draft is shown. */
+  function seed(store) {
+    if (!store.list('roles_raci').length) RACI.forEach((r) => store.put('roles_raci', JSON.parse(JSON.stringify(r)), { quiet: true }));
+    if (!store.list('roles_people').length) PEOPLE.forEach((r) => store.put('roles_people', JSON.parse(JSON.stringify(r)), { quiet: true }));
+  }
+  function activityModal(ctx, r, areas, presetArea) {
+    const { ui, store } = ctx; const e = ui.esc;
+    const isNew = !r; r = r || { area: presetArea || areas[0] || '', activity: '', codes: {}, basis: 'Decided', note: '', external: '' };
+    const ppl = mergedPeople();
+    ui.modal({
+      title: isNew ? tr('New activity', '새 업무') : tr('Edit activity', '업무 편집'), wide: true,
+      body: `<div class="form">
+        <div class="field full"><label>${e(tr('Activity', '업무'))}</label><input name="activity" required value="${e(r.activity)}" placeholder="${e(tr('e.g. Approve a supplier payment', '예: 공급사 대금 지급 승인'))}"></div>
+        <div class="field"><label>${e(tr('Area', '영역'))}</label><input name="area" list="rl-areas" required value="${e(r.area)}"><datalist id="rl-areas">${areas.map((a) => `<option value="${e(a)}">`).join('')}</datalist></div>
+        <div class="field"><label>${e(tr('Status', '상태'))}</label><select name="basis">${[['Decided', tr('Decided', '확정')], ['Guess', tr('Guess, to confirm', '추정, 확인 필요')], ['Doc', tr('From the strategy brief', '전략 문서 기준')]].map(([v, l]) => `<option value="${v}"${r.basis === v ? ' selected' : ''}>${e(l)}</option>`).join('')}</select></div>
+        <div class="field full"><label>${e(tr('Who does what', '누가 무엇을'))}</label><div class="rl-ed">${ppl.map((p) => `<label class="rl-edp">${ui.avatar(p.id)}<span>${e(ui.personName(p.id, true))}</span><select data-code="${e(p.id)}">${ROLE_OPTS.map(([v, l]) => `<option value="${v}"${((r.codes || {})[p.id] || '') === v ? ' selected' : ''}>${e(lbl(l))}</option>`).join('')}</select></label>`).join('')}</div></div>
+        <div class="field full"><label>${e(tr('Outside partners', '외부 파트너'))} <span class="muted" style="font-weight:400">${e(tr('(optional, e.g. Accountant C, Wonjin warehouse R)', '(선택, 예: Accountant C, Wonjin warehouse R)'))}</span></label><input name="external" value="${e(r.external || '')}"></div>
+        <div class="field full"><label>${e(tr('Note', '메모'))}</label><input name="note" value="${e(r.note || '')}"></div>
+      </div>`,
+      onSave(f) {
+        const d = ui.formData(f); if (!d.activity || !d.area) return false;
+        const codes = {}; f.querySelectorAll('[data-code]').forEach((sel) => { codes[sel.dataset.code] = sel.value; });
+        if (!Object.values(codes).some((c) => c.includes('A'))) { if (!f.dataset.warned) { f.dataset.warned = '1'; ui.toast(tr('Nobody signs this off. Save again to keep it that way.', '승인하는 사람이 없습니다. 그대로 두려면 한 번 더 저장하세요.'), 'bad'); return false; } }
+        seed(store);
+        const before = (r.codes || {});
+        const saved = store.put('roles_raci', Object.assign({}, r, { activity: d.activity.trim(), area: d.area.trim(), basis: d.basis, note: d.note, external: d.external, codes }));
+        Object.keys(codes).filter((id) => (codes[id] || '') !== (before[id] || '') && codes[id]).forEach((id) => ui.notify(id, { type: 'edit', text: tr('set your role on “' + saved.activity + '”: ' + ROLE_OPTS.find((o) => o[0] === codes[id])[1], '“' + saved.activity + '” 업무에서 내 역할을 지정했습니다: ' + lbl(ROLE_OPTS.find((o) => o[0] === codes[id])[1])), link: { coll: 'roles_raci', id: saved.id, href: 'roles/' + id } }));
+        ui.toast(tr('Roles saved', '역할을 저장했습니다'));
+      },
+      onDelete: isNew ? null : () => { seed(store); store.remove('roles_raci', r.id); },
+    });
+  }
+  function personModal(ctx, p) {
+    const { ui, store } = ctx; const e = ui.esc;
+    ui.modal({
+      title: tr('Edit role', '역할 편집') + ': ' + ui.personName(p.id),
+      body: `<div class="form">
+        <div class="field full"><label>${e(tr('Title', '직함'))}</label><input name="title_guess" value="${e(p.title_guess || '')}"></div>
+        <div class="field"><label>${e(tr('Status', '상태'))}</label><input name="status" value="${e(p.status || 'Active')}" placeholder="Active, Joins 9 Dec 2026…"></div>
+        <div class="field full"><label>${e(tr('Main duties, one per line, most important first', '주요 책임, 한 줄에 하나씩, 중요한 순서로'))}</label><textarea name="duties" style="min-height:140px">${e((p.duties || []).join('\n'))}</textarea></div>
+      </div>`,
+      onSave(f) {
+        const d = ui.formData(f); seed(store);
+        store.put('roles_people', Object.assign({}, p, { title_guess: d.title_guess, status: d.status || 'Active', duties: String(d.duties || '').split('\n').map((x) => x.trim()).filter(Boolean), name: p.name || ui.personName(p.id) }));
+        ui.notify(p.id, { type: 'edit', text: tr('updated your duties', '내 책임을 수정했습니다'), link: { coll: 'roles_people', id: p.id, href: 'roles/' + p.id } });
+        ui.toast(tr('Duties saved', '책임을 저장했습니다'));
+      },
+    });
+  }
 
   HHOS.register({
     id: 'roles', label: 'Roles & duties', group: 'Resources', order: 10, icon: 'roles',
@@ -98,8 +167,9 @@
       const { ui, store } = ctx; const e = ui.esc;
       const state = ctx.params.id ? { view: 'person', who: ctx.params.id, q: '', area: '' } : { view: 'area', who: '', q: '', area: '' };
       const draw = () => {
-        const sp = store.list('roles_people'); const sr = store.list('roles_raci');
-        const ppl = sp.length ? sp : PEOPLE; const rows = sr.length ? sr : RACI;
+        const sr = store.list('roles_raci');
+        const ppl = mergedPeople(); const rows = sr.length ? sr : RACI;
+        const admin = HHOS.isAdmin();
         const pById = (id) => ppl.find((p) => p.id === id) || { id, name: id };
         const first = (id) => (pById(id).name || id).split(' ')[0];
         const areas = Array.from(new Set(rows.map((r) => r.area)));
@@ -117,11 +187,11 @@
           return `<div class="cell"><span class="lb">${label}</span>${html}</div>`;
         };
         const basisTag = (r) => (r.basis === 'Guess' ? '<span class="tag-guess" title="Not confirmed yet">Guess</span>' : r.basis === 'Decided' ? '<span class="tag-dec">Decided</span>' : '');
-        const row = (r) => `<div class="rl-row"><div><div class="act">${e(r.activity)}${basisTag(r)}</div>${r.note ? `<div class="nt">${e(r.note)}</div>` : ''}</div>${COLS.map(([L, label]) => cell(r, L, label)).join('')}</div>`;
+        const row = (r) => `<div class="rl-row${admin ? ' ed' : ''}"${admin ? ` data-act="${e(r.id)}" tabindex="0" role="button" aria-label="${e(tr('Edit', '편집'))}: ${e(r.activity)}"` : ''}><div><div class="act">${e(r.activity)}${basisTag(r)}${admin ? `<span class="rl-pen">${ui.icon('edit', 13)}</span>` : ''}</div>${r.note ? `<div class="nt">${e(r.note)}</div>` : ''}</div>${COLS.map(([L, label]) => cell(r, L, label)).join('')}</div>`;
         const head = `<div class="rl-head"><span>Activity</span>${COLS.map(([, l, t]) => `<span title="${e(t)}">${l}</span>`).join('')}</div>`;
         const sections = (list) => {
           const by = areas.map((a) => [a, list.filter((r) => r.area === a)]).filter(([, l]) => l.length);
-          return by.length ? by.map(([a, l]) => `<section class="rl-sec" style="${ac(a)}"><h2>${e(a)} <span>${l.length}</span></h2>${head}${l.map(row).join('')}</section>`).join('') : `<div class="empty">Nothing matches “${e(state.q)}”.</div>`;
+          return by.length ? by.map(([a, l]) => `<section class="rl-sec" style="${ac(a)}"><h2>${e(a)} <span>${l.length}</span>${admin ? `<button class="btn sm ghost" data-add-area="${e(a)}" style="margin-left:auto">${ui.icon('plus', 14)} ${e(tr('Activity', '업무'))}</button>` : ''}</h2>${head}${l.map(row).join('')}</section>`).join('') : `<div class="empty">Nothing matches “${e(state.q)}”.</div>`;
         };
 
         const personView = (id) => {
@@ -133,12 +203,12 @@
           };
           return `<div class="rl-card rl-hero">${ui.avatar(id, 'lg')}<div><h2>${e(p.name)} <span class="muted" style="font-weight:500">${e(p.korean || '')}</span></h2><div class="muted">${e(p.title_guess || '')}</div>
               ${(p.duties || []).length ? `<ol>${p.duties.map((d) => `<li>${e(d)}</li>`).join('')}</ol>` : ''}</div>
-              <div>${/^active$/i.test(p.status || '') ? '<span class="pill ok">Active</span>' : `<span class="pill info">${e(p.status || '')}</span>`}</div></div>
+              <div class="row" style="justify-content:flex-end">${/^active$/i.test(p.status || '') ? '<span class="pill ok">Active</span>' : `<span class="pill info">${e(p.status || '')}</span>`}${admin ? `<button class="btn sm" data-edit-person="${e(p.id)}">${ui.icon('edit', 14)} ${e(tr('Edit duties', '책임 편집'))}</button>` : ''}</div></div>
             <div class="rl-me">${block('A', 'Signs off', 'The final yes. If it goes wrong, ' + e(first(id)) + ' answers for it.')}${block('R', 'Does the work', 'Day-to-day owner of getting it done.')}${block('C', 'Consulted', 'Ask ' + e(first(id)) + ' before deciding.')}${block('I', 'Kept informed', 'Tell ' + e(first(id)) + ' after it happens.')}</div>`;
         };
 
         const tab = (v, l) => `<button class="${state.view === v ? 'on' : ''}" data-view="${v}">${l}</button>`;
-        el.innerHTML = `<div class="page-head"><div><h1>Roles & duties</h1><p>Who does each piece of work and who signs it off. Draft v1 from 7 Dec 2026${guesses.length ? `, with ${guesses.length} guesses for Gwangsu and Jungwoo to confirm` : ''}.</p></div></div>
+        el.innerHTML = `<div class="page-head"><div><h1>Roles & duties</h1><p>${e(tr('Who does each piece of work and who signs it off.', '누가 어떤 일을 하고 누가 승인하는지 보여줍니다.'))} ${guesses.length ? e(tr(guesses.length + ' rows are still guesses for Gwangsu and Jungwoo to confirm.', '광수 님과 정우 님이 확인할 추정 항목이 ' + guesses.length + '개 남아 있습니다.')) : ''} ${admin ? e(tr('Click any row to change it.', '행을 눌러 바꿀 수 있습니다.')) : e(tr('Admins keep this up to date.', '관리자가 최신으로 관리합니다.'))}</p></div>${admin ? `<button class="btn primary" id="rl-new">${ui.icon('plus', 16)} ${e(tr('New activity', '새 업무'))}</button>` : ''}</div>
           <div class="rl-team">${ppl.map((p) => `<button class="rl-p${state.view === 'person' && state.who === p.id ? ' on' : ''}" data-who="${e(p.id)}"><span class="nm">${ui.avatar(p.id, 'lg')}<span><b>${e(p.name)}</b><small>${e(p.korean ? p.korean + ' · ' : '')}${e(p.title_guess || '')}</small></span></span>
             <span class="ct">Signs off ${count(p.id, 'A')} · Does ${count(p.id, 'R')}${/^active$/i.test(p.status || '') ? '' : ' · <span style="color:var(--info)">' + e(p.status) + '</span>'}</span></button>`).join('')}</div>
           <div class="rl-bar"><div class="tabs">${tab('area', 'By area')}${tab('person', 'By person')}${tab('confirm', 'To confirm (' + guesses.length + ')')}</div>
@@ -150,6 +220,11 @@
           ${state.view === 'confirm' ? (guesses.length ? `<p class="muted small" style="margin:-4px 0 14px">These rows are best guesses from the strategy brief. Confirm or correct who signs off and who does the work, then mark them decided.</p>${sections(guesses.filter(match))}` : '<div class="empty">Every row is confirmed.</div>') : ''}`;
 
         el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; draw(); }));
+        const openAct = (id) => activityModal(ctx, rows.find((x) => x.id === id), areas);
+        el.querySelectorAll('[data-act]').forEach((rw) => { rw.onclick = () => openAct(rw.dataset.act); rw.onkeydown = (ev) => { if (ev.key === 'Enter') openAct(rw.dataset.act); }; });
+        el.querySelectorAll('[data-add-area]').forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); activityModal(ctx, null, areas, b.dataset.addArea); }));
+        const nb = el.querySelector('#rl-new'); if (nb) nb.onclick = () => activityModal(ctx, null, areas, state.area);
+        el.querySelectorAll('[data-edit-person]').forEach((b) => (b.onclick = () => personModal(ctx, pById(b.dataset.editPerson))));
         el.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => { state.view = 'person'; state.who = b.dataset.who; draw(); }));
         el.querySelectorAll('[data-area]').forEach((b) => (b.onclick = () => { state.area = b.dataset.area; draw(); }));
         const rq = el.querySelector('#rq');

@@ -170,7 +170,7 @@
               <div class="kpi"><div class="v">${people.length}</div><div class="l">People with open work</div></div>
             </div>
             <div class="home-grid"><div class="stack">
-              <div class="card"><div class="card-head"><h2>${e(ui.tr('Company goal it feeds', '기여하는 회사 목표'))}</h2></div>${g ? goalRow(g) + `<div class="small muted" style="margin-top:6px">${(g.krs || []).map((k) => e(k.title) + ' ' + (G ? G.krPct(k) : 0) + '%').join(' · ')}</div>` : `<div class="empty">Not linked to an objective. Set “Drives objective” in <a href="#projects/${e(p.id)}">the project</a> so its work counts toward a goal.</div>`}</div>
+              <div class="card"><div class="card-head"><h2>${e(ui.tr('Company goal it feeds', '기여하는 회사 목표'))}</h2></div>${g ? goalRow(g) + `<div class="small muted" style="margin-top:6px">${(g.krs || []).map((k) => e(k.title) + ' ' + (G ? G.krPct(k) : 0) + '%').join(' · ')}</div>` : `<div class="empty">${e(ui.tr('Not feeding a company goal yet.', '아직 회사 목표와 연결되지 않았습니다.'))} <a href="#projects/${e(p.id)}">${e(ui.tr('Open the project', '프로젝트 열기'))}</a></div>`}</div>
               ${lateT.length ? `<div class="card"><div class="card-head"><h2>Late</h2></div><div class="tasklist">${lateT.map((t) => ui.taskRow(t, { noProject: true })).join('')}</div></div>` : ''}
               ${sp ? `<div class="card"><div class="card-head"><h2>${e(sp.name)}</h2><span class="small muted">${e(sp.goal || '')}</span></div><div class="tasklist">${spT.filter(open).map((t) => ui.taskRow(t, { noProject: true, status: true })).join('') || '<div class="empty">Everything in this sprint is done.</div>'}</div></div>` : ''}
             </div><div class="stack">
