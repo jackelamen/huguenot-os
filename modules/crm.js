@@ -56,20 +56,22 @@
     s.textContent = `
 .crm{display:flex;flex-direction:column;gap:16px;min-height:100%}
 .crm-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.crm-top h2{margin:0;font-size:22px;margin-right:auto}
+.crm-top h2{margin:0;font:600 30px/1.1 var(--display);margin-right:auto}
 .crm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .crm-tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;color:var(--muted);font:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
 .crm-tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
-.crm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.crm-kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
-.crm-kpi b{display:block;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums}
+.crm-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.crm-kpi{padding:12px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.crm-kpi:first-child{border-left:0}
+.crm-kpi b{display:block;font:600 24px/1.15 var(--display);font-variant-numeric:tabular-nums}
 .crm-kpi span{color:var(--muted);font-size:12px}
+@media(max-width:900px){.crm-kpis{grid-auto-flow:row;grid-template-columns:1fr 1fr}.crm-kpi{border-left:0;border-top:1px solid var(--line)}}
 .crm-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
 .crm-col{background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:var(--radius);padding:8px;min-height:180px;display:flex;flex-direction:column;gap:8px}
 .crm-col.drop{outline:2px dashed var(--accent);outline-offset:-2px}
-.crm-col h4{margin:2px 4px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between}
+.crm-col h4{margin:2px 4px 4px;font-size:13px;font-weight:600;color:var(--ink);display:flex;justify-content:space-between}
 .crm-card{background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--radius) - 2px);padding:10px;cursor:grab;display:flex;flex-direction:column;gap:4px;font-size:13px}
-.crm-card:hover{border-color:var(--accent)}
+.crm-card:hover{border-color:var(--muted)}
 .crm-card .nm{font-weight:600;font-size:14px}
 .crm-card .meta{color:var(--muted);font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
 .crm-card .nx{font-size:12px}
@@ -83,7 +85,7 @@
 .crm-form .full{grid-column:1/-1}
 .crm-form .field{display:flex;flex-direction:column;gap:4px}
 .crm-form label{font-size:12px;color:var(--muted)}
-.crm-form input,.crm-form select,.crm-form textarea,.crm-mini input,.crm-mini select,.crm-mini textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.crm-form input,.crm-form select,.crm-form textarea,.crm-mini input,.crm-mini select,.crm-mini textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:100%;box-sizing:border-box}
 .crm-form textarea,.crm-mini textarea{min-height:64px;resize:vertical}
 .crm-tl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .crm-tl .it{display:grid;grid-template-columns:28px 1fr;gap:8px}
@@ -120,7 +122,7 @@
     const f = bg.querySelector('input,select,textarea'); f && f.focus();
   }
   const opt = (pairs, val) => pairs.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
-  const peopleOpts = (val, blank = true) => (blank ? '<option value="">—</option>' : '') + opt(people.map((p) => [p.id, (p.ko ? p.ko + ' · ' : '') + p.name]), val);
+  const peopleOpts = (val, blank = true) => (blank ? '<option value="">–</option>' : '') + opt(people.map((p) => [p.id, (p.ko ? p.ko + ' · ' : '') + p.name]), val);
   const fld = (label, name, val, type = 'text', cls = '') => `<div class="field ${cls}"><label>${esc(label)}</label><input name="${name}" type="${type}" value="${esc(val ?? '')}"></div>`;
 
 
@@ -134,13 +136,13 @@
   function reviewCard(coll, title, qs) {
     const doc = store.get(coll, 'review') || { id: 'review', answers: {} };
     const open = qs.filter((q) => !String((doc.answers || {})[q.id] || '').trim()).length;
-    const el = document.createElement('details'); el.className = 'card'; el.open = open > 0; el.style.marginBottom = '14px';
+    const el = document.createElement('details'); el.className = 'card'; el.open = false; el.style.marginBottom = '14px';
     el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${open} 미답변 · unanswered</span>` : '<span class="pill ok">답변 완료 · answered</span>'}</summary>
       <p style="font-size:12px;color:var(--muted);margin:8px 0 0">첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다. · The first version uses guesses. Answer below and we will update it.</p>
       ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(q.ko)}</b></div><div style="font-size:12px;color:var(--muted)">${esc(q.en)}</div>
         <textarea data-q="${esc(q.id)}" style="font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:54px;resize:vertical">${esc((doc.answers || {})[q.id] || '')}</textarea></div>`).join('')}
       <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">답변자 · Answered by</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
-        <button class="btn primary" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
+        <button class="btn" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
     el.querySelector('[data-save]').onclick = () => {
       doc.answers = Object.assign({}, doc.answers); el.querySelectorAll('[data-q]').forEach((t) => (doc.answers[t.dataset.q] = t.value.trim()));
       doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast('저장되었습니다 · Answers saved');
@@ -211,9 +213,9 @@
       const won = accs.filter((a) => { const s = stageOf(a); return s && s.won; });
       const late = accs.filter((a) => a.nextDue && a.nextDue < t && !(stageOf(a) || {}).lost);
       const sum = (arr, k) => arr.reduce((x, a) => x + (num(a[k]) || 0), 0);
-      const money = (v) => (v ? krw(v) : '—');
+      const money = (v) => (v ? krw(v) : '–');
       const sw = document.createElement('div'); sw.className = 'row'; sw.style.alignItems = 'center';
-      sw.innerHTML = Object.entries(PIPELINES).map(([id, pp]) => `<button class="btn ${id === state.pipeline ? 'primary' : 'ghost'}" data-p="${id}">${esc(pp.label)} <span style="opacity:.7">${esc(pp.ko)}</span></button>`).join('')
+      sw.innerHTML = Object.entries(PIPELINES).map(([id, pp]) => `<button class="btn ${id === state.pipeline ? '' : 'ghost'}" data-p="${id}"${id === state.pipeline ? ' aria-pressed="true" style="border-color:var(--ink);font-weight:600"' : ''}>${esc(pp.label)} <span style="opacity:.7">${esc(pp.ko)}</span></button>`).join('')
         + `<label class="crm-note" style="margin-left:auto">Owner <select data-own style="padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">${peopleOpts(state.owner)}</select></label>`;
       sw.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { state.pipeline = b.dataset.p; renderBody(); }));
       sw.querySelector('[data-own]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
@@ -260,7 +262,7 @@
       a.stage = stage;
       if (to && to.won && !a.tradeStart) a.tradeStart = today();
       store.put('crm_accounts', a);
-      logActivity({ accountId: id, type: 'stage', by: a.owner || '', text: `Stage: ${from ? from.label : '—'} → ${to ? to.label : stage}` });
+      logActivity({ accountId: id, type: 'stage', by: a.owner || '', text: `Stage: ${from ? from.label : '–'} → ${to ? to.label : stage}` });
       ui.toast && ui.toast(`${a.name} moved to ${to ? to.label : stage}`);
     }
 
@@ -294,10 +296,10 @@
         ${rows.map((a) => { const s = stageOf(a); const ref = a.referredBy && store.get('crm_accounts', a.referredBy);
           return `<tr class="clk" data-id="${esc(a.id)}"><td><b>${esc(a.name)}</b>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}</td>
           <td>${esc(typeLabel(a.type))}</td>
-          <td>${PIPELINES[a.pipeline] ? `${esc(PIPELINES[a.pipeline].label)} · <span class="pill ${s && s.won ? 'ok' : s && s.lost ? 'bad' : ''}">${esc(s ? s.label : a.stage)}</span>` : '—'}</td>
+          <td>${PIPELINES[a.pipeline] ? `${esc(PIPELINES[a.pipeline].label)} · <span class="pill ${s && s.won ? 'ok' : s && s.lost ? 'bad' : ''}">${esc(s ? s.label : a.stage)}</span>` : '–'}</td>
           <td>${esc(personName(a.owner))}</td>
-          <td style="font-variant-numeric:tabular-nums">${krw(a.expMonthly) || '—'} / ${krw(a.actualMonthly) || '—'}</td>
-          <td>${a.nextAction ? `<span style="${a.nextDue && a.nextDue < t ? 'color:var(--bad)' : ''}">${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</span>` : '—'}</td>
+          <td style="font-variant-numeric:tabular-nums">${krw(a.expMonthly) || '–'} / ${krw(a.actualMonthly) || '–'}</td>
+          <td>${a.nextAction ? `<span style="${a.nextDue && a.nextDue < t ? 'color:var(--bad)' : ''}">${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</span>` : '–'}</td>
           <td>${ref ? esc(ref.name) : esc(a.referralNote || '')}</td></tr>`; }).join('')}
       </tbody></table>`;
       w.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => openRecord(tr.dataset.id)));
@@ -321,7 +323,7 @@
       const w = document.createElement('div'); w.className = 'crm-tbl-wrap';
       w.innerHTML = `<table class="tbl"><thead><tr><th>Name</th><th>Title</th><th>Account</th><th>Phone</th><th>Email</th><th>Last activity</th></tr></thead><tbody>
         ${rows.map((c) => { const a = store.get('crm_accounts', c.accountId); const last = L.acts().filter((x) => x.contactId === c.id).sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0];
-          return `<tr class="clk" data-id="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(c.title || '')}</td><td>${a ? esc(a.name) : '—'}</td><td>${esc(c.phone || '')}</td><td>${esc(c.email || '')}</td><td>${last ? esc(last.date) : '—'}</td></tr>`; }).join('')}
+          return `<tr class="clk" data-id="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(c.title || '')}</td><td>${a ? esc(a.name) : '–'}</td><td>${esc(c.phone || '')}</td><td>${esc(c.email || '')}</td><td>${last ? esc(last.date) : '–'}</td></tr>`; }).join('')}
       </tbody></table>`;
       w.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => editContact(tr.dataset.id)));
       body.appendChild(w);
@@ -353,15 +355,15 @@
         ${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
         <div class="crm-form">
           <div class="field"><label>Type</label><div>${esc(typeLabel(a.type))}</div></div>
-          <div class="field"><label>Owner</label><div>${esc(personName(a.owner)) || '—'}</div></div>
+          <div class="field"><label>Owner</label><div>${esc(personName(a.owner)) || '–'}</div></div>
           ${p ? `<div class="field"><label>Pipeline</label><div>${esc(p.label)} (${esc(p.ko)})</div></div>
           <div class="field"><label>Stage</label><select data-stage>${opt(p.stages.map((x) => [x.id, x.label]), a.stage)}</select></div>` : ''}
-          <div class="field"><label>Region</label><div>${esc(a.region || '—')}</div></div>
-          ${a.pipeline === 'opening' || a.openingDate ? `<div class="field"><label>Expected opening (개원예정일)</label><div>${esc(a.openingDate || '—')}</div></div>` : ''}
-          <div class="field"><label>Expected monthly (예상 월매출)</label><div>${krw(a.expMonthly) || '—'}</div></div>
-          <div class="field"><label>Actual monthly (실제 매출)</label><div>${krw(a.actualMonthly) || '—'}</div></div>
-          <div class="field"><label>Trade start (거래 개시일)</label><div>${esc(a.tradeStart || '—')}</div></div>
-          <div class="field"><label>요양기관번호 / 사업자번호</label><div>${esc(a.hiraNo || '—')} / ${esc(a.bizNo || '—')}</div></div>
+          <div class="field"><label>Region</label><div>${esc(a.region || '–')}</div></div>
+          ${a.pipeline === 'opening' || a.openingDate ? `<div class="field"><label>Expected opening (개원예정일)</label><div>${esc(a.openingDate || '–')}</div></div>` : ''}
+          <div class="field"><label>Expected monthly (예상 월매출)</label><div>${krw(a.expMonthly) || '–'}</div></div>
+          <div class="field"><label>Actual monthly (실제 매출)</label><div>${krw(a.actualMonthly) || '–'}</div></div>
+          <div class="field"><label>Trade start (거래 개시일)</label><div>${esc(a.tradeStart || '–')}</div></div>
+          <div class="field"><label>요양기관번호 / 사업자번호</label><div>${esc(a.hiraNo || '–')} / ${esc(a.bizNo || '–')}</div></div>
           ${a.tags ? `<div class="field full"><label>Tags</label><div>${esc(a.tags)}</div></div>` : ''}
           ${a.notes ? `<div class="field full"><label>Notes</label><div style="white-space:pre-wrap">${esc(a.notes)}</div></div>` : ''}
         </div>
@@ -390,8 +392,8 @@
       const tree = left.querySelector('[data-tree]');
       const ref = a.referredBy && store.get('crm_accounts', a.referredBy);
       const kids = L.accounts().filter((x) => x.referredBy === a.id);
-      tree.innerHTML = `<div>Referred by: ${ref ? `<a data-id="${esc(ref.id)}">${esc(ref.name)}</a>` : esc(a.referralNote || '—')}</div>
-        <div>Has referred: ${kids.length ? kids.map((k) => `<a data-id="${esc(k.id)}">${esc(k.name)}</a> <span class="crm-note">(${esc((stageOf(k) || {}).label || '')})</span>`).join(', ') : '—'}</div>`;
+      tree.innerHTML = `<div>Referred by: ${ref ? `<a data-id="${esc(ref.id)}">${esc(ref.name)}</a>` : esc(a.referralNote || '–')}</div>
+        <div>Has referred: ${kids.length ? kids.map((k) => `<a data-id="${esc(k.id)}">${esc(k.name)}</a> <span class="crm-note">(${esc((stageOf(k) || {}).label || '')})</span>`).join(', ') : '–'}</div>`;
       tree.querySelectorAll('a[data-id]').forEach((l) => (l.onclick = () => openRecord(l.dataset.id)));
 
       const right = document.createElement('div'); right.style.display = 'flex'; right.style.flexDirection = 'column'; right.style.gap = '16px';
@@ -428,7 +430,7 @@
     function editAccount(id) {
       const a = id ? store.get('crm_accounts', id) : { type: 'clinic', pipeline: 'sales', stage: 'target', owner: PIPELINES.sales.defaultOwner };
       const others = L.accounts().filter((x) => x.id !== id).sort((x, y) => x.name.localeCompare(y.name, 'ko'));
-      const stageOpts = (pl, val) => (PIPELINES[pl] ? opt(PIPELINES[pl].stages.map((s) => [s.id, s.label]), val) : '<option value="">—</option>');
+      const stageOpts = (pl, val) => (PIPELINES[pl] ? opt(PIPELINES[pl].stages.map((s) => [s.id, s.label]), val) : '<option value="">–</option>');
       modal(id ? 'Edit account' : 'New account', `
         ${fld('Name (Korean)', 'name', a.name, 'text', '')}${fld('Name (English)', 'nameEn', a.nameEn)}
         <div class="field"><label>Type</label><select name="type">${opt(TYPES, a.type)}</select></div>
@@ -438,7 +440,7 @@
         ${fld('Region', 'region', a.region)}${fld('Expected opening date', 'openingDate', a.openingDate, 'date')}
         ${fld('Expected monthly revenue (₩)', 'expMonthly', a.expMonthly ?? '', 'text')}${fld('Actual monthly revenue (₩)', 'actualMonthly', a.actualMonthly ?? '', 'text')}
         ${fld('Trade start date', 'tradeStart', a.tradeStart, 'date')}
-        <div class="field"><label>Referred by (account)</label><select name="referredBy"><option value="">—</option>${opt(others.map((x) => [x.id, x.name]), a.referredBy)}</select></div>
+        <div class="field"><label>Referred by (account)</label><select name="referredBy"><option value="">–</option>${opt(others.map((x) => [x.id, x.name]), a.referredBy)}</select></div>
         ${fld('Referral source (free text)', 'referralNote', a.referralNote, 'text', 'full')}
         ${fld('요양기관번호', 'hiraNo', a.hiraNo)}${fld('사업자등록번호', 'bizNo', a.bizNo)}
         ${fld('Tags (comma separated)', 'tags', a.tags, 'text', 'full')}
@@ -452,7 +454,7 @@
         if (!a.pipeline) a.stage = '';
         const saved = store.put('crm_accounts', a);
         if (!id) logActivity({ accountId: saved.id, type: 'note', by: a.owner, text: 'Account created' });
-        else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '—'} → ${(stageOf(a) || {}).label || a.stage || '—'}` });
+        else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '–'} → ${(stageOf(a) || {}).label || a.stage || '–'}` });
         if (!id) openRecord(saved.id);
       }, id ? { extra: { label: 'Delete account', onClick: () => {
         if (!confirm(`Delete ${a.name}? Its contacts and activity stay but lose the link.`)) return false;
@@ -467,7 +469,7 @@
       const accs = L.accounts().sort((x, y) => x.name.localeCompare(y.name, 'ko'));
       modal(id ? 'Edit contact' : 'New contact', `
         ${fld('Name', 'name', c.name)}${fld('Title (e.g. 원장, 실장, 담당자)', 'title', c.title)}
-        <div class="field full"><label>Account</label><select name="accountId"><option value="">—</option>${opt(accs.map((x) => [x.id, x.name]), c.accountId)}</select></div>
+        <div class="field full"><label>Account</label><select name="accountId"><option value="">–</option>${opt(accs.map((x) => [x.id, x.name]), c.accountId)}</select></div>
         ${fld('Phone', 'phone', c.phone, 'tel')}${fld('Email', 'email', c.email, 'email')}
         <div class="field full"><label>Notes</label><textarea name="notes">${esc(c.notes || '')}</textarea></div>`,
       (fd) => {

@@ -18,7 +18,7 @@
 .board{display:grid;grid-template-columns:repeat(var(--cols),minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .col{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:200px;display:flex;flex-direction:column;gap:8px}
 .col.over{outline:2px dashed var(--accent);outline-offset:-4px}
-.col-h{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;padding:2px 4px}
+.col-h{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 4px 4px;letter-spacing:.02em}
 .col-h .n{color:var(--muted);font-weight:500;margin-left:auto;font-size:12px}
 .kc{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;cursor:grab;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
 .kc:hover{border-color:var(--muted)}
@@ -40,7 +40,7 @@
 
   function projectModal(ctx, p) {
     const { ui, store } = ctx; const e = ui.esc;
-    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, color: '#c8371e' };
+    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, color: '#173849' };
     ui.modal({
       title: p.id ? 'Edit project' : 'New project', wide: true,
       body: `<div class="form">
@@ -51,7 +51,7 @@
         <div class="field"><label>Status</label><select name="status">${PSTATUS.map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
         <div class="field"><label>Target date</label><input type="date" name="due" value="${e(p.due || '')}"></div>
-        <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#c8371e')}" style="min-height:40px;padding:2px"></div>
+        <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#173849')}" style="min-height:40px;padding:2px"></div>
         <div class="field full"><label>Drives objective</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.quarter(g.period).past).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.period ? g.period.replace(/^(\d{4})-(Q\d)$/, '$2 $1') + ': ' : '')}${e(g.title)}</option>`).join('')}</select></div>
         <div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>
         <div class="field full"><label>Description and definition of done</label><textarea name="description">${e(p.description || '')}</textarea></div>
@@ -96,7 +96,7 @@
       if (state.filter === 'open') ps = ps.filter((p) => p.status !== 'done');
       if (state.company) ps = ps.filter((p) => p.company === state.company || p.company === 'both');
       ps.sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (a.due || '9').localeCompare(b.due || '9'));
-      el.innerHTML = `<div class="page-head"><div><h1>Projects</h1><p>Boards, sprints and every piece of work, by project.</p></div>
+      el.innerHTML = `<div class="page-head"><div><h1>Projects</h1><p>${ps.filter((p) => p.status === 'active').length} active · ${ps.filter((p) => p.status === 'planned').length} planned</p></div>
         <select id="pf" style="width:auto"><option value="open">Open projects</option><option value="all"${state.filter === 'all' ? ' selected' : ''}>All projects</option></select>
         <select id="pc" style="width:auto"><option value="">Both companies</option>${COMPANIES.slice(0, 2).map(([v, l]) => `<option value="${v}"${state.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <button class="btn primary" id="np">${ui.icon('plus', 16)} New project</button></div>
@@ -105,7 +105,7 @@
           const pr = progress(ts); const sp = store.list('sprints').find((s) => s.projectId === p.id && s.status === 'active');
           const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
           const open = ts.filter((t) => t.status !== 'done').length;
-          return `<a class="prj-card" href="#projects/${e(p.id)}"><div class="row"><span class="prj-sw" style="background:${e(p.color || '#c8371e')}"></span><h3 style="flex:1">${e(p.name)}</h3>${ui.avatar(p.owner)}</div>
+          return `<a class="prj-card" href="#projects/${e(p.id)}"><div class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')}"></span><h3 style="flex:1">${e(p.name)}</h3>${ui.avatar(p.owner)}</div>
             <div class="row small"><span class="pill ${st[2]}">${st[1]}</span><span class="muted">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}</span></div>
             <div><div class="row small" style="justify-content:space-between"><span class="muted">${open} open · ${ts.length - open} done</span><b>${pr.pct}%</b></div><div class="bar ok" style="margin-top:4px"><i style="width:${pr.pct}%"></i></div></div>
             ${p.goalId && store.get('goals', p.goalId) ? `<div class="small" style="display:flex;gap:6px;align-items:flex-start">${ui.icon('target', 14)}<span>${e(store.get('goals', p.goalId).title)}</span></div>` : ''}
@@ -132,7 +132,7 @@
       if (state.sprint === null) state.sprint = active ? active.id : 'all';
       const all = store.list('tasks').filter((t) => t.projectId === id);
       const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
-      el.innerHTML = `<div class="page-head"><div><div class="small muted"><a href="#projects">Projects</a> /</div><h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#c8371e')};width:14px;height:14px"></span>${e(p.name)}</h1>
+      el.innerHTML = `<div class="page-head"><div><div class="small muted"><a href="#projects">Projects</a> /</div><h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
         <p class="row small" style="margin-top:6px"><span class="pill ${st[2]}">${st[1]}</span>${ui.avatar(p.owner)} ${e(ui.personName(p.owner))}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</p></div>
         <button class="btn" id="ep">Edit project</button><button class="btn primary" id="nt">${ui.icon('plus', 16)} Add task</button></div>
         <div class="tabs">${[['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List'], ['overview', 'Overview']].map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -160,7 +160,7 @@
         ${sp && sp.goal ? `<span class="small" style="flex-basis:100%"><b>Sprint goal:</b> ${e(sp.goal)}</span>` : ''}</div>
         <div class="board" style="--cols:${cols.length}">${cols.map(([s, l]) => {
           const ts = tasks.filter((t) => (t.status || 'todo') === s).sort((a, b) => (a.order || 0) - (b.order || 0));
-          return `<div class="col" data-col="${s}"><div class="col-h">${ui.statusPill(s).replace(/>[^<]+</, '>' + l + '<')}<span class="n">${ts.length}</span></div>
+          return `<div class="col" data-col="${s}"><div class="col-h"><span>${e(l)}</span><span class="n">${ts.length}</span></div>
             ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
             ${s === 'todo' || s === 'backlog' ? `<form class="qa" data-qa="${s}"><input placeholder="+ Add a task" aria-label="Quick add task"></form>` : ''}</div>`;
         }).join('')}</div>`;
@@ -266,12 +266,12 @@
     sample({ today, addDays }) {
       const T = today(); const d = (n) => addDays(T, n);
       const projects = [
-        { id: 'prj_brand', goalId: 'g4', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#c8371e', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
-        { id: 'prj_web', goalId: 'g4', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#2b5c9e', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
-        { id: 'prj_ops', goalId: 'g2', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f7d4f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
-        { id: 'prj_onb', goalId: 'g2', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#8a5a00', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
-        { id: 'prj_miso', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6b3fa0', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
-        { id: 'prj_dx', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#0f7c86', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
+        { id: 'prj_brand', goalId: 'g4', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#173849', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
+        { id: 'prj_web', goalId: 'g4', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#4a6b7c', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
+        { id: 'prj_ops', goalId: 'g2', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#5f7f6a', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
+        { id: 'prj_onb', goalId: 'g2', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#8a6d3b', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
+        { id: 'prj_miso', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6d5a7a', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
+        { id: 'prj_dx', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#3f7f86', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
       ];
       const sprints = [
         { id: 'sp_brd1', projectId: 'prj_brand', name: 'Sprint 1', start: d(-14), end: d(-1), status: 'done', goal: 'Logo direction approved', velocity: 8 },

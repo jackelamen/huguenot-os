@@ -14,18 +14,17 @@
     const s = document.createElement('style'); s.id = 'home-css';
     s.textContent = `
 .hello{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
-.hello h1{font-size:clamp(26px,3.4vw,38px);margin-right:auto}
+.hello h1{margin-right:auto}
 .hello .d{color:var(--muted)}
-.lens{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
-.lens a{padding:6px 16px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:500;color:var(--muted)}
+.lens{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px}
+.lens a{padding:5px 14px;border-radius:5px;text-decoration:none;font-size:14px;font-weight:500;color:var(--muted)}
 .lens a:hover{color:var(--ink)}
-.lens a.on{background:var(--ink);color:var(--bg)}
-.lens-q{color:var(--muted);font-size:14px;margin:-8px 0 18px}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;text-decoration:none;display:block}
-.kpi:hover{border-color:var(--muted)}
-.kpi .v{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
-.kpi .l{color:var(--muted);font-size:13px}
+.lens a.on{background:var(--accent);color:var(--accent-ink)}
+.lens-q{color:var(--muted);font-size:14px;margin:-10px 0 20px}
+.lens-q b{color:var(--ink);font-weight:600}
+.lens-q .bad{color:var(--bad)}
+.kpi .v{font:600 28px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
 .kpi.bad .v{color:var(--bad)}
 .home-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 .sp-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none}
@@ -54,8 +53,8 @@
 .cobj .n{font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) 110px 60px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none}
 .prow:last-child{border-bottom:0}
-@media(max-width:1000px){.home-grid{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tm-h{display:none}.cobj{grid-template-columns:minmax(0,1fr) 60px 90px}.cobj .bar{display:none}}
-@media(max-width:600px){.tm{grid-template-columns:minmax(0,1fr)}.lens a{padding:6px 11px}}
+@media(max-width:1000px){.home-grid{grid-template-columns:minmax(0,1fr)}.tm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tm-h{display:none}.cobj{grid-template-columns:minmax(0,1fr) 60px 90px}.cobj .bar{display:none}}
+@media(max-width:600px){.tm{grid-template-columns:minmax(0,1fr)}.lens a{padding:5px 9px}}
 `;
     document.head.appendChild(s);
   }
@@ -102,8 +101,7 @@
         // ------------------------------------------------ Me
         function meLens() {
           const p = ctx.person(me) || { name: 'there' };
-          const hr = new Date().getHours(); const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
-          const mine = tasks.filter((t) => t.assignee === me && open(t));
+                    const mine = tasks.filter((t) => t.assignee === me && open(t));
           const over = mine.filter(late);
           const soon = mine.filter((t) => t.due && t.due <= ui.addDays(T, 2)).sort((a, b) => a.due.localeCompare(b.due));
           const next = soon.length ? soon : mine.slice().sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 6);
@@ -113,15 +111,14 @@
           const meetings = store.list('meetings').filter((m) => m.date >= T && (!(m.attendees || []).length || m.attendees.includes(me))).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 4);
           const msgs = store.list('chat_messages').slice().sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 4);
           const dayStr = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-          return head(`${greet}, ${e(p.name.split(' ')[0])}`, `${e(dayStr)}. Your work, your objectives and what is coming up.`) + `
-            <div class="kpis">
-              <a class="kpi" href="#tasks"><div class="v">${mine.length}</div><div class="l">My open tasks</div></a>
-              <a class="kpi ${over.length ? 'bad' : ''}" href="#tasks"><div class="v">${over.length}</div><div class="l">Overdue</div></a>
-              <a class="kpi" href="#goals"><div class="v">${myGoals.length}${myKrs.length ? `<span class="muted" style="font-size:18px;font-weight:500"> + ${myKrs.length} KR</span>` : ''}</div><div class="l">Objectives I own</div></a>
-              <a class="kpi ${due ? 'bad' : ''}" href="#goals"><div class="v">${due}</div><div class="l">Check-ins due</div></a>
-            </div>
+          const bits = [];
+          if (soon.length) bits.push(`<b>${soon.length}</b> due by ${e(ui.relDay(ui.addDays(T, 2)))}`);
+          if (over.length) bits.push(`<span class="bad">${over.length} overdue</span>`);
+          if (due) bits.push(`check-in due on <b>${due}</b> objective${due === 1 ? '' : 's'}`);
+          if (meetings[0]) bits.push(`next meeting ${e(ui.relDay(meetings[0].date))}${meetings[0].time ? ' ' + e(meetings[0].time) : ''}`);
+          return head(`${e(dayStr)}`, `${e(p.name.split(' ')[0])}: ${bits.length ? bits.join(' · ') : 'nothing due in the next two days'}.`) + `
             <div class="home-grid"><div class="stack">
-              <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2><a class="btn sm ghost" href="#tasks">All my work</a></div>
+              <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2><a class="btn sm ghost" href="#tasks">All tasks</a></div>
                 ${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : '<div class="empty">Nothing assigned to you.</div>'}
                 <form id="qa" class="row" style="margin-top:10px"><input name="title" type="text" placeholder="Quick add a task for yourself" style="flex:1"><button class="btn sm">Add</button></form></div>
               <div class="card"><div class="card-head"><h2>My objectives</h2>${qi ? `<span class="small muted">${qi.daysLeft} days left in ${e(qi.label)}</span>` : ''}<a class="btn sm ghost" href="#goals">Goals</a></div>
@@ -144,7 +141,7 @@
           const id = ctx.params.sub && projects.some((p) => p.id === ctx.params.sub) ? ctx.params.sub : (projects.find((p) => p.status === 'active') || projects[0] || {}).id;
           const p = id ? store.get('projects', id) : null;
           const picker = projects.length ? `<select id="pick" style="width:auto;margin-bottom:16px" aria-label="Project">${projects.map((x) => `<option value="${e(x.id)}"${x.id === id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>` : '';
-          if (!p) return head('Project', 'One project at a time: what it is for, where it stands, what is late.') + '<div class="empty">No open projects. <a href="#projects">Create one in Projects</a>.</div>';
+          if (!p) return head('Project', 'No open projects.') + '<div class="empty">No open projects. <a href="#projects">Create one in Projects</a>.</div>';
           const ts = tasks.filter((t) => t.projectId === p.id);
           const sp = store.list('sprints').find((s) => s.projectId === p.id && s.status === 'active');
           const spT = sp ? ts.filter((t) => t.sprintId === sp.id) : [];
@@ -155,7 +152,7 @@
           const people = Array.from(new Set(ts.filter(open).map((t) => t.assignee).filter(Boolean)));
           const done = ts.filter((t) => t.status === 'done').length;
           return head(e(p.name), `Owned by ${e(ui.personName(p.owner))}${p.due ? ', target ' + e(ui.fmtDate(p.due)) : ''}. <a href="#projects/${e(p.id)}">Open the board</a>.`) + picker + `
-            <div class="kpis">
+            <div class="kpis figs">
               <div class="kpi"><div class="v">${ts.length ? Math.round((done / ts.length) * 100) : 0}%</div><div class="l">Tasks done (${done} of ${ts.length})</div></div>
               <div class="kpi ${lateT.length ? 'bad' : ''}"><div class="v">${lateT.length}</div><div class="l">Late tasks</div></div>
               <div class="kpi"><div class="v">${sp ? spPct + '%' : '–'}</div><div class="l">${sp ? e(sp.name) + ', ' + Math.max(0, ui.daysBetween(T, sp.end)) + ' days left' : 'No sprint running'}</div></div>
@@ -190,7 +187,7 @@
               <div>${own.length ? `<ul>${own.map((g) => `<li><span><a href="#goals/${e(g.id)}">${e(g.title)}</a></span>${hTag(g)}</li>`).join('')}</ul>` : '<span class="small muted">No objectives this quarter</span>'}${due ? `<div class="small tone-warn" style="margin-top:4px">Check-in due on ${due}</div>` : ''}</div>
               <div class="small">${raci.length ? `<a href="#roles/${e(x.id)}">Signs off ${signs(x.id)} things</a>` : '<a href="#roles">Roles & duties</a>'}</div></div>`;
           });
-          return head('Team', 'Who is doing what, who is overloaded, and who answers for which objective.') + `
+          return head('Team', `${ctx.people.length} people · <b>${tasks.filter(open).length}</b> open tasks${tasks.filter(late).length ? ` · <span class="bad">${tasks.filter(late).length} late</span>` : ''}`) + `
             <div class="card" style="padding:0;overflow:hidden"><div class="tm tm-h"><span>Person</span><span>Workload</span><span>Objectives owned, ${e(qi ? qi.label : '')}</span><span>Roles</span></div>${rows.join('')}</div>`;
         }
 
@@ -205,8 +202,8 @@
           const projects = store.list('projects').filter((p) => p.status === 'active');
           const lateAll = tasks.filter(late).length;
           const kidsOf = (g) => goals.filter((x) => x.parentId === g.id);
-          return head('Company', `Are we winning ${e(qi ? qi.label : 'this quarter')}?${qi && qi.current ? ' ' + qi.daysLeft + ' days left.' : ''}`) + `
-            <div class="kpis">
+          return head('Company', `${e(qi ? qi.label : '')}${qi && qi.current ? ', <b>' + qi.daysLeft + ' days left</b>' : ''} · ${tops.length} company objective${tops.length === 1 ? '' : 's'}`) + `
+            <div class="kpis figs">
               <a class="kpi" href="#goals"><div class="v">${avg}%</div><div class="l">Top objectives, average</div></a>
               <a class="kpi ${behind ? 'bad' : ''}" href="#goals"><div class="v">${behind}</div><div class="l">Objectives at risk or off track</div></a>
               <a class="kpi" href="#goals"><div class="v">${goals.length ? Math.round((fresh / goals.length) * 100) : 0}%</div><div class="l">Checked in this week</div></a>
@@ -216,8 +213,8 @@
               ${tops.length ? tops.map((g) => `<a class="cobj" href="#goals/${e(g.id)}"><div><b>${e(g.title)}</b><div class="small muted">${e(ui.personName(g.owner))}${kidsOf(g).length ? ' · ' + kidsOf(g).length + ' supporting' : ''}</div></div><div class="bar"><i style="width:${gp(g)}%"></i></div><div class="n">${gp(g)}%</div><div style="text-align:right">${hTag(g)}</div></a>`).join('') : '<div class="empty">No objectives this quarter. <a href="#goals">Set them in Goals</a>.</div>'}</div>
             <div class="home-grid"><div class="card"><div class="card-head"><h2>Active projects</h2><a class="btn sm ghost" href="#projects">Projects</a></div>
               ${projects.length ? projects.map((p) => { const ts = tasks.filter((t) => t.projectId === p.id); const pct = ts.length ? Math.round((ts.filter((t) => t.status === 'done').length / ts.length) * 100) : 0; const lt = ts.filter(late).length; const g = p.goalId ? store.get('goals', p.goalId) : null; return `<a class="sp-row" href="#home/project/${e(p.id)}"><div><b>${e(p.name)}</b><div class="small ${g ? 'muted' : 'tone-warn'}">${g ? e(g.title) : 'Not linked to an objective'}${lt ? ` · <span class="tone-bad">${lt} late</span>` : ''}</div></div><div class="bar"><i style="width:${pct}%"></i></div><b class="small" style="text-align:right">${pct}%</b></a>`; }).join('') : '<div class="empty">No active projects.</div>'}</div>
-              <div class="card"><div class="card-head"><h2>Team load</h2><a class="btn sm ghost" href="#home/team">Team</a></div>
-                ${ctx.people.map((x) => { const n = tasks.filter((t) => t.assignee === x.id && open(t)).length; const l = tasks.filter((t) => t.assignee === x.id && late(t)).length; return `<a class="prow" href="#tasks/${e(x.id)}"><span class="row" style="flex-wrap:nowrap">${ui.avatar(x.id)}<b>${e(x.name)}</b></span><span class="small muted">${n} open</span><span class="small ${l ? 'tone-bad' : 'muted'}" style="text-align:right">${l} late</span></a>`; }).join('')}</div></div>`;
+              <div class="card"><div class="card-head"><h2>Needs a decision</h2><a class="btn sm ghost" href="#goals">Goals</a></div>
+                ${(() => { const list = G ? goals.map((g) => [g, G.health(g)]).filter(([g, h]) => h.key === 'off' || h.key === 'risk' || G.checkinDue(g)) : []; return list.length ? list.map(([g, h]) => `<a class="prow" href="#goals/${e(g.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${e(g.title)}</b><span class="small muted" style="display:block">${e(ui.personName(g.owner, true))}${G.checkinDue(g) ? ' · check-in due' : ''}</span></span>${h.key === 'off' || h.key === 'risk' ? hTag(g) : '<span></span>'}</a>`).join('') : '<div class="empty">Every objective is on track and checked in.</div>'; })()}</div></div></div>`;
         }
       };
       return ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people'], draw);
