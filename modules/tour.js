@@ -44,9 +44,9 @@
   // Each step: id, ch (chapter), route (hash or fn), target (selector, list or fn), en/ko {title, body},
   // optional: admin (admins only), when (fn), optional (skip when the target is missing), side (true = in the sidebar), extra [{when, en, ko}].
   const STEPS = [
-    { id: 'welcome', ch: 'start', route: 'home/me',
-      en: { title: 'Welcome to Huguenot OS', body: 'This is where the whole team plans, assigns and tracks work toward the company’s goals. The tour shows you the real screens and takes about five minutes. Use the arrow keys or the buttons. You can stop at any time and pick up again in Settings, Walkthrough.' },
-      ko: { title: '위그노 OS에 오신 것을 환영합니다', body: '팀 전체가 회사 목표를 향해 일을 계획하고, 맡기고, 추적하는 곳입니다. 실제 화면을 보면서 약 5분 동안 안내합니다. 화살표 키나 버튼으로 넘기세요. 언제든 멈출 수 있고, 설정 > 사용 안내에서 이어서 볼 수 있습니다.' } },
+    { id: 'welcome', ch: 'start', route: 'home/me', lang: true,
+      en: { title: 'Welcome to Huguenot OS', body: 'This is where the whole team plans, assigns and tracks work toward the company’s goals. The tour shows you the real screens and takes about five minutes. Pick your language below. You can stop at any time and pick up again in Settings, Walkthrough.' },
+      ko: { title: '위그노 OS에 오신 것을 환영합니다', body: '팀 전체가 회사 목표를 향해 일을 계획하고, 맡기고, 추적하는 곳입니다. 실제 화면을 보면서 약 5분 동안 안내합니다. 아래에서 언어를 고르세요. 언제든 멈출 수 있고, 설정 > 사용 안내에서 이어서 볼 수 있습니다.' } },
     { id: 'sidebar', ch: 'start', side: true, target: '.side .nav',
       en: { title: 'The sidebar', body: 'Every part of the OS is here, in four sections. The next steps take them one at a time.' },
       ko: { title: '사이드바', body: 'OS의 모든 기능이 네 개의 구역으로 나뉘어 있습니다. 다음 단계에서 하나씩 살펴봅니다.' } },
@@ -199,6 +199,28 @@
     return s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
   }
 
+  // ------------------------------------------------------------------ language choice on the welcome step
+  // Preselect: the language this browser already chose, else Korean when the browser is Korean.
+  let pickedLang = null;
+  function langPick() {
+    if (pickedLang) return pickedLang;
+    let saved = null; try { saved = localStorage.getItem('hhos._lang'); } catch (e) {}
+    if (saved) return saved === 'ko' ? 'ko' : 'en';
+    const nav = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+    return nav.startsWith('ko') ? 'ko' : 'en';
+  }
+  /** Save the chosen language. Switching reloads the page, so remember where the tour goes next. */
+  function applyLang(nextIdx) {
+    const want = langPick(); const now = ko() ? 'ko' : 'en';
+    let saved = null; try { saved = localStorage.getItem('hhos._lang'); } catch (e) {}
+    if (want === now) { if (!saved) try { localStorage.setItem('hhos._lang', want); } catch (e) {} return false; }
+    const nextStep = nextIdx != null && run.list[nextIdx] ? run.list[nextIdx].id : null;
+    try { localStorage.setItem('hhos._tourResume', JSON.stringify({ step: nextStep, mode: run.mode, chapter: run.chapter || null, returnTo: run.returnTo })); } catch (e) {}
+    run = null; teardown();
+    I().setLang(want);
+    return true;
+  }
+
   // ------------------------------------------------------------------ progress (per person)
   const lsKey = () => 'hhos._tour.' + HHOS.me();
   const progress = {
@@ -249,6 +271,10 @@
   .tour-card .tour-ch b{color:var(--sky);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
   .tour-card h2{font-family:var(--display);font-size:20px;line-height:1.25;margin:0 0 6px;font-weight:600}
   .tour-card p{margin:0 0 8px}
+  .tour-card .tour-lang{display:flex;gap:8px;margin:12px 0 4px}
+  .tour-card .tour-lang button{flex:1;min-height:44px;font-size:15px}
+  .tour-card .tour-lang button[aria-pressed="true"]{border-color:var(--sky);background:var(--sky-soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sky)}
+  .tour-card .tour-lang-q{font-size:13px;color:var(--muted);margin:10px 0 0}
   .tour-card .tour-extra{color:var(--muted);font-size:13px}
   .tour-card .tour-bar{height:3px;background:var(--panel2);border-radius:2px;margin:12px 0 12px;overflow:hidden}
   .tour-card .tour-bar i{display:block;height:100%;background:var(--sky)}
@@ -367,24 +393,30 @@
     const pct = Math.round(((i + 1) / list.length) * 100);
     const allFull = stepsFor();
     const continueIdx = allFull.findIndex((s) => s.id === step.id);
+    // On the language step the card follows the language being picked, before the page switches.
+    const tt = step.lang ? (x) => (langPick() === 'ko' ? (I() && I().KO[x]) || x : x) : t;
+    const tpp = (en, v) => (step.lang && langPick() === 'ko' ? ((UI_PATTERNS.find(([e]) => e === en) || [0, en])[1]) : step.lang ? en : tp(en, v)).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
     els.card.innerHTML =
-      `<button class="btn ghost icon sm tour-x" data-x aria-label="${esc(t('Close the tour'))}">×</button>` +
-      `<div class="tour-ch"><b>${esc(t(chName))}</b><span>${single ? esc(t('Replay')) : esc(tp('{n} of {m}', { n: i + 1, m: list.length }))}</span></div>` +
-      `<h2 id="tour-h">${esc(t(step.en.title))}</h2><p>${esc(t(step.en.body))}</p>` +
-      extras.map((x) => `<p class="tour-extra">${esc(t(x.en))}</p>`).join('') +
+      `<button class="btn ghost icon sm tour-x" data-x aria-label="${esc(tt('Close the tour'))}">×</button>` +
+      `<div class="tour-ch"><b>${esc(tt(chName))}</b><span>${single ? esc(tt('Replay')) : esc(tpp('{n} of {m}', { n: i + 1, m: list.length }))}</span></div>` +
+      `<h2 id="tour-h">${esc(tt(step.en.title))}</h2><p>${esc(tt(step.en.body))}</p>` +
+      extras.map((x) => `<p class="tour-extra">${esc(tt(x.en))}</p>`).join('') +
+      (step.lang ? `<p class="tour-lang-q">언어를 선택하세요 · Choose your language</p><div class="tour-lang" role="group" aria-label="Language">${[['ko', '한국어'], ['en', 'English']].map(([v, l]) => `<button type="button" class="btn" data-lang="${v}" aria-pressed="${langPick() === v}">${l}</button>`).join('')}</div>` : '') +
       (single ? '' : `<div class="tour-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>`) +
       `<div class="tour-foot">` +
       (single
-        ? `${continueIdx >= 0 && continueIdx < allFull.length - 1 ? `<button class="btn link" data-cont>${esc(t('Continue the tour from here'))}</button>` : ''}<span class="sp"></span><button class="btn primary" data-done>${esc(t('Done'))}</button>`
-        : `${run.mode === 'full' && !last ? `<button class="btn link" data-skip>${esc(t('Skip tour'))}</button>` : ''}<span class="sp"></span>${i > 0 ? `<button class="btn" data-back>${esc(t('Back'))}</button>` : ''}<button class="btn primary" data-next>${esc(t(last ? (run.mode === 'full' ? 'Finish' : 'Done') : 'Next'))}</button>`) +
+        ? `${continueIdx >= 0 && continueIdx < allFull.length - 1 ? `<button class="btn link" data-cont>${esc(tt('Continue the tour from here'))}</button>` : ''}<span class="sp"></span><button class="btn primary" data-done>${esc(tt('Done'))}</button>`
+        : `${run.mode === 'full' && !last ? `<button class="btn link" data-skip>${esc(tt('Skip tour'))}</button>` : ''}<span class="sp"></span>${i > 0 ? `<button class="btn" data-back>${esc(tt('Back'))}</button>` : ''}<button class="btn primary" data-next>${esc(tt(last ? (run.mode === 'full' ? 'Finish' : 'Done') : 'Next'))}</button>`) +
       `</div>`;
     const c = els.card;
     const on = (sel, fn) => { const b = c.querySelector(sel); if (b) b.onclick = fn; };
-    on('[data-x]', () => stop(true));
-    on('[data-skip]', () => stop(true));
+    c.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { pickedLang = b.dataset.lang; c.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawCard(step, els.target); const f = els.card.querySelector('[data-lang="' + pickedLang + '"]'); if (f) f.focus(); }));
+    const quit = () => { if (step.lang) { progress.save({ closed: true, toldWhere: true }); if (applyLang(null)) return; } stop(true); };
+    on('[data-x]', quit);
+    on('[data-skip]', quit);
     on('[data-back]', () => show(run.i - 1, -1));
-    on('[data-next]', () => show(run.i + 1, 1));
-    on('[data-done]', () => finish());
+    on('[data-next]', () => { if (step.lang && applyLang(run.i + 1)) return; show(run.i + 1, 1); });
+    on('[data-done]', () => { if (step.lang && applyLang(null)) return; finish(); });
     on('[data-cont]', () => { const ret = run.returnTo; run = { list: allFull, i: 0, mode: 'full', returnTo: ret }; show(continueIdx + 1, 1); });
     els.block.classList.toggle('dim', !els.target);
     els.spot.hidden = !els.target;
@@ -461,8 +493,10 @@
     if (opts.step) { list = stepsFor().filter((s) => s.id === opts.step); mode = 'single'; }
     if (!list.length) return;
     let from = 0;
+    if (opts.fromId) { const k = list.findIndex((s) => s.id === opts.fromId); from = k < 0 ? 0 : k; }
     if (opts.resume) { const seen = progress.seen(); const k = list.findIndex((s) => !seen.has(s.id)); from = k < 0 ? 0 : k; }
-    run = { list, i: from, mode, returnTo: opts.returnTo != null ? opts.returnTo : null };
+    run = { list, i: from, mode, chapter: opts.chapter || null, returnTo: opts.returnTo != null ? opts.returnTo : null };
+    pickedLang = null;
     if (mode === 'full') progress.save({ started: true, closed: false });
     document.querySelector('.overlay') && document.querySelectorAll('.overlay').forEach((o) => o.remove());
     show(from, 1);
@@ -471,6 +505,12 @@
   /** First sign-in: start once, unless this person already saw or closed it. */
   function autoStart() {
     if (run || !document.querySelector('.shell')) return;
+    let resume = null; try { resume = JSON.parse(localStorage.getItem('hhos._tourResume') || 'null'); localStorage.removeItem('hhos._tourResume'); } catch (e) {}
+    if (resume) {
+      if (!resume.step) { if (resume.returnTo != null) location.hash = '#' + resume.returnTo; return; }
+      setTimeout(() => start(resume.mode === 'chapter' ? { chapter: resume.chapter, fromId: resume.step, returnTo: resume.returnTo } : resume.mode === 'single' ? { step: resume.step, returnTo: resume.returnTo } : { fromId: resume.step, returnTo: resume.returnTo }), 400);
+      return;
+    }
     if (progress.get()) return;
     setTimeout(() => { if (!run && !progress.get() && !document.querySelector('.overlay')) start({}); }, 500);
   }
