@@ -549,7 +549,7 @@
         authEmail = String(data.session.user.email || '').toLowerCase();
         sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
         const { data: mine, error: mErr } = await sb.from('members').select('email,person_id,role,active').eq('email', authEmail).maybeSingle();
-        if (mErr) throw mErr;
+        if (mErr) throw new Error(/members|relation|schema cache/i.test(mErr.message || '') ? 'The database is not set up yet. Run supabase/schema.sql in the Supabase SQL editor, then reload. (' + mErr.message + ')' : mErr.message);
         if (!mine || !mine.active) return noAccessScreen(authEmail);
         account = mine;
         document.body.innerHTML = '<div style="padding:40px" class="muted">Loading team data…</div>';

@@ -4,6 +4,6 @@
    then paste the project URL and the anon (public) key here. The anon key is safe to
    publish: row-level security only lets signed-in team members read or write. */
 window.HHOS_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://hqqizsarsphtdzjtvggk.supabase.co',
+  supabaseAnonKey: 'sb_publishable_iBiiER9BzKbprnRAAXhKsQ_dbnv88qO',
 };
