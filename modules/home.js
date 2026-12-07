@@ -143,7 +143,7 @@
           const ts = tasks.filter((t) => t.projectId === p.id);
           const sp = store.list('sprints').find((s) => s.projectId === p.id && s.status === 'active');
           const spT = sp ? ts.filter((t) => t.sprintId === sp.id) : [];
-          const pts = (t) => (t.points == null || t.points === '' ? 1 : +t.points);
+          const pts = (t) => ui.taskWeight(t);
           const spPct = spT.length ? Math.round((spT.filter((t) => t.status === 'done').reduce((a, t) => a + pts(t), 0) / spT.reduce((a, t) => a + pts(t), 0)) * 100) : 0;
           const lateT = ts.filter(late).sort((a, b) => a.due.localeCompare(b.due));
           const g = p.goalId ? store.get('goals', p.goalId) : null;

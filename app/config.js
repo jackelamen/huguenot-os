@@ -6,4 +6,6 @@
 window.HHOS_CONFIG = {
   supabaseUrl: 'https://hqqizsarsphtdzjtvggk.supabase.co',
   supabaseAnonKey: 'sb_publishable_iBiiER9BzKbprnRAAXhKsQ_dbnv88qO',
+  // Story points on tasks. Off: hidden everywhere and progress counts tasks. Data is kept.
+  storyPoints: false,
 };

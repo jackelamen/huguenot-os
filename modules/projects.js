@@ -82,7 +82,7 @@
   }
 
   function progress(tasks) {
-    const pts = (t) => (t.points == null || t.points === '' ? 1 : Number(t.points));
+    const pts = (t) => HHOS.ui.taskWeight(t);
     const total = tasks.reduce((a, t) => a + pts(t), 0); const done = tasks.filter((t) => t.status === 'done').reduce((a, t) => a + pts(t), 0);
     return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
   }
@@ -156,12 +156,12 @@
       pb.innerHTML = `<div class="row" style="margin-bottom:12px">
         <select id="ss" style="width:auto">${sprints.filter((s) => s.status !== 'done').map((s) => `<option value="${e(s.id)}"${s.id === state.sprint ? ' selected' : ''}>${e(s.name)}${s.status === 'active' ? ' (active)' : ''}</option>`).join('')}<option value="all"${state.sprint === 'all' ? ' selected' : ''}>All tasks</option></select>
         <select id="sa" style="width:auto"><option value="">Everyone</option>${ctx.people.map((x) => `<option value="${e(x.id)}"${state.assignee === x.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>
-        ${sp ? `<span class="small muted">${e(ui.fmtDate(sp.start))} to ${e(ui.fmtDate(sp.end))} · ${Math.max(0, ui.daysBetween(ui.today(), sp.end))} days left · ${pr.done}/${pr.total} pts</span><div class="bar ok" style="width:140px"><i style="width:${pr.pct}%"></i></div>` : ''}
+        ${sp ? `<span class="small muted">${e(ui.fmtDate(sp.start))} to ${e(ui.fmtDate(sp.end))} · ${Math.max(0, ui.daysBetween(ui.today(), sp.end))} days left · ${pr.done}/${pr.total} ${ui.points ? 'pts' : 'tasks done'}</span><div class="bar ok" style="width:140px"><i style="width:${pr.pct}%"></i></div>` : ''}
         ${sp && sp.goal ? `<span class="small" style="flex-basis:100%"><b>Sprint goal:</b> ${e(sp.goal)}</span>` : ''}</div>
         <div class="board" style="--cols:${cols.length}">${cols.map(([s, l]) => {
           const ts = tasks.filter((t) => (t.status || 'todo') === s).sort((a, b) => (a.order || 0) - (b.order || 0));
           return `<div class="col" data-col="${s}"><div class="col-h"><span>${e(l)}</span><span class="n">${ts.length}</span></div>
-            ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
+            ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${ui.points && t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
             ${s === 'todo' || s === 'backlog' ? `<form class="qa" data-qa="${s}"><input placeholder="+ Add a task" aria-label="Quick add task"></form>` : ''}</div>`;
         }).join('')}</div>`;
       pb.querySelector('#ss').onchange = (ev) => { state.sprint = ev.target.value; draw(); };
@@ -200,7 +200,7 @@
       const block = (s) => {
         const ts = all.filter((t) => t.sprintId === s.id); const pr = progress(ts);
         const label = s.status === 'active' ? '<span class="pill warn">Active</span>' : s.status === 'done' ? '<span class="pill ok">Completed</span>' : '<span class="pill info">Planned</span>';
-        return `<div class="sprint"><div class="h"><h3>${e(s.name)}</h3>${label}<span class="small muted">${e(ui.fmtDate(s.start))} to ${e(ui.fmtDate(s.end))} · ${pr.done}/${pr.total} pts</span>
+        return `<div class="sprint"><div class="h"><h3>${e(s.name)}</h3>${label}<span class="small muted">${e(ui.fmtDate(s.start))} to ${e(ui.fmtDate(s.end))} · ${pr.done}/${pr.total} ${ui.points ? 'pts' : 'tasks done'}</span>
           ${s.status === 'planned' ? `<button class="btn sm" data-start="${e(s.id)}">Start sprint</button>` : ''}${s.status === 'active' ? `<button class="btn sm primary" data-complete="${e(s.id)}">Complete sprint</button>` : ''}<button class="btn sm ghost" data-edit="${e(s.id)}">Edit</button></div>
           ${s.goal ? `<div class="goal">Goal: ${e(s.goal)}</div>` : ''}
           <div class="tasklist">${ts.length ? ts.map((t) => moveRow(t)).join('') : '<div class="muted small" style="padding:12px 6px">No tasks. Move some in from the backlog.</div>'}</div></div>`;
@@ -236,7 +236,7 @@
 
     function listView(pb, all) {
       const rows = all.slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9').localeCompare(b.due || '9'));
-      pb.innerHTML = rows.length ? `<div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th>Task</th><th>Status</th><th>Assignee</th><th>Due</th><th>Sprint</th><th class="num">Points</th></tr></thead><tbody>${rows.map((t) => { const s = store.get('sprints', t.sprintId); return `<tr class="click" data-open="${e(t.id)}"><td><span class="prio ${e(t.priority || 'low')}" style="display:inline-block;margin-right:6px"></span>${e(t.title)}</td><td>${ui.statusPill(t.status)}</td><td><span class="row" style="flex-wrap:nowrap">${ui.avatar(t.assignee)} ${e(ui.personName(t.assignee, true))}</span></td><td>${ui.dueHtml(t)}</td><td class="small muted">${e(s ? s.name : 'Backlog')}</td><td class="num">${e(t.points == null ? '' : t.points)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No tasks in this project yet.</div>';
+      pb.innerHTML = rows.length ? `<div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th>Task</th><th>Status</th><th>Assignee</th><th>Due</th><th>Sprint</th>${ui.points ? '<th class="num">Points</th>' : ''}</tr></thead><tbody>${rows.map((t) => { const s = store.get('sprints', t.sprintId); return `<tr class="click" data-open="${e(t.id)}"><td><span class="prio ${e(t.priority || 'low')}" style="display:inline-block;margin-right:6px"></span>${e(t.title)}</td><td>${ui.statusPill(t.status)}</td><td><span class="row" style="flex-wrap:nowrap">${ui.avatar(t.assignee)} ${e(ui.personName(t.assignee, true))}</span></td><td>${ui.dueHtml(t)}</td><td class="small muted">${e(s ? s.name : 'Backlog')}</td>${ui.points ? `<td class="num">${e(t.points == null ? '' : t.points)}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No tasks in this project yet.</div>';
       pb.querySelectorAll('[data-open]').forEach((r) => (r.onclick = () => ui.taskModal(store.get('tasks', r.dataset.open))));
     }
 
@@ -250,7 +250,7 @@
         <div class="card"><h3>Status of ${all.length} tasks</h3><div class="statbar">${by.map(([l, n, s]) => (n ? `<i title="${e(l)}: ${n}" style="width:${(n / all.length) * 100}%;background:${colors[s]}"></i>` : '')).join('')}</div>
           <div class="row small" style="margin-top:8px">${by.map(([l, n, s]) => `<span class="row" style="gap:4px"><span class="prj-sw" style="background:${colors[s]}"></span>${e(l)} ${n}</span>`).join('')}</div>
           <h3 style="margin-top:16px">Open work by person</h3>${people.length ? people.map(([x, n]) => `<div class="row" style="margin-top:6px">${ui.avatar(x.id)}<span style="flex:1">${e(x.name)}</span><b>${n}</b></div>`).join('') : '<div class="muted small">Nothing open.</div>'}
-          ${vel.length ? `<h3 style="margin-top:16px">Velocity</h3><div class="small">${vel.map((s) => e(s.name) + ': ' + e(s.velocity) + ' pts').join(' · ')}</div>` : ''}</div></div>`;
+          ${ui.points && vel.length ? `<h3 style="margin-top:16px">Velocity</h3><div class="small">${vel.map((s) => e(s.name) + ': ' + e(s.velocity) + ' pts').join(' · ')}</div>` : ''}</div></div>`;
     }
 
     return ctx.ui.live(el, ['projects', 'sprints', 'tasks', 'people'], draw);
