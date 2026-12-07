@@ -149,8 +149,8 @@
       en: { title: 'Settings', body: 'Your profile, language and theme. The job title in your profile also shows on My team.' },
       ko: { title: '설정', body: '프로필, 언어, 테마를 바꿉니다. 프로필의 직함은 내 팀 화면에도 표시됩니다.' } },
     { id: 'walkthrough', ch: 'settings', route: 'settings', target: ['.mod-settings #tour-card .card-head', '.mod-settings #tour-card .tour-top'],
-      en: { title: 'Replay any step', body: 'This Walkthrough section lists every step of the tour. Replay one step, one chapter or the whole tour whenever you need a refresher.' },
-      ko: { title: '다시 보기', body: '이 사용 안내 구역에 투어의 모든 단계가 있습니다. 필요할 때 한 단계, 한 장, 또는 전체를 다시 볼 수 있습니다.' } },
+      en: { title: 'Replay any step', body: 'Start the whole tour again from here, or open Replay one chapter or step to pick just the part you need.' },
+      ko: { title: '다시 보기', body: '여기서 전체 안내를 다시 시작하거나, 한 장이나 한 단계만 다시 보기를 눌러 필요한 부분만 볼 수 있습니다.' } },
 
     { id: 'admin-team', ch: 'admin', admin: true, route: 'settings', target: cardOf('.mod-settings #addm'),
       en: { title: 'Add a member', body: 'Add member creates the person and, with an email, lets them sign in. This tour starts for them on their first visit.' },
