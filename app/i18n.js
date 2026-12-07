@@ -199,17 +199,29 @@
     'Everyone who can be assigned work. Add member creates the person and, with an email, lets them sign in.': '일을 맡을 수 있는 모든 사람입니다. 팀원 추가로 사람을 만들고, 이메일을 넣으면 로그인할 수 있습니다.',
     'Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).': '데이터는 이 브라우저에만 저장됩니다. 다른 사람은 볼 수 없고 브라우저를 지우면 사라집니다. 팀과 공유하려면 Supabase를 연결하세요 (저장소의 README 참고).',
     'you': '나',
+    // people's first names as stored in notifications and the activity log
+    'Gwangsu': '조광수', 'Jungwoo': '송정우', 'Sunkyung': '이선경', 'Changsoo': '박창수',
+    'created': '만듦:', 'accepted': '수락:', 'declined': '거절:', 'completed': '완료:', 'deleted': '삭제:',
   };
 
-  // Text with numbers in it. {n}, {m}, {q}, {y} match a number; {x} matches an amount that starts
-  // with a digit or ₩. Both are carried over as is, so a pattern never rewrites someone's own words.
+  // Text with numbers or names in it. {n}, {m}, {q}, {y} match a number; {x} matches an amount that starts
+  // with a digit or ₩; any other letter ({p}, {a}, {b}) matches any text. Both are carried over as is, so a pattern never rewrites someone's own words.
   const PATTERNS = [
     ['{n} open', '진행 중 {n}'], ['{n} late', '지연 {n}'], ['{n} open tasks', '진행 중인 작업 {n}개'], ['{n} open, {m} done', '진행 중 {n}, 완료 {m}'],
     ['{n} days left', '{n}일 남음'], ['{n} days left in {q}', '{q} {n}일 남음'], ['Tomorrow', '내일'], ['Yesterday', '어제'],
     ['{n}d overdue', '{n}일 지남'], ['just now', '방금'], ['{n}m ago', '{n}분 전'], ['{n}h ago', '{n}시간 전'], ['{n}d ago', '{n}일 전'],
     ['Check in on my {n} objectives', '내 목표 {n}개 체크인'], ['Check in on my {n} objective', '내 목표 {n}개 체크인'], ['on {n} objective', '목표 {n}개'], ['on {n} objectives', '목표 {n}개'],
     ['Working backwards from {x}', '{x}에서 거꾸로 계산'], ['{x} to go', '{x} 남음'], ['of {x}', '/ {x}'], ['{n} tasks added', '작업 {n}개 추가됨'], ['{n} task added', '작업 {n}개 추가됨'],
-    ['Q{q} {y}', '{y}년 {q}분기'], ['Add a task for {p}… (press Enter)', '{p} 작업 추가… (Enter)'], ['in #{p}', '#{p}'], ['{n} records in {m} collections: {p}', '기록 {n}개, 컬렉션 {m}개: {p}'], ['Company objective owned by {p}', '회사 목표 · 담당 {p}'], ['Team objective owned by {p}', '팀 목표 · 담당 {p}'], ['Personal objective owned by {p}', '개인 목표 · 담당 {p}'],
+    ['Q{q} {y}', '{y}년 {q}분기'], ['Add a task for {p}… (press Enter)', '{p} 작업 추가… (Enter)'], ['in #{p}', '#{p}'],
+    // notifications are stored as English sentences; these read them in Korean
+    ['{a} asks you to take “{b}”', '{a} 님이 “{b}” 작업을 맡아 달라고 요청했습니다'], ['{a} assigned you “{b}”', '{a} 님이 “{b}” 작업을 배정했습니다'],
+    ['{a} accepted “{b}”', '{a} 님이 “{b}” 작업을 수락했습니다'], ['{a} declined “{b}”', '{a} 님이 “{b}” 작업을 거절했습니다'],
+    ['{a} gave “{b}” to {c}', '{a} 님이 “{b}” 작업을 {c} 님에게 넘겼습니다'], ['{a} completed “{b}”', '{a} 님이 “{b}” 작업을 완료했습니다'],
+    ['{a} moved “{b}” to {c}', '{a} 님이 “{b}” 작업을 {c}(으)로 옮겼습니다'], ['{a} edited “{b}”', '{a} 님이 “{b}”을(를) 수정했습니다'],
+    ['{a} changed the due date of “{b}”', '{a} 님이 “{b}”의 마감일을 바꿨습니다'], ['{a} deleted “{b}”', '{a} 님이 “{b}”을(를) 삭제했습니다'],
+    ['{a} mentioned you on “{b}”: {c}', '{a} 님이 “{b}”에서 나를 언급했습니다: {c}'], ['{a} commented on “{b}”: {c}', '{a} 님이 “{b}”에 댓글을 달았습니다: {c}'],
+    ['{a} mentioned you in #{b}: {c}', '{a} 님이 #{b}에서 나를 언급했습니다: {c}'],
+    ['assigned {a} to', '{a} 님에게 배정:'], ['asked {a} to take', '{a} 님에게 요청:'], ['moved to {a}:', '{a}(으)로 이동:'], ['{n} records in {m} collections: {p}', '기록 {n}개, 컬렉션 {m}개: {p}'], ['Company objective owned by {p}', '회사 목표 · 담당 {p}'], ['Team objective owned by {p}', '팀 목표 · 담당 {p}'], ['Personal objective owned by {p}', '개인 목표 · 담당 {p}'],
     ['Current value for {p}', '{p} 현재값'], ['{n} of 2 to 4', '{n}개 / 2~4개'], ['target · now {x}', '목표 · 현재 {x}'], ['needed · now {x}', '필요 · 현재 {x}'], ['{n} due this week', '이번 주 마감 {n}'], ['{n} due', '마감 {n}'], ['target {x}', '목표 {x}'],
     ['Signs off {n} things', '승인 {n}건'], ['Signs off {n}', '승인 {n}'], ['Does {n}', '실무 {n}'], ['You sign off on {n} activities.', '내가 승인하는 활동 {n}개.'],
     ['{n}% done', '{n}% 완료'], ['{n}% done, {m}% expected by today', '{n}% 완료, 오늘 기준 {m}% 예상'], ['Where it should be today: {n}%', '오늘 있어야 할 위치: {n}%'],
@@ -223,7 +235,7 @@
     ['Tue · {x}', '화 · {x}'], ['Wed · {x}', '수 · {x}'], ['Thu · {x}', '목 · {x}'], ['Fri · {x}', '금 · {x}'], ['Sat · {x}', '토 · {x}'], ['{n} active · {m} planned', '진행 {n} · 계획 {m}'], ['{n} open tasks', '진행 중인 작업 {n}개'],
   ];
   const RX = PATTERNS.map(([en, ko]) => {
-    const names = []; const src = en.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (m, k) => { names.push(k); return k === 'p' ? '(.+?)' : k === 'x' ? '([₩$\\d].*?)' : '(\\d[\\d.,]*)'; });
+    const names = []; const src = en.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (m, k) => { names.push(k); return /^[nmqy]$/.test(k) ? '(\\d[\\d.,]*)' : k === 'x' ? '([₩$\\d].*?)' : '(.+?)'; });
     return [new RegExp('^' + src + '$'), names, ko];
   });
 
