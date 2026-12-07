@@ -316,10 +316,12 @@
             <div class="field full"><label for="g-title">Objective</label><input id="g-title" name="title" required value="${e(g.title || '')}" placeholder="e.g. Become a trusted supplier to psychiatric clinics in Seoul"></div>
             <div class="field"><label>Owner</label><select name="owner">${ui.personOptions(g.owner)}</select></div>
             <div class="field"><label>Quarter</label><select name="period">${periods.sort().map((q) => `<option value="${q}"${q === g.period ? ' selected' : ''}>${quarter(q).label}</option>`).join('')}</select></div>
+            <div class="field full"><label>Why it matters <span class="muted" style="font-weight:400">(optional)</span></label><textarea name="description" style="min-height:56px" placeholder="What changes for the company if we hit this">${e(g.description || '')}</textarea></div>
+            <details class="more"${!isNew && (g.teamId || g.parentId || (g.level && g.level !== 'company')) ? ' open' : ''}><summary>More options <span class="muted">team, level, what it supports</span></summary><div class="form">
             ${HHOS.teams.list().length ? `<div class="field"><label>Team</label><select name="teamId">${HHOS.teams.options(g.teamId, 'Whole company')}</select></div>` : ''}
             <div class="field"><label>Level</label><select name="level">${LEVELS.map(([v, l]) => `<option value="${v}"${g.level === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             <div class="field"><label>Supports</label><select name="parentId"><option value="">Nothing, this is a top objective</option>${goals.map((x) => `<option value="${e(x.id)}"${x.id === g.parentId ? ' selected' : ''}>${e(x.title)}</option>`).join('')}</select></div>
-            <div class="field full"><label>Why it matters <span class="muted" style="font-weight:400">(optional)</span></label><textarea name="description" style="min-height:56px" placeholder="What changes for the company if we hit this">${e(g.description || '')}</textarea></div>
+            </div></details>
           </div></section>
 
         <section class="gf-sec"><div class="gf-h"><span class="gf-n">2</span><div><h3>How will we know we got there?</h3><p>Pick one way. You can switch later.</p></div></div>

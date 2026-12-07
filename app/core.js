@@ -309,6 +309,8 @@
     const goals = store.list('goals');
     const comments = (t.comments || []).map((c) => '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row small">' + avatar(c.by) + '<b>' + esc(personName(c.by, true)) + '</b><span class="muted">' + esc(timeAgo(c.at)) + '</span></div><div style="white-space:pre-wrap;margin-top:4px">' + mentionHtml(esc(c.text)) + '</div></div>').join('');
     const editable = !t.id || canEdit(t);
+    // New tasks show the four fields people fill in; the rest waits behind More options.
+    const moreOpen = !!t.id && !!(t.sprintId || t.goalId || t.teamId || (t.priority && t.priority !== 'med') || (t.status && t.status !== 'todo'));
     const askedMe = t.id && t.proposedAssignee === me();
     const note = askedMe
       ? '<div class="tnote"><span><b>' + esc(personName(t.proposedBy, true)) + '</b> asks you to take this task.</span><button type="button" class="btn sm primary" data-acc>Accept</button><button type="button" class="btn sm" data-dec>Decline</button></div>'
@@ -318,14 +320,16 @@
       '<div class="field full"><label>Task</label><input name="title" required value="' + esc(t.title || '') + '" placeholder="What needs to be done?"></div>' +
       '<div class="field"><label>Assignee</label><select name="assignee">' + personOptions(t.proposedAssignee && t.proposedBy === me() ? t.proposedAssignee : t.assignee, true) + '</select><small class="muted" data-hint></small></div>' +
       '<div class="field"><label>Due date</label><input type="date" name="due" value="' + esc(t.due || '') + '"></div>' +
+      '<div class="field"><label>Project</label><select name="projectId"><option value="">No project</option>' + projects.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === t.projectId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
+      '<div class="field full"><label>Details</label><textarea name="description" style="min-height:64px" placeholder="Notes, links, what done looks like">' + esc(t.description || '') + '</textarea></div>' +
+      '<details class="more"' + (moreOpen ? ' open' : '') + '><summary>More options <span class="muted">status, priority, sprint, team, goal</span></summary><div class="form">' +
       '<div class="field"><label>Status</label><select name="status">' + STATUSES.map(([v, l]) => '<option value="' + v + '"' + (t.status === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
       '<div class="field"><label>Priority</label><select name="priority">' + PRIOS.map(([v, l]) => '<option value="' + v + '"' + (t.priority === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
-      '<div class="field"><label>Project</label><select name="projectId"><option value="">No project</option>' + projects.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === t.projectId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label>Sprint</label><select name="sprintId"><option value="">Backlog (no sprint)</option>' + sprints.filter((s) => s.status !== 'done' || s.id === t.sprintId).map((s) => '<option value="' + esc(s.id) + '"' + (s.id === t.sprintId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' +
       (POINTS ? '<div class="field"><label>Story points</label><input type="number" min="0" step="1" name="points" value="' + esc(t.points == null ? '' : t.points) + '"></div>' : '') +
       (teams.list().length ? '<div class="field"><label>Team</label><select name="teamId">' + teams.options(t.teamId, 'Same as its project') + '</select></div>' : '') +
       '<div class="field"><label>Supports goal</label><select name="goalId"><option value="">None</option>' + goals.map((g) => '<option value="' + esc(g.id) + '"' + (g.id === t.goalId ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></div>' +
-      '<div class="field full"><label>Details</label><textarea name="description" placeholder="Notes, links, acceptance criteria">' + esc(t.description || '') + '</textarea></div></fieldset>' +
+      '</div></details></fieldset>' +
       (t.id ? '<div class="field full"><label>Comments</label>' + (comments || '<div class="muted small">No comments yet.</div>') + '<textarea name="_comment" placeholder="Add a comment. Type @ to mention someone." style="min-height:60px;margin-top:6px"></textarea></div>' : '') +
       (t.link && t.link.module ? '<div class="field full"><span>Linked to</span><a href="#' + esc(t.link.module) + '/' + esc(t.link.id || '') + '" class="btn sm" data-x style="align-self:flex-start">' + esc(t.link.label || t.link.module) + '</a></div>' : '') +
       '</div>';
@@ -356,7 +360,7 @@
         if (acc) acc.onclick = () => { notifs.respond(store.get('tasks', t.id), true); close(); };
         if (dec) dec.onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
         const as = form.querySelector('[name=assignee]'), hint = form.querySelector('[data-hint]');
-        const showHint = () => { hint.textContent = !isAdmin() && as.value && as.value !== me() && as.value !== (t.assignee || '') ? personName(as.value, true) + ' will be asked to accept. Until then it stays with ' + (t.id && t.assignee ? personName(t.assignee, true) : 'you') + '.' : ''; };
+        const showHint = () => { hint.textContent = !isAdmin() && as.value && as.value !== me() && as.value !== (t.assignee || '') ? personName(as.value, true) + (t.id && t.assignee ? ' will be asked to accept. Until then it stays with ' + personName(t.assignee, true) + '.' : ' will be asked to accept. Until they do, it has no assignee.') : ''; };
         as.addEventListener('change', showHint); showHint();
         const ps = form.querySelector('[name=projectId]'), ss = form.querySelector('[name=sprintId]');
         ps.onchange = () => { const list = store.list('sprints').filter((s) => s.projectId === ps.value && s.status !== 'done'); ss.innerHTML = '<option value="">Backlog (no sprint)</option>' + list.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join(''); };

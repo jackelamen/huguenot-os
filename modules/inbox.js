@@ -31,5 +31,22 @@
       el.innerHTML = '<div class="page-head"><div><h1>Activity</h1></div></div><div class="card" id="afeed"></div>';
       return ctx.ui.activityFeed(el.querySelector('#afeed'), { filters: true, limit: 60, person: ctx.params.id && ctx.params.id !== 'project' ? ctx.params.id : '', project: ctx.params.id === 'project' ? ctx.params.sub : '' });
     },
+    // A few days of history so the feeds on Activity, Home > Company and My team aren't empty in the demo.
+    sample() {
+      const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+      const a = (id, h, by, verb, rid, title, projectId, extra) => Object.assign({ id: 'sa' + id, at: at(h), by, verb, coll: 'tasks', rid, title, projectId }, extra || {});
+      return {
+        activity: [
+          a(1, 2, 'jack', 'moved', 't3', 'Business card layout, front and back', 'prj_brand', { status: 'review' }),
+          a(2, 3, 'gscho', 'proposed', 'tr_jack', 'Design the clinic welcome pack insert', 'prj_brand', { target: 'jack' }),
+          a(3, 5, 'jwsong', 'moved', 't14', 'Cold-chain and psychotropic dispatch rules (no Friday cold-chain)', 'prj_ops', { status: 'review' }),
+          a(4, 7, 'jwsong', 'moved', 't19', 'Week-one plan: warehouse visit, slips scanning', 'prj_onb', { status: 'doing' }),
+          a(5, 22, 'gscho', 'assigned', 't5', 'Get quotes from two print shops', 'prj_brand', { target: 'cspark' }),
+          a(6, 26, 'jack', 'completed', 't1', 'Final logo files (KR/EN lockups)', 'prj_brand'),
+          a(7, 28, 'jwsong', 'created', 't13', 'Agree dispatch cut-off times with Wonjin warehouse', 'prj_ops'),
+          a(8, 50, 'gscho', 'created', 't18', 'Laptop, email and SIMS account for Changsoo', 'prj_onb'),
+        ],
+      };
+    },
   });
 })();

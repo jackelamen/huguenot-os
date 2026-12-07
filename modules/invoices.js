@@ -296,6 +296,8 @@
       const overdue = (arr) => arr.filter((i) => balance(i) > s.tolerance && dueOf(i, s) && dueOf(i, s) < t);
       const apSoon = ap.filter((i) => balance(i) > s.tolerance && dueOf(i, s) >= t && days(t, dueOf(i, s)) <= s.dueSoonDays);
       let all = []; invs.filter(matchQ).forEach((i) => (flags.get(i.id) || []).forEach((f) => all.push({ inv: i, f })));
+      // One row per duplicate pair, not one per copy.
+      const seenDup = new Set(); all = all.filter((x) => { if (x.f.code !== 'DUP_NUMBER') return true; const k = x.f.msg; if (seenDup.has(k)) return false; seenDup.add(k); return true; });
       const counts = { bad: 0, warn: 0, info: 0 }; all.forEach((x) => { if (!x.f.dismissed) counts[x.f.sev]++; });
       b.innerHTML = `<div class="inv-kpis">
         <div class="inv-kpi"><span>Receivables open (미수금)</span><b>${krw(sumBal(ar))}</b></div>
@@ -309,10 +311,13 @@
       b.insertBefore(rq, b.firstChild);
       b.querySelector('[data-sd]').onchange = (e) => { st.showDismissed = e.target.checked; renderBody(); };
       const order = { bad: 0, warn: 1, info: 2 };
+      // Plain notes stay folded so problems lead.
+      const notes = all.filter((x) => x.f.sev === 'info').length;
+      if (!st.showNotes) all = all.filter((x) => x.f.sev !== 'info');
       all = all.filter((x) => st.showDismissed || !x.f.dismissed).sort((x, y) => order[x.f.sev] - order[y.f.sev] || String(y.inv.issueDate).localeCompare(String(x.inv.issueDate)));
       const L = b.querySelector('[data-l]');
       if (!invs.length) { L.innerHTML = '<div class="empty">No invoices yet. Import a CSV from SIMS or your bank, add one by hand, or load sample data.</div>'; return; }
-      if (!all.length) { L.innerHTML = '<div class="empty">Nothing to check. All invoices pass.</div>'; return; }
+      if (!all.length) L.innerHTML = '<div class="empty">Nothing to check. All invoices pass.</div>';
       all.forEach(({ inv, f }) => {
         const r = document.createElement('div'); r.className = `inv-flag ${f.sev}`; if (f.dismissed) r.style.opacity = '.55';
         r.innerHTML = `<span class="pill ${f.sev === 'info' ? '' : f.sev}">${SEV[f.sev]}</span>
@@ -322,6 +327,7 @@
         const d = r.querySelector('[data-d]'); if (d) d.onclick = () => { const x = store.get('inv_invoices', inv.id); x.dismissed = Object.assign({}, x.dismissed); if (f.dismissed) delete x.dismissed[f.code]; else x.dismissed[f.code] = today(); store.put('inv_invoices', x); };
         L.appendChild(r);
       });
+      if (notes) { const nb = document.createElement('button'); nb.className = 'btn ghost sm'; nb.style.marginTop = '8px'; nb.textContent = st.showNotes ? 'Hide notes' : 'Show ' + notes + ' note' + (notes === 1 ? '' : 's'); nb.onclick = () => { st.showNotes = !st.showNotes; renderBody(); }; L.appendChild(nb); }
     }
 
     // ----- All invoices -----

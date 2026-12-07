@@ -299,3 +299,16 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .crumbs a { color: var(--muted); text-decoration: none; max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumbs a:hover { color: var(--sky); text-decoration: underline; }
+
+/* Progressive disclosure inside forms: rarely used fields wait behind "More options". */
+.more { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; }
+.more > summary { cursor: pointer; list-style: none; display: inline-flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--sky); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: '+'; display: inline-block; width: 10px; font-weight: 600; }
+.more[open] > summary::before { content: '\2013'; }
+.more > summary .muted { font-weight: 400; font-size: 12px; }
+.more > .form { margin-top: 12px; }
+.menu-pop { position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 4px; }
+.menu-pop button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: none; border-radius: 6px; font: inherit; color: var(--ink); cursor: pointer; }
+.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--panel2); }
+.menu-pop .muted { display: block; font-size: 12px; }

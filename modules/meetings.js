@@ -50,7 +50,7 @@
         return (up.length ? '<div class="sec">Upcoming</div>' + up.map(item).join('') : '') + (past.length ? '<div class="sec">Past</div>' + past.map(item).join('') : '') || '<div class="empty" style="border:0">No meetings yet.</div>';
       }
       function doc(m) {
-        if (!m) return '<div class="empty">Pick a meeting, or start one from a template.</div>';
+        if (!m) return '<div class="empty">Pick a meeting on the left, or press New meeting.</div>';
         const acts = m.actions || [];
         return `<div class="card mtg-doc"><div class="form">
           <div class="field full"><label>Title</label><input data-f="title" value="${e(m.title)}" style="font-size:20px;font-weight:700"></div>
@@ -63,7 +63,7 @@
           <div class="field full"><label>Notes</label><textarea data-f="notes" style="min-height:200px" placeholder="What was discussed. Markdown works: **bold**, - lists, # headings">${e(m.notes || '')}</textarea></div>
           <div class="field full"><label>Decisions</label><textarea data-f="decisions" style="min-height:70px" placeholder="One decision per line">${e(m.decisions || '')}</textarea></div>
           <div class="field full"><label>Action items</label><div id="acts">${acts.map((a) => `<div class="mtg-act" data-a="${e(a.id)}"><input data-af="text" value="${e(a.text || '')}" placeholder="Action"><select data-af="assignee">${ui.personOptions(a.assignee, true)}</select><input type="date" data-af="due" value="${e(a.due || '')}"><button type="button" class="btn ghost icon" data-rm aria-label="Remove">${ui.icon('x', 14)}</button>${a.taskId ? `<span class="small" style="grid-column:1/-1;margin-top:-2px">${(() => { const t = store.get('tasks', a.taskId); return t ? ui.statusPill(t.status) + ' task created' : '<span class="muted">task deleted</span>'; })()}</span>` : ''}</div>`).join('')}</div>
-            <div class="row"><button type="button" class="btn sm" id="addact">${ui.icon('plus', 14)} Action item</button><button type="button" class="btn sm primary" id="mktasks">Send action items to tasks</button></div></div>
+            <div class="row"><button type="button" class="btn sm" id="addact">${ui.icon('plus', 14)} Action item</button><button type="button" class="btn sm primary" id="mktasks">Create tasks from action items</button></div></div>
         </div><div class="row" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><span class="small muted" id="saved">Saved ${e(ui.timeAgo(m.updatedAt))}</span><span style="flex:1"></span><button class="btn sm" id="copy">Copy as text</button><button class="btn sm danger" id="del">Delete</button></div></div>`;
       }
       function collect() {
@@ -97,11 +97,14 @@
       }
       function drawAll() {
         const m = sel ? store.get('meetings', sel) : null;
-        el.innerHTML = `<div class="page-head"><div><h1>Meetings</h1><p>Action items you write here become tasks for their owner.</p></div>
-          <select id="tpl" style="width:auto"><option value="">New from template…</option>${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button class="btn primary" id="nm">${ui.icon('plus', 16)} New meeting</button></div>
+        el.innerHTML = `<div class="page-head"><div><h1>Meetings</h1></div>
+          <div style="position:relative"><button class="btn primary" id="nm" aria-haspopup="true" aria-expanded="false">${ui.icon('plus', 16)} New meeting</button><div class="menu-pop" id="nmenu" hidden>${TYPES.map(([v, l]) => `<button type="button" data-new="${v}">${l}${TEMPLATES[v] ? '<span class="muted">Agenda filled in</span>' : ''}</button>`).join('')}</div></div></div>
           <div class="mtg"><div class="stack" style="gap:8px"><input type="text" id="mq" placeholder="Search notes" value="${e(q)}"><div class="mtg-list">${list()}</div></div><div>${doc(m)}</div></div>`;
-        el.querySelector('#nm').onclick = () => newMeeting('weekly');
-        el.querySelector('#tpl').onchange = (ev) => ev.target.value && newMeeting(ev.target.value);
+        const nm = el.querySelector('#nm'), menu = el.querySelector('#nmenu');
+        const shut = (ev) => { if (!ev || !nm.parentNode.contains(ev.target)) { menu.hidden = true; nm.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', shut); } };
+        nm.onclick = () => { const open = menu.hidden; menu.hidden = !open; nm.setAttribute('aria-expanded', String(open)); if (open) { document.addEventListener('mousedown', shut); menu.querySelector('button').focus(); } else shut(); };
+        menu.onkeydown = (ev) => { if (ev.key === 'Escape') { shut(); nm.focus(); } };
+        menu.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { shut(); newMeeting(b.dataset.new); }));
         const mq = el.querySelector('#mq'); mq.oninput = () => { q = mq.value; el.querySelector('.mtg-list').innerHTML = list(); bindList(); };
         bindList(); bindDoc();
       }

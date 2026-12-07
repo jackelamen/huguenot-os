@@ -175,7 +175,7 @@
     'Walkthrough': '사용 안내', 'Next': '다음', 'Back': '이전', 'Finish': '마침', 'Skip tour': '안내 건너뛰기', 'Close': '닫기', 'Done': '완료',
     'Continue the tour from here': '여기서부터 계속 보기', 'Start the tour': '안내 시작', 'Start again': '처음부터 다시', 'Continue where you left off': '이어서 보기',
     'Replay': '다시 보기', 'Play chapter': '이 장 보기', 'Reset progress': '진행 기록 지우기', 'Seen': '봄', 'Not seen yet': '아직 안 봄', 'Admins only': '관리자 전용',
-    'A guided tour of the real screens. It starts by itself on your first visit. Replay the whole tour, one chapter or a single step.': '실제 화면을 따라가는 안내입니다. 처음 접속하면 자동으로 시작됩니다. 전체, 한 장, 또는 한 단계만 다시 볼 수 있습니다.',
+    'A guided tour of the real screens. It starts by itself on your first visit.': '실제 화면을 따라가는 안내입니다. 처음 접속하면 자동으로 시작됩니다.', 'Replay one chapter or step': '한 장이나 한 단계만 다시 보기', 'Hide chapters': '장 목록 접기',
     'Tour finished': '안내를 마쳤습니다', 'Progress cleared. The tour starts again on your next visit.': '진행 기록을 지웠습니다. 다음 접속 때 안내가 다시 시작됩니다.',
     'You can pick up the tour any time in Settings, Walkthrough.': '설정 > 사용 안내에서 언제든 이어서 볼 수 있습니다.',
     'Close the tour': '안내 닫기', 'Tour step': '안내 단계', 'Admins see this step too: ': '관리자에게만 보이는 단계: ',
@@ -517,6 +517,7 @@
 
   // ------------------------------------------------------------------ Settings > Walkthrough
   const openChs = new Set();
+  let chsOpen = false; // the chapter list in Settings stays folded until asked for, and remembers across redraws
   function mountSettings(box) {
     if (!box) return;
     ensureCss();
@@ -527,16 +528,18 @@
     const chs = CHAPTERS.filter(([id]) => all.some((s) => s.ch === id));
     box.className = 'card tour-set'; box.dataset.noI18n = '';
     box.innerHTML = `<div class="card-head"><h2>${esc(t('Walkthrough'))}</h2></div>
-      <p class="small muted" style="margin-top:0">${esc(t('A guided tour of the real screens. It starts by itself on your first visit. Replay the whole tour, one chapter or a single step.'))}</p>
+      <p class="small muted" style="margin-top:0">${esc(t('A guided tour of the real screens. It starts by itself on your first visit.'))}</p>
       <div class="tour-top">
         <span class="tour-meter"><span class="track"><i style="width:${Math.round((n / all.length) * 100)}%"></i></span>${esc(tp('{n} of {m} steps seen', { n, m: all.length }))}</span>
         ${partial ? `<button class="btn primary" data-resume>${esc(t('Continue where you left off'))}</button><button class="btn" data-start>${esc(t('Start again'))}</button>` : `<button class="btn primary" data-start>${esc(t(n ? 'Start again' : 'Start the tour'))}</button>`}
         ${n ? `<button class="btn ghost" data-reset>${esc(t('Reset progress'))}</button>` : ''}
+        <button class="btn ghost" data-chs-toggle aria-expanded="${chsOpen}">${esc(t(chsOpen ? 'Hide chapters' : 'Replay one chapter or step'))}</button>
       </div>
-      ${chs.map(([id, en]) => { const st = all.filter((s) => s.ch === id); const k = st.filter((s) => seen.has(s.id)).length; return `<details data-chd="${esc(id)}"${openChs.has(id) ? ' open' : ''}>
+      <div data-chs${chsOpen ? '' : ' hidden'}>${chs.map(([id, en]) => { const st = all.filter((s) => s.ch === id); const k = st.filter((s) => seen.has(s.id)).length; return `<details data-chd="${esc(id)}"${openChs.has(id) ? ' open' : ''}>
         <summary><span class="chev" aria-hidden="true">›</span><span class="n">${esc(t(en))}</span><span class="c">${esc(tp('{n}/{m} seen', { n: k, m: st.length }))}</span>${st.length > 1 ? `<button class="btn sm" data-ch="${esc(id)}">${esc(t('Play chapter'))}</button>` : ''}</summary>
         <ol>${st.map((s) => `<li>${seen.has(s.id) ? `<span class="ok" title="${esc(t('Seen'))}">✓</span>` : `<span class="no" title="${esc(t('Not seen yet'))}"></span>`}<span class="s">${esc(t(s.en.title))}${s.admin ? ` <span class="pill adm">${esc(t('Admins only'))}</span>` : ''}</span><button class="btn sm ghost" data-step="${esc(s.id)}">${esc(t('Replay'))}</button></li>`).join('')}</ol>
-      </details>`; }).join('')}`;
+      </details>`; }).join('')}</div>`;
+    const tg = box.querySelector('[data-chs-toggle]'); tg.onclick = () => { chsOpen = !chsOpen; mountSettings(box); };
     box.querySelectorAll('details[data-chd]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) openChs.add(d.dataset.chd); else openChs.delete(d.dataset.chd); }));
     const here = () => curHash() || 'settings';
     box.querySelectorAll('[data-start]').forEach((b) => (b.onclick = () => start({ returnTo: null })));

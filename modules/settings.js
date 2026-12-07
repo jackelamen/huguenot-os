@@ -43,14 +43,14 @@
           ${store.mode === 'supabase' && admin ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2><button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button></div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
           ${admin ? `<div class="card"><h2>Data</h2>
             <p>${store.mode === 'supabase' ? '<span class="pill ok">Shared</span> Connected to Supabase. Everyone signed in sees the same data, live.' : '<span class="pill warn">Demo mode</span> Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).'}</p>
-            <p class="small muted">${total} records in ${colls.length} collections${colls.length ? ': ' + colls.map((c) => e(c) + ' ' + store.list(c).length).join(', ') : ''}.</p>
+            <p class="small muted">${total} records saved.</p>
             <div class="row"><button class="btn" id="sample">Load sample data</button><button class="btn" id="export">Download backup (JSON)</button><label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="import" accept="application/json" hidden></label></div>
             <p class="small muted">Sample data only fills sections that are empty. Restore merges records by id. Download a backup before deleting anything.</p>
-            <h3 style="margin:20px 0 4px;font-size:14px">Delete or reset</h3>
-            <p class="small muted" style="margin-top:0">People and sign-in access are never deleted here. Deleting cannot be undone.</p>
-            <div class="scroll"><table class="tbl"><tbody>${groups().map((g, i) => `<tr><td><b>${e(g.label)}</b><div class="small muted">${e(g.note)}</div></td><td class="small muted" style="text-align:right;white-space:nowrap">${g.count} record${g.count === 1 ? '' : 's'}</td><td style="text-align:right"><button class="btn sm danger" data-del="${i}" ${g.count ? '' : 'disabled'}>Delete</button></td></tr>`).join('')}</tbody></table></div>
+            <details class="more" style="margin-top:16px"><summary>Delete one section</summary>
+            <p class="small muted">People and sign-in access are never deleted here. Deleting cannot be undone.</p>
+            <div class="scroll"><table class="tbl"><tbody>${groups().map((g, i) => `<tr><td><b>${e(g.label)}</b><div class="small muted">${e(g.note)}</div></td><td class="small muted" style="text-align:right;white-space:nowrap">${g.count} record${g.count === 1 ? '' : 's'}</td><td style="text-align:right"><button class="btn sm danger" data-del="${i}" ${g.count ? '' : 'disabled'}>Delete</button></td></tr>`).join('')}</tbody></table></div></details>
             <div class="row" style="margin-top:16px;padding:12px;border-radius:var(--radius);background:var(--warn-soft)"><span style="flex:1;min-width:220px"><b>Reset and load sample data</b><br><span class="small">Clears all work in every section above, keeps people and sign-in access, then loads the sample company so you can demo or onboard someone.</span></span><button class="btn danger" id="reset">Reset and load sample</button></div></div>
-          <div class="card"><h2>Modules</h2><p class="small muted" style="margin-top:0">Each module is one file in <code>/modules</code>, listed in index.html.</p><div class="row">${ctx.modules.map((m) => `<span class="pill">${e(m.label)}</span>`).join('')}</div></div>` : ''}
+          ` : ''}
           </div>`;
         const on = (sel, ev, fn) => { const x = el.querySelector(sel); if (x) x[ev] = fn; };
         if (window.HHOS_TOUR) window.HHOS_TOUR.mountSettings(el.querySelector('#tour-card'));

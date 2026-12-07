@@ -202,11 +202,18 @@
     // people's first names as stored in notifications and the activity log
     'Gwangsu': '조광수', 'Jungwoo': '송정우', 'Sunkyung': '이선경', 'Changsoo': '박창수',
     'created': '만듦:', 'accepted': '수락:', 'declined': '거절:', 'completed': '완료:', 'deleted': '삭제:',
+    // UX simplification (Dec 2026): folded form options, one New meeting menu, invoice notes toggle
+    'More options': '추가 옵션', 'status, priority, sprint, team, goal': '상태, 우선순위, 스프린트, 팀, 목표', 'team, company, status, dates, colour': '팀, 회사, 상태, 날짜, 색상',
+    'team, level, what it supports': '팀, 수준, 상위 목표', 'Notes, links, what done looks like': '메모, 링크, 완료 기준', 'What done looks like': '완료 기준', 'Made from the name': '이름으로 자동 생성',
+    'Agenda filled in': '안건 자동 작성', 'Create tasks from action items': '실행 항목으로 작업 만들기', 'Pick a meeting on the left, or press New meeting.': '왼쪽에서 회의를 고르거나 새 회의를 누르세요.',
+    'Delete one section': '섹션 하나 삭제', 'Hide notes': '메모 숨기기',
   };
 
   // Text with numbers or names in it. {n}, {m}, {q}, {y} match a number; {x} matches an amount that starts
   // with a digit or ₩; any other letter ({p}, {a}, {b}) matches any text. Both are carried over as is, so a pattern never rewrites someone's own words.
   const PATTERNS = [
+    ['{p} will be asked to accept. Until they do, it has no assignee.', '{p}님에게 수락 요청이 갑니다. 수락 전까지는 담당자가 없습니다.'], ['{p} will be asked to accept. Until then it stays with {w}.', '{p}님에게 수락 요청이 갑니다. 그때까지는 {w}님 담당입니다.'],
+    ['{n} records saved.', '기록 {n}개 저장됨.'], ['Show {n} notes', '메모 {n}개 보기'], ['Show {n} note', '메모 {n}개 보기'],
     ['{n} open', '진행 중 {n}'], ['{n} late', '지연 {n}'], ['{n} open tasks', '진행 중인 작업 {n}개'], ['{n} open, {m} done', '진행 중 {n}, 완료 {m}'],
     ['{n} days left', '{n}일 남음'], ['{n} days left in {q}', '{q} {n}일 남음'], ['Tomorrow', '내일'], ['Yesterday', '어제'],
     ['{n}d overdue', '{n}일 지남'], ['just now', '방금'], ['{n}m ago', '{n}분 전'], ['{n}h ago', '{n}시간 전'], ['{n}d ago', '{n}일 전'],

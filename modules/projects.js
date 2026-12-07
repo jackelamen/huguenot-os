@@ -40,24 +40,26 @@
 
   function projectModal(ctx, p) {
     const { ui, store } = ctx; const e = ui.esc;
-    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, color: '#2f6fb0' };
+    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, start: ui.today(), color: ['#2f6fb0', '#2f8a5f', '#a8781c', '#b5473a', '#6f4fa0', '#12808a', '#b0476f'][store.list('projects').length % 7] };
     ui.modal({
       title: p.id ? 'Edit project' : 'New project', wide: true,
       body: `<div class="form">
         <div class="field full"><label>Project name</label><input name="name" required value="${e(p.name || '')}"></div>
-        <div class="field"><label>Short key</label><input name="key" maxlength="6" placeholder="WEB" value="${e(p.key || '')}"></div>
         <div class="field"><label>Owner</label><select name="owner">${ui.personOptions(p.owner)}</select></div>
+        <div class="field"><label>Target date</label><input type="date" name="due" value="${e(p.due || '')}"></div>
+        <div class="field full"><label>Drives objective</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.quarter(g.period).past).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.period ? g.period.replace(/^(\d{4})-(Q\d)$/, '$2 $1') + ': ' : '')}${e(g.title)}</option>`).join('')}</select></div>
+        <div class="field full"><label>What done looks like <span class="muted" style="font-weight:400">(optional)</span></label><textarea name="description" style="min-height:64px">${e(p.description || '')}</textarea></div>
+        <details class="more"${p.id ? ' open' : ''}><summary>More options <span class="muted">team, company, status, dates, colour</span></summary><div class="form">
         ${HHOS.teams.list().length ? `<div class="field"><label>Team</label><select name="teamId">${HHOS.teams.options(p.teamId)}</select></div>` : ''}
         <div class="field"><label>Company</label><select name="company">${COMPANIES.map(([v, l]) => `<option value="${v}"${p.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select name="status">${PSTATUS.map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
-        <div class="field"><label>Target date</label><input type="date" name="due" value="${e(p.due || '')}"></div>
         <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#173849')}" style="min-height:40px;padding:2px"></div>
-        <div class="field full"><label>Drives objective</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.quarter(g.period).past).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.period ? g.period.replace(/^(\d{4})-(Q\d)$/, '$2 $1') + ': ' : '')}${e(g.title)}</option>`).join('')}</select></div>
+        <div class="field"><label>Short key</label><input name="key" maxlength="6" placeholder="Made from the name" value="${e(p.key || '')}"></div>
         <div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>
-        <div class="field full"><label>Description and definition of done</label><textarea name="description">${e(p.description || '')}</textarea></div>
+        </div></details>
       </div>`,
-      onSave(f) { const d = ui.formData(f); if (!d.name) return false; const saved = store.put('projects', Object.assign({}, p, d)); ui.toast('Project saved'); if (!p.id) ui.go('projects/' + saved.id); },
+      onSave(f) { const d = ui.formData(f); if (!d.name) return false; if (!d.key) d.key = d.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'PRJ'; const saved = store.put('projects', Object.assign({}, p, d)); ui.toast('Project saved'); if (!p.id) ui.go('projects/' + saved.id); },
       onDelete: p.id ? () => { store.list('tasks').filter((t) => t.projectId === p.id).forEach((t) => store.put('tasks', { id: t.id, projectId: '', sprintId: '' })); store.list('sprints').filter((s) => s.projectId === p.id).forEach((s) => store.remove('sprints', s.id)); store.remove('projects', p.id); ui.go('projects'); } : null,
     });
   }
