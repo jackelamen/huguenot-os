@@ -28,7 +28,7 @@
 .msg .tools{position:absolute;right:8px;top:4px;display:none;gap:4px}
 .msg:hover .tools{display:flex}
 .msg.cont{padding-top:0}.msg.cont .avatar{visibility:hidden;height:0}
-.mention{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 3px;font-weight:600}
+.msg.flash{background:var(--sky-soft);transition:background 1s}
 .day{text-align:center;color:var(--muted);font-size:12px;margin:12px 0 6px}
 .composer{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:flex-end}
 .composer textarea{min-height:44px;max-height:160px;resize:none}
@@ -52,13 +52,14 @@
       const fmt = (t) => {
         let h = e(t);
         h = h.replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-        people.forEach((p) => { const first = e(p.name.split(' ')[0]); h = h.replace(new RegExp('@(' + first + (p.ko ? '|' + e(p.ko) : '') + ')\\b', 'g'), '<span class="mention">@$1</span>'); });
-        return h;
+        return ui.mentionHtml(h);
       };
       el.innerHTML = `<div class="page-head" style="margin-bottom:12px"><div><h1>Channels</h1></div><button class="btn" id="nc">${ui.icon('plus', 16)} Channel</button></div>
         <div class="chat"><nav class="chans" aria-label="Channels"></nav><section class="room"><div class="room-h"></div><div class="msgs" aria-live="polite"></div>
-        <form class="composer"><textarea id="tx" rows="1" placeholder="Message" aria-label="Message"></textarea><button class="btn primary">Send</button></form></section></div>`;
+        <form class="composer"><textarea id="tx" rows="1" placeholder="Message. Type @ to mention someone." aria-label="Message"></textarea><button class="btn primary">Send</button></form></section></div>`;
       const nav = el.querySelector('.chans'), head = el.querySelector('.room-h'), box = el.querySelector('.msgs'), tx = el.querySelector('#tx');
+      ui.mentionPicker(tx);
+      let focusMsg = ctx.params.sub || null;
 
       function drawChans() {
         const s = seen(); const all = store.list('chat_messages');
@@ -83,6 +84,7 @@
             <div class="tools"><button class="btn sm" data-task="${e(m.id)}" title="Make a task from this message">Task</button>${m.author === ctx.me ? `<button class="btn sm" data-edit="${e(m.id)}">Edit</button><button class="btn sm danger" data-del="${e(m.id)}">Delete</button>` : ''}</div></div>`;
         }).join('') : `<div class="empty" style="margin-top:20px">This is the start of #${e(c.name)}.</div>`;
         if (atBottom) box.scrollTop = box.scrollHeight;
+        if (focusMsg) { const m = box.querySelector('[data-id="' + CSS.escape(focusMsg) + '"]'); focusMsg = null; if (m) { m.scrollIntoView({ block: 'center' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 2400); } }
         box.querySelectorAll('[data-task]').forEach((b) => (b.onclick = () => { const m = store.get('chat_messages', b.dataset.task); ui.taskModal(null, { title: m.text.slice(0, 120), description: 'From #' + c.name + ', ' + ui.personName(m.author) + ':\n' + m.text, link: { module: 'chat', id: cur, label: '#' + c.name } }); }));
         box.querySelectorAll('[data-del]').forEach((b) => ui.confirmBtn(b, () => store.remove('chat_messages', b.dataset.del), 'Sure?'));
         box.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => { const m = store.get('chat_messages', b.dataset.edit); ui.modal({ title: 'Edit message', body: `<textarea name="text">${e(m.text)}</textarea>`, onSave(f) { const v = ui.formData(f).text; if (v) store.put('chat_messages', { id: m.id, text: v, edited: true }); } }); }));
@@ -103,10 +105,7 @@
         const v = tx.value.trim(); if (!v || !cur) return;
         const saved = store.put('chat_messages', { channelId: cur, author: ctx.me, text: v, at: new Date().toISOString() });
         const ch = store.get('chat_channels', cur);
-        people.forEach((p) => {
-          const names = [p.name.split(' ')[0]].concat(p.ko ? [p.ko] : []).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-          if (new RegExp('@(' + names.join('|') + ')(?![\\w])', 'i').test(v)) ui.notify(p.id, { type: 'mention', text: ui.personName(ctx.me, true) + ' mentioned you in #' + (ch ? ch.name : 'chat') + ': ' + v.slice(0, 120), link: { coll: 'chat_messages', id: saved.id, href: 'chat/' + cur } });
-        });
+        ui.mentions(v).forEach((pid) => ui.notify(pid, { type: 'mention', text: ui.personName(ctx.me, true) + ' mentioned you in #' + (ch ? ch.name : 'chat') + ': ' + v.slice(0, 120), link: { coll: 'chat_messages', id: saved.id, href: 'chat/' + cur + '/' + saved.id } }));
         tx.value = ''; tx.style.height = ''; drawRoom(true);
       };
       el.querySelector('.composer').onsubmit = (ev) => { ev.preventDefault(); send(); };
