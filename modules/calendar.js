@@ -139,29 +139,30 @@
 .cal-page .cal-away.cont-r{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}
 .cal-page .cal-away.ev{--pc:var(--accent)}
 .cal-page .cal-items{padding:2px 4px 6px;display:flex;flex-direction:column;gap:1px;z-index:1;pointer-events:none}
-.cal-page .cal-it{pointer-events:auto;display:flex;gap:5px;align-items:center;font-size:12px;line-height:18px;padding:0 4px;border-radius:3px;text-decoration:none;white-space:nowrap;overflow:hidden;cursor:pointer;background:none;border:0;text-align:left;width:100%;color:var(--ink)}
+.cal-page .cal-it{pointer-events:auto;display:flex;gap:5px;align-items:flex-start;font-size:12px;line-height:16px;padding:1px 4px;border-radius:3px;text-decoration:none;white-space:normal;overflow:hidden;cursor:pointer;background:none;border:0;text-align:left;width:100%;color:var(--ink)}
 .cal-page .cal-it:hover{background:var(--panel2)}
-.cal-page .cal-it span{overflow:hidden;text-overflow:ellipsis}
-.cal-page .cal-it .tm{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
-.cal-page .cal-it .box{width:9px;height:9px;border:1.5px solid var(--muted);border-radius:2px;flex:none}
-.cal-page .cal-it.over .box{border-color:var(--bad)}
-.cal-page .cal-it .mk{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
-.cal-page .cal-it .warn{color:var(--warn);font-weight:600;flex:none}
+.cal-page .cal-it .cal-t{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.cal-page .cal-it .cal-mk,.cal-page .cal-it .cal-box{margin-top:4px}
+.cal-page .cal-it .cal-tm{display:inline;padding:0;border:0;grid-template-columns:none;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.cal-page .cal-it .cal-box{width:9px;height:9px;border:1.5px solid var(--muted);border-radius:2px;flex:none}
+.cal-page .cal-it.over .cal-box{border-color:var(--bad)}
+.cal-page .cal-it .cal-mk{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.cal-page .cal-it .cal-warn{color:var(--warn);font-weight:600;flex:none}
 .cal-page .cal-more{pointer-events:auto;font-size:12px;color:var(--muted);padding:0 4px;background:none;border:0;text-align:left;cursor:pointer}
 .cal-page .cal-side .card{padding:14px 16px}
 .cal-page .cal-side h3{margin-bottom:8px}
 .cal-page .cal-li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:13px;cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left}
 .cal-page .cal-li:first-of-type{border-top:0}
-.cal-page .cal-li .d{color:var(--muted);font-variant-numeric:tabular-nums;display:block}
-.cal-page .cal-li .sw{width:3px;align-self:stretch;border-radius:2px;flex:none}
+.cal-page .cal-li .cal-d{color:var(--muted);font-variant-numeric:tabular-nums;display:block}
+.cal-page .cal-li .cal-sw{width:3px;align-self:stretch;border-radius:2px;flex:none}
 .cal-page .cal-list{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 .cal-page .cal-lday{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .cal-page .cal-lday:first-child{border-top:0}
 .cal-page .cal-lday.today{background:var(--accent-soft)}
-.cal-page .cal-lday .ld{font-variant-numeric:tabular-nums;font-size:13px}
-.cal-page .cal-lday .ld b{display:block;font:600 18px/1.1 var(--display)}
-.cal-page .cal-lday .ld.hol b{color:var(--cal-hol)}
-.cal-page .cal-lday .lr{display:flex;flex-direction:column;gap:3px}
+.cal-page .cal-lday .cal-ld{font-variant-numeric:tabular-nums;font-size:13px}
+.cal-page .cal-lday .cal-ld b{display:block;font:600 18px/1.1 var(--display)}
+.cal-page .cal-lday .cal-ld.hol b{color:var(--cal-hol)}
+.cal-page .cal-lday .cal-lr{display:flex;flex-direction:column;gap:3px}
 .cal-page .cal-lday .cal-away{margin:0;align-self:flex-start;max-width:100%}
 .cal-page .cal-note{font-size:12px;color:var(--muted);margin-top:10px}
 .cal-modal .cal-day-sec{margin-bottom:14px}
@@ -273,8 +274,8 @@
       const awayLabel = (a) => ui.personName(a.person, true) + ' · ' + (a.half ? (a.half === 'am' ? 'AM off' : 'PM off') : kindLabel(a.kind));
       const itHtml = (d, I, max) => {
         const { m, t } = dayItems(d, I);
-        const rows = m.map((x) => `<a class="cal-it" href="#meetings/${e(x.id)}" title="${e(x.title)}"><i class="mk"></i>${x.time ? `<span class="tm">${e(x.time)}</span>` : ''}<span>${e(x.title)}</span></a>`)
-          .concat(t.map((x) => { const off = awayOn(d, x.assignee).length; return `<button type="button" class="cal-it ${d < I.T ? 'over' : ''}" data-task="${e(x.id)}" title="${e(x.title)}${pref.task === 'all' ? ' · ' + e(ui.personName(x.assignee, true)) : ''}${off ? ' · assignee is away' : ''}"><i class="box"></i><span>${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</span>${off ? '<b class="warn" aria-label="assignee is away">!</b>' : ''}</button>`; }));
+        const rows = m.map((x) => `<a class="cal-it" href="#meetings/${e(x.id)}" title="${e(x.title)}"><i class="cal-mk"></i>${x.time ? `<span class="cal-tm">${e(x.time)}</span>` : ''}<span class="cal-t">${e(x.title)}</span></a>`)
+          .concat(t.map((x) => { const off = awayOn(d, x.assignee).length; return `<button type="button" class="cal-it ${d < I.T ? 'over' : ''}" data-task="${e(x.id)}" title="${e(x.title)}${pref.task === 'all' ? ' · ' + e(ui.personName(x.assignee, true)) : ''}${off ? ' · assignee is away' : ''}"><i class="cal-box"></i><span class="cal-t">${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</span>${off ? '<b class="cal-warn" aria-label="assignee is away">!</b>' : ''}</button>`; }));
         if (max && rows.length > max) return rows.slice(0, max - 1).join('') + `<button type="button" class="cal-more" data-day="${d}">${rows.length - max + 1} more</button>`;
         return rows.join('');
       };
@@ -332,7 +333,7 @@
           const it = itHtml(d, I, 0);
           if (!h && !aw.length && !ev.length && !it && d !== I.T) continue;
           const wd = WD[dow(d)];
-          out += `<div class="cal-lday ${d === I.T ? 'today' : ''}"><div class="ld ${h || dow(d) === 6 ? 'hol' : ''}"><b>${+d.slice(8)} ${wd}</b>${h ? `<span class="small" style="color:var(--cal-hol)">${e(h.en)}</span>` : ''}</div><div class="lr">
+          out += `<div class="cal-lday ${d === I.T ? 'today' : ''}"><div class="cal-ld ${h || dow(d) === 6 ? 'hol' : ''}"><b>${+d.slice(8)} ${wd}</b>${h ? `<span class="small" style="color:var(--cal-hol)">${e(h.en)}</span>` : ''}</div><div class="cal-lr">
             ${ev.map((x) => `<button type="button" class="cal-away ev" data-ev="${e(x.id)}">${e(x.title)}${x.kind === 'closed' ? ' · company closed' : ''}</button>`).join('')}
             ${aw.map((a) => `<button type="button" class="cal-away" style="--pc:${e(personColor(a.person))}" data-away="${e(a.id)}">${e(awayLabel(a))}${a.note ? ' · ' + e(a.note) : ''}</button>`).join('')}
             ${it || (h || aw.length || ev.length ? '' : '<span class="small muted">Nothing scheduled</span>')}</div></div>`;
@@ -348,10 +349,10 @@
         const hols = HOLIDAYS.filter((h) => h[0] >= T).slice(0, 6);
         const evs = store.list('cal_events').filter((x) => (x.end || x.start) >= T).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 5);
         return `<div class="cal-side stack">
-          <div class="card"><div class="card-head"><h3>Away today</h3></div>${nowAway.length ? nowAway.map((a) => `<button type="button" class="cal-li" data-away="${e(a.id)}"><i class="sw" style="background:${e(personColor(a.person))}"></i><span style="flex:1"><b>${e(ui.personName(a.person, true))}</b> · ${e(a.half ? (a.half === 'am' ? 'morning off' : 'afternoon off') : kindLabel(a.kind).toLowerCase())}<br><span class="muted">back ${e(ui.relDay(nextWorkDay(a.half ? a.start : a.end || a.start, !!a.half)).toLowerCase())}</span></span></button>`).join('') : '<p class="small muted" style="margin:0">Everyone is in.</p>'}</div>
-          <div class="card"><div class="card-head"><h3>Coming up</h3></div>${away.filter((a) => a.start > T).length ? away.filter((a) => a.start > T).map((a) => `<button type="button" class="cal-li" data-away="${e(a.id)}"><i class="sw" style="background:${e(personColor(a.person))}"></i><span><b>${e(ui.personName(a.person, true))}</b> · ${e(a.half ? 'half day' : kindLabel(a.kind).toLowerCase())}<span class="d">${e(range(a))}</span></span></button>`).join('') : '<p class="small muted" style="margin:0">No time off booked in the next 6 weeks.</p>'}</div>
-          <div class="card"><div class="card-head"><h3>Public holidays</h3></div>${hols.map(([d, en, ko]) => `<button type="button" class="cal-li" data-goto="${d}"><span>${e(en)} <span class="muted">${e(ko)}</span><span class="d">${WD[dow(d)]}, ${e(ui.fmtDate(d))}</span></span></button>`).join('') || '<p class="small muted" style="margin:0">Add next year\'s holidays to modules/calendar.js.</p>'}</div>
-          <div class="card"><div class="card-head"><h3>Company days</h3><button class="btn ghost" id="cal-addev">Add</button></div>${evs.length ? evs.map((x) => `<button type="button" class="cal-li" data-ev="${e(x.id)}"><span>${e(x.title)}<span class="d">${e(ui.fmtDate(x.start))}${(x.end || x.start) !== x.start ? ' – ' + e(ui.fmtDate(x.end)) : ''}${x.kind === 'closed' ? ' · company closed' : ''}</span></span></button>`).join('') : '<p class="small muted" style="margin:0">Company closures and events you add appear here.</p>'}</div>
+          <div class="card"><div class="card-head"><h3>Away today</h3></div>${nowAway.length ? nowAway.map((a) => `<button type="button" class="cal-li" data-away="${e(a.id)}"><i class="cal-sw" style="background:${e(personColor(a.person))}"></i><span style="flex:1"><b>${e(ui.personName(a.person, true))}</b> · ${e(a.half ? (a.half === 'am' ? 'morning off' : 'afternoon off') : kindLabel(a.kind).toLowerCase())}<br><span class="muted">back ${e(ui.relDay(nextWorkDay(a.half ? a.start : a.end || a.start, !!a.half)).toLowerCase())}</span></span></button>`).join('') : '<p class="small muted" style="margin:0">Everyone is in.</p>'}</div>
+          <div class="card"><div class="card-head"><h3>Coming up</h3></div>${away.filter((a) => a.start > T).length ? away.filter((a) => a.start > T).map((a) => `<button type="button" class="cal-li" data-away="${e(a.id)}"><i class="cal-sw" style="background:${e(personColor(a.person))}"></i><span><b>${e(ui.personName(a.person, true))}</b> · ${e(a.half ? 'half day' : kindLabel(a.kind).toLowerCase())}<span class="cal-d">${e(range(a))}</span></span></button>`).join('') : '<p class="small muted" style="margin:0">No time off booked in the next 6 weeks.</p>'}</div>
+          <div class="card"><div class="card-head"><h3>Public holidays</h3></div>${hols.map(([d, en, ko]) => `<button type="button" class="cal-li" data-goto="${d}"><span>${e(en)} <span class="muted">${e(ko)}</span><span class="cal-d">${WD[dow(d)]}, ${e(ui.fmtDate(d))}</span></span></button>`).join('') || '<p class="small muted" style="margin:0">Add next year\'s holidays to modules/calendar.js.</p>'}</div>
+          <div class="card"><div class="card-head"><h3>Company days</h3><button class="btn ghost" id="cal-addev">Add</button></div>${evs.length ? evs.map((x) => `<button type="button" class="cal-li" data-ev="${e(x.id)}"><span>${e(x.title)}<span class="cal-d">${e(ui.fmtDate(x.start))}${(x.end || x.start) !== x.start ? ' – ' + e(ui.fmtDate(x.end)) : ''}${x.kind === 'closed' ? ' · company closed' : ''}</span></span></button>`).join('') : '<p class="small muted" style="margin:0">Company closures and events you add appear here.</p>'}</div>
         </div>`;
       }
       function nextWorkDay(d, sameDay) {
