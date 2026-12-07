@@ -413,8 +413,23 @@
       return '';
     }
     if (ch.every((k) => k === 'comments')) return '';
+    if (coll === 'goals' && ch.every((k) => k === 'krs' || k === 'checkins') && krOwnerChangeOk(old, next)) return '';
     if (old.proposedAssignee === me() && ch.every((k) => PROPOSAL_KEYS.includes(k)) && [me(), old.assignee || ''].includes(next.assignee || '') && !next.proposedAssignee) return '';
     return 'This belongs to ' + ownerText(old) + '. Only they or an admin can change it.';
+  }
+  /** A key result's owner may update its current value and add check-ins, nothing else on the goal. */
+  function krOwnerChangeOk(a, b) {
+    const ka = a.krs || [], kb = b.krs || [], J = JSON.stringify;
+    if (!ka.some((k) => k && k.owner === me()) || ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) {
+      if (J(ka[i]) === J(kb[i])) continue;
+      if (!ka[i] || ka[i].owner !== me()) return false;
+      const x = Object.assign({}, ka[i]), y = Object.assign({}, kb[i]); delete x.current; delete y.current;
+      if (J(x) !== J(y)) return false;
+    }
+    const ca = a.checkins || [], cb = b.checkins || [];
+    if (cb.length < ca.length || ca.some((c, i) => J(c) !== J(cb[i]))) return false;
+    return cb.slice(ca.length).every((c) => !c || c.by == null || c.by === me());
   }
   /** A member who gives a task to someone else makes a proposal instead. */
   function proposeIfNeeded(coll, old, row) {
