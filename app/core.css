@@ -114,7 +114,9 @@ h3 { font-size: 14px; font-weight: 600; }
 .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
 .side { background: var(--side); color: var(--side-ink); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid rgba(0,0,0,.2); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 20px 18px 16px; }
-.brand .mark { width: 28px; height: 28px; border-radius: 6px; background: var(--sky); color: #fff; display: grid; place-items: center; flex: none; }
+.brand .mark { width: 26px; height: 42px; color: #fff; display: block; flex: none; }
+.brand .mark .logo { width: 100%; height: 100%; display: block; }
+.card .brand .mark { color: var(--accent); }
 .brand b { font: 600 16px/1.1 var(--display); display: block; letter-spacing: .01em; }
 .brand small { color: var(--side-muted); font-size: 12px; }
 .nav { padding: 0 10px 12px; flex: 1; }

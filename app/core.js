@@ -16,6 +16,7 @@
   const parseDay = (s) => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
   const addDays = (s, n) => { const d = parseDay(s) || new Date(); d.setDate(d.getDate() + n); return ymd(d); };
   const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 864e5);
+  const MARK = '<span class="mark">' + '<svg class="logo" viewBox="0 0 297 477" aria-hidden="true"><path fill="currentColor" d="M144.8,449.48c-.12.81-2.08,10.54-2.39,9.84-.38-.88-2.29-8.17-2.35-9.3l-.72-12.14-.83-49.26c-.26-15.53-.45-29.81-.47-46.21l-11.78-1.79c-16.47-2.51-31.98-7.72-44.96-17.8-16.02-12.44-24.26-31.37-22.03-51.4,4.25-38.2,38.59-58.78,75.74-55.12.51-20.67-1.57-39.99-1.12-59.91-20.97-19.75-39.75-43.91-36.73-73.36,1.83-17.84,9.14-33.91,20.01-47.81,4.53-5.78,9.26-11.58,16.97-13.09,2.86-.17,7.05,3.35,9.17,5.54,11.47,11.83,19.01,26.69,20.65,43.23,1.97,19.88-10.2,32.87-10.61,38.88l-1.09,16.25c-.62,9.22-.27,18.43-.17,27.5,14.53,10.22,28.57,19.26,41.51,30.86,6.22,5.57,11.81,11.39,17.57,17.48,6.42,6.79,11.54,14.55,16.11,22.83,17.8,32.22,10.62,73.87-18.55,96.16-17.51,13.38-38.54,19.54-60.55,20.9l-.98,9.32-.7,46.52-1.33,46.37-.39,5.53ZM144.33,77.9c7.79,1.55,9.36,13.82,8.86,24.58,10.6-18.54,3.24-43.63-11.41-59.22-3.8-4.05-8.94-8.31-14.75-8.04-13.67.63-35.05,41.72-14.69,77.42,5.56,9.74,12.47,17.68,20.51,25.69.16-9.29.4-17.48-.18-26.23l-.73-11.13c-.79-11.97,3.32-24.88,12.39-23.07ZM147.03,112.21l-1.56-8.71c-.21-1.2-3.37-3.34-3.97-2.31-.99,1.71-2.52,5.16-2.51,6.8l.11,16.19c3.33-3.44,6.31-6.74,7.92-11.97ZM143.44,129.46c1.9-4.6,2.56-6.3,3.48-10.74l-7.13,7.84,3.65,2.9ZM149.14,251.61l-.62,46.92-.54,34.63c38.32-2.45,61.29-29.04,64.67-66.67,1.93-21.51-9.72-43.8-24.17-60.05-6.73-7.57-13.61-14.95-21.35-21.44l-15.87-13.3-.74,27.85c-.18,6.8-.55,13.29-.45,20.49,17.58,7.95,30.85,23.35,32.85,42.83,1.74,16.96-6.38,34.42-22.01,41.33,13.95-13.72,17.09-31.22,9.96-48.97-4.86-8.23-12.05-14.4-20.68-18.64l-1.04,15.01ZM137.01,333.08l-.53-47.49-.67-44.54-1.03-8.08c-17.7-.93-32.03,2.39-43.57,16.38-8.01,9.72-10.37,22.54-8.77,35.07,3.63,28.34,26.23,47.03,54.56,48.65Z"/></svg>' + '</span>';
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function fmtDate(s, opts) {
     if (!s) return '';
@@ -882,7 +883,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   let booted = false;
   function shell() {
     document.body.innerHTML =
-      '<div class="shell"><aside class="side"><div class="brand"><span class="mark">' + '<svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>' + '</span><div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
+      '<div class="shell"><aside class="side"><div class="brand">' + MARK + '<div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
       '<div class="side-foot">' + (account
         ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:8px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button></div>'
         : '<label for="me">Viewing as</label><select id="me"></select><label for="drole" style="margin-top:6px">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
@@ -933,7 +934,6 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   }
 
   const ROLE_LABEL = { admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' };
-  const MARK = '<span class="mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></span>';
   async function signOut() { try { await sb.auth.signOut(); } catch {} location.hash = ''; location.reload(); }
   function authCard(inner) {
     document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg)"><div class="card" style="width:min(420px,100%);padding:28px"><div class="brand" style="padding:0 0 18px">' + MARK + '<div><b>Huguenot OS</b><small class="muted">위그노 헬스케어 · Team sign in</small></div></div>' + inner + '</div></div>';
