@@ -71,3 +71,5 @@ HHOS.register({
 Rules: prefix collection names with the module (`crm_`, `inv_`), escape every value with `ui.esc` before putting it in HTML, and use `ui.addTask()` so work from any module lands in everyone's task list.
 
 Shared collections: `tasks`, `projects`, `sprints`, `goals`, `meetings`, `docs`, `chat_channels`, `chat_messages`, `people`.
+
+Goals drive the rest: a task or a project points at the objective it moves with `goalId`. `window.HHOS_GOALS` exposes the shared maths (`goalPct`, `krPct`, `quarter`, `health`, `checkinDue`) so other modules show the same numbers as the Goals page.
