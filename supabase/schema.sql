@@ -186,6 +186,19 @@ end $$;
 drop trigger if exists records_guard on public.records;
 create trigger records_guard before insert or update or delete on public.records for each row execute function public.records_guard();
 
+-- Admins clear whole collections from Settings > Data (people and sign-in access are never touched).
+create or replace function public.admin_clear(colls text[]) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if not public.is_admin() then raise exception 'Only admins can delete data' using errcode = '42501'; end if;
+  delete from public.records where coll = any(colls) and coll <> 'people';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.admin_clear(text[]) from public, anon;
+grant execute on function public.admin_clear(text[]) to authenticated;
+
 -- Live updates for every open browser (realtime respects the read policy).
 do $$ begin
   alter publication supabase_realtime add table public.records;

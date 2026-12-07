@@ -32,8 +32,12 @@
           ${admin ? `<div class="card"><h2>Data</h2>
             <p>${store.mode === 'supabase' ? '<span class="pill ok">Shared</span> Connected to Supabase. Everyone signed in sees the same data, live.' : '<span class="pill warn">Demo mode</span> Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).'}</p>
             <p class="small muted">${total} records in ${colls.length} collections${colls.length ? ': ' + colls.map((c) => e(c) + ' ' + store.list(c).length).join(', ') : ''}.</p>
-            <div class="row"><button class="btn" id="sample">Load sample data</button><button class="btn" id="export">Download backup (JSON)</button><label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="import" accept="application/json" hidden></label><button class="btn danger" id="clear">Delete all data</button></div>
-            <p class="small muted" style="margin-bottom:0">Sample data only fills collections that are empty. Restore merges records by id.</p></div>
+            <div class="row"><button class="btn" id="sample">Load sample data</button><button class="btn" id="export">Download backup (JSON)</button><label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="import" accept="application/json" hidden></label></div>
+            <p class="small muted">Sample data only fills sections that are empty. Restore merges records by id. Download a backup before deleting anything.</p>
+            <h3 style="margin:20px 0 4px;font-size:14px">Delete or reset</h3>
+            <p class="small muted" style="margin-top:0">People and sign-in access are never deleted here. Deleting cannot be undone.</p>
+            <div class="scroll"><table class="tbl"><tbody>${groups().map((g, i) => `<tr><td><b>${e(g.label)}</b><div class="small muted">${e(g.note)}</div></td><td class="small muted" style="text-align:right;white-space:nowrap">${g.count} record${g.count === 1 ? '' : 's'}</td><td style="text-align:right"><button class="btn sm danger" data-del="${i}" ${g.count ? '' : 'disabled'}>Delete</button></td></tr>`).join('')}</tbody></table></div>
+            <div class="row" style="margin-top:16px;padding:12px;border-radius:var(--radius);background:var(--warn-soft)"><span style="flex:1;min-width:220px"><b>Reset and load sample data</b><br><span class="small">Clears all work in every section above, keeps people and sign-in access, then loads the sample company so you can demo or onboard someone.</span></span><button class="btn danger" id="reset">Reset and load sample</button></div></div>
           <div class="card"><h2>Modules</h2><p class="small muted" style="margin-top:0">Each module is one file in <code>/modules</code>, listed in index.html.</p><div class="row">${ctx.modules.map((m) => `<span class="pill">${e(m.label)}</span>`).join('')}</div></div>` : ''}
           </div>`;
         const on = (sel, ev, fn) => { const x = el.querySelector(sel); if (x) x[ev] = fn; };
@@ -49,8 +53,47 @@
           const f = ev.target.files[0]; if (!f) return;
           f.text().then((t) => { const data = JSON.parse(t); let n = 0; Object.keys(data).forEach((c) => (data[c] || []).forEach((r) => { if (r && r.id) { store.put(c, r, { raw: true }); n++; } })); ui.toast(n + ' records restored'); }).catch((err) => ui.toast('Could not read backup: ' + err.message, 'bad'));
         });
-        const clr = el.querySelector('#clear'); if (clr) ui.confirmBtn(clr, () => { HHOS.clearAll(); HHOS.refreshBanner(); }, 'Click again to delete everything');
+        el.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { const g = groups()[+b.dataset.del]; confirmTyped('Delete ' + g.label.toLowerCase() + '?', 'This deletes ' + g.count + ' record' + (g.count === 1 ? '' : 's') + ' (' + g.note.toLowerCase() + ') for everyone.', 'DELETE', async () => { const n = await HHOS.clearCollections(g.colls); ui.toast(n + ' records deleted'); }); }));
+        on('#reset', 'onclick', () => confirmTyped('Reset the OS and load sample data?', 'Every task, project, goal, meeting, doc, message, CRM record, invoice, calendar entry, notification and activity entry is deleted for everyone. People and sign-in access stay. Then the sample company is loaded.', 'RESET', async () => {
+          const all = groups().reduce((a, g) => a.concat(g.colls), []);
+          const n = await HHOS.clearCollections(all);
+          HHOS.loadSample(); HHOS.refreshBanner(); ui.toast(n + ' records deleted, sample data loaded');
+        }));
       };
+      // Sections an admin can clear. Never 'people' (and sign-in access lives in its own table).
+      const GROUPS = [
+        ['Tasks', 'All tasks, with their comments', (c) => c === 'tasks'],
+        ['Projects and sprints', 'Projects, sprints and boards (tasks stay)', (c) => c === 'projects' || c === 'sprints'],
+        ['Goals', 'Objectives, key results and check-ins', (c) => c === 'goals'],
+        ['Meetings', 'Meeting notes and agendas', (c) => c === 'meetings'],
+        ['Docs and files', 'Docs and file records', (c) => c === 'docs'],
+        ['Channel messages', 'Every message in Channels (channels stay)', (c) => c === 'chat_messages'],
+        ['Channels', 'The channels themselves', (c) => c === 'chat_channels'],
+        ['CRM', 'Accounts, contacts and activities', (c) => /^crm_/.test(c)],
+        ['Invoices', 'Invoices, price list and checker settings', (c) => /^inv_/.test(c)],
+        ['Calendar', 'Time off and company days', (c) => /^cal_/.test(c)],
+        ['Roles and duties', 'Roles, duties and sign-off table', (c) => /^roles_/.test(c)],
+        ['Notifications and activity', 'Everyone’s inbox and the company activity log', (c) => c === 'notifications' || c === 'activity'],
+      ];
+      function groups() {
+        const known = Array.from(new Set(store.collections().concat(Object.keys(HHOS.sampleCollections())).concat(['notifications', 'activity']))).filter((c) => c !== 'people');
+        const out = GROUPS.map(([label, note, test]) => { const colls = known.filter(test); return { label, note, colls, count: colls.reduce((a, c) => a + store.list(c).length, 0) }; });
+        const other = known.filter((c) => !GROUPS.some((g) => g[2](c)));
+        if (other.length) out.push({ label: 'Other', note: other.join(', '), colls: other, count: other.reduce((a, c) => a + store.list(c).length, 0) });
+        return out;
+      }
+      /** Destructive action guarded by typing a word. */
+      function confirmTyped(title, text, word, fn) {
+        ui.modal({
+          title, saveLabel: title.startsWith('Reset') ? 'Reset' : 'Delete',
+          body: `<p style="margin-top:0">${e(text)}</p><div class="field"><label>Type <b>${word}</b> to confirm</label><input name="w" autocomplete="off" data-no-i18n></div>`,
+          onOpen(f) { const btn = f.querySelector('button[type=submit]'); btn.className = 'btn danger'; btn.disabled = true; f.querySelector('[name=w]').addEventListener('input', (ev) => { btn.disabled = ev.target.value.trim() !== word; }); },
+          onSave(f) {
+            if (f.querySelector('[name=w]').value.trim() !== word) return false;
+            Promise.resolve(fn()).catch((err) => ui.toast('Not deleted: ' + err.message, 'bad'));
+          },
+        });
+      }
       const ROLES = [['member', 'Member: changes their own work, asks before giving work to others'], ['admin', 'Admin: changes anything and manages access'], ['viewer', 'Viewer: read-only']];
       const seedPeople = () => { if (!store.list('people').length) HHOS.people().forEach((x, i) => store.put('people', Object.assign({ order: i }, x), { raw: true })); };
       /** One step: the person (so they can be assigned work) and, with an email, their sign-in access. */
@@ -123,7 +166,7 @@
           onDelete: isNew || !HHOS.isAdmin() ? null : () => { seedPeople(); store.remove('people', p.id); },
         });
       }
-      return ui.live(el, ['people'], draw);
+      return ui.live(el, ['people'].concat(groups().reduce((a, g) => a.concat(g.colls), [])), draw);
     },
   });
 })();

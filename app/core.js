@@ -856,6 +856,22 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     try { localStorage.setItem(LS + '_sample', '1'); } catch {}
     toast('Sample data loaded');
   }
+  /** Delete every row in the given collections (admin only). Never touches people or sign-in access. */
+  async function clearCollections(colls) {
+    if (!isAdmin()) { toast('Only admins can delete data', 'bad'); return 0; }
+    colls = colls.filter((c) => c !== 'people');
+    let n = 0;
+    if (sb) {
+      const { data, error } = await sb.rpc('admin_clear', { colls });
+      if (error) {
+        // Older schema without admin_clear(): delete row by row (only rows this admin can see).
+        if (!/admin_clear|function/i.test(error.message || '')) throw error;
+        for (const c of colls) { const ids = store.list(c).map((r) => r.id); for (let i = 0; i < ids.length; i += 200) { const { error: e2 } = await sb.from('records').delete().eq('coll', c).in('id', ids.slice(i, i + 200)); if (e2) throw e2; } n += ids.length; }
+      } else n = data || 0;
+    } else colls.forEach((c) => { n += store.list(c).length; });
+    colls.forEach((c) => { cache.set(c, []); if (!sb) lsWrite(c); emit(c); });
+    return n;
+  }
   function clearAll() {
     store.collections().forEach((c) => store.list(c).slice().forEach((r) => store.remove(c, r.id, { raw: true })));
     try { localStorage.removeItem(LS + '_sample'); } catch {}
@@ -1004,6 +1020,6 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     render();
   }
 
-  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, signOut, loadSample, clearAll, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
+  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, signOut, loadSample, clearAll, clearCollections, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();
