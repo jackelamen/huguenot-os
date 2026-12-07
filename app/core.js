@@ -323,6 +323,7 @@
       '<div class="field"><label>Project</label><select name="projectId"><option value="">No project</option>' + projects.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === t.projectId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label>Sprint</label><select name="sprintId"><option value="">Backlog (no sprint)</option>' + sprints.filter((s) => s.status !== 'done' || s.id === t.sprintId).map((s) => '<option value="' + esc(s.id) + '"' + (s.id === t.sprintId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' +
       (POINTS ? '<div class="field"><label>Story points</label><input type="number" min="0" step="1" name="points" value="' + esc(t.points == null ? '' : t.points) + '"></div>' : '') +
+      (teams.list().length ? '<div class="field"><label>Team</label><select name="teamId">' + teams.options(t.teamId, 'Same as its project') + '</select></div>' : '') +
       '<div class="field"><label>Supports goal</label><select name="goalId"><option value="">None</option>' + goals.map((g) => '<option value="' + esc(g.id) + '"' + (g.id === t.goalId ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></div>' +
       '<div class="field full"><label>Details</label><textarea name="description" placeholder="Notes, links, acceptance criteria">' + esc(t.description || '') + '</textarea></div></fieldset>' +
       (t.id ? '<div class="field full"><label>Comments</label>' + (comments || '<div class="muted small">No comments yet.</div>') + '<textarea name="_comment" placeholder="Add a comment. Type @ to mention someone." style="min-height:60px;margin-top:6px"></textarea></div>' : '') +
@@ -364,6 +365,28 @@
     });
   }
 
+  // ---------------------------------------------------------------- teams
+  // teams { name, color, lead, members: [personId], order }  managed by admins in Settings.
+  // Projects, goals and tasks carry teamId; a task without one takes its project's team.
+  const teams = {
+    list() { return store.list('teams').slice().sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(String(b.name))); },
+    get(id) { return id ? store.get('teams', id) : null; },
+    /** Teams a person is on (default: the signed-in person). */
+    mine(pid) { pid = pid || me(); return teams.list().filter((t) => (t.members || []).includes(pid)); },
+    /** Team id a row belongs to ('' if none). */
+    of(coll, row) {
+      if (!row) return '';
+      if (row.teamId && teams.get(row.teamId)) return row.teamId;
+      if (coll === 'tasks') {
+        const p = row.projectId ? store.get('projects', row.projectId) : null; if (p && p.teamId && teams.get(p.teamId)) return p.teamId;
+        const g = row.goalId ? store.get('goals', row.goalId) : null; if (g && g.teamId && teams.get(g.teamId)) return g.teamId;
+      }
+      return '';
+    },
+    options(sel, none) { return '<option value="">' + esc(none || 'No team') + '</option>' + teams.list().map((t) => '<option value="' + esc(t.id) + '"' + (t.id === sel ? ' selected' : '') + '>' + esc(t.name) + '</option>').join(''); },
+    pill(id) { const t = teams.get(id); return t ? '<span class="pill"><i class="pdot" style="background:' + esc(t.color || 'var(--muted)') + '"></i>' + esc(t.name) + '</span>' : ''; },
+  };
+
   // ---------------------------------------------------------------- permissions
   // Who may change what. Mirrors records_guard() in supabase/schema.sql: change both together.
   //   Admins change anything. Everyone else changes rows they own (their id is in one of
@@ -372,7 +395,7 @@
   const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
-  const NO_STAMP = ['notifications', 'activity', 'people'];
+  const NO_STAMP = ['notifications', 'activity', 'people', 'teams'];
   function isAdmin() {
     if (account) return account.role === 'admin';
     try { return localStorage.getItem(LS + '_demorole') !== 'member'; } catch { return true; }
@@ -398,6 +421,7 @@
     if (coll === 'notifications') return row.to === me() || row.from === me();
     if (coll === 'activity') return false;
     if (coll === 'people') return row.id === me();
+    if (coll === 'teams') return false;
     return canEdit(row);
   }
   function ownerText(row) {
@@ -414,6 +438,7 @@
     if (coll === 'notifications') return (old ? old.to === me() || old.from === me() : next.from === me()) ? '' : 'That notification is not yours.';
     if (coll === 'activity') return !old && next.by === me() ? '' : 'The activity log cannot be edited.';
     if (coll === 'people') return old && old.id === me() ? '' : 'Only admins change the team list.';
+    if (coll === 'teams') return 'Only admins change teams.';
     if (!old) return next.assignee && next.assignee !== me() ? 'Giving work to someone else needs their acceptance.' : '';
     const ch = changedKeys(old, next);
     if (!ch.length) return '';
@@ -743,7 +768,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
 
   const ui = { points: POINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
-    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker };
+    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
 
   // ---------------------------------------------------------------- router + shell
   function go(hash) { location.hash = '#' + String(hash).replace(/^#\/?/, ''); }
@@ -1020,6 +1045,6 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     render();
   }
 
-  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, signOut, loadSample, clearAll, clearCollections, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
+  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, teams, signOut, loadSample, clearAll, clearCollections, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();

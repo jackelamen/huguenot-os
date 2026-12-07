@@ -2,6 +2,14 @@
 (function () {
   'use strict';
   HHOS.register({
+    sample: {
+      teams: [
+        { id: 'team_exec', name: 'Executive', color: '#173849', lead: 'gscho', members: ['gscho', 'jwsong', 'jack'], order: 0 },
+        { id: 'team_sales', name: 'Sales', color: '#2f6fb0', lead: 'gscho', members: ['gscho', 'jwsong'], order: 1 },
+        { id: 'team_ops', name: 'Operations', color: '#2f8a5f', lead: 'jwsong', members: ['jwsong', 'sklee', 'cspark'], order: 2 },
+        { id: 'team_mkt', name: 'Marketing', color: '#b0476f', lead: 'jack', members: ['jack', 'cspark'], order: 3 },
+      ],
+    },
     id: 'settings', label: 'Settings', group: 'You', order: 90, icon: 'settings',
     mount(el, ctx) {
       const { ui, store } = ctx; const e = ui.esc;
@@ -10,7 +18,7 @@
         const colls = store.collections().filter((c) => store.list(c).length);
         const total = colls.reduce((a, c) => a + store.list(c).length, 0);
         let theme = ''; try { theme = localStorage.getItem('hhos._theme') || ''; } catch {}
-        const admin = HHOS.isAdmin(); const meId = ctx.me; const mine = HHOS.person(meId) || { id: meId, name: meId };
+        const admin = HHOS.isAdmin(); const meId = ctx.me; const tms = HHOS.teams.list(); const mine = HHOS.person(meId) || { id: meId, name: meId };
         const acct = HHOS.account; const I = window.HHOS_I18N;
         const roleLabel = acct ? ({ admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' }[acct.role] || acct.role) : admin ? 'Admin (demo)' : 'Member (demo)';
         const unread = HHOS.notifs ? HHOS.notifs.unread() : 0;
@@ -28,6 +36,9 @@
           <div class="card"><div class="card-head"><h2>Team</h2>${admin ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
             <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${admin ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
             <div class="scroll"><table class="tbl"><thead><tr><th></th><th>Name</th><th>Korean</th><th>Role</th>${admin ? '<th>Id</th>' : ''}</tr></thead><tbody>${ppl.map((p) => `<tr class="${admin || p.id === meId ? 'click' : ''}" data-p="${e(p.id)}"><td>${ui.avatar(p.id)}</td><td>${e(p.name)}${p.id === meId ? ' <span class="pill">you</span>' : ''}</td><td>${e(p.ko || '')}</td><td class="small">${e(p.role || '')}${p.note ? '<br><span class="muted">' + e(p.note) + '</span>' : ''}</td>${admin ? `<td class="small muted">${e(p.id)}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>
+          <div class="card"><div class="card-head"><h2>Teams</h2>${admin ? `<button class="btn sm" id="addt">${ui.icon('plus', 14)} New team</button>` : ''}</div>
+            <p class="small muted" style="margin-top:0">A team groups people with their projects, goals and tasks. Home's Team view shows only your team's work. Someone can be on more than one team.</p>
+            ${tms.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Team</th><th>People</th><th>Lead</th><th>Projects</th><th>Objectives</th></tr></thead><tbody>${tms.map((t) => `<tr class="${admin ? 'click' : ''}" data-t="${e(t.id)}"><td>${HHOS.teams.pill(t.id)}${(t.members || []).includes(meId) ? ' <span class="pill">you</span>' : ''}</td><td><span class="row" style="gap:2px;flex-wrap:wrap">${(t.members || []).map((m) => ui.avatar(m)).join('') || '<span class="muted small">Nobody yet</span>'}</span></td><td class="small">${t.lead ? e(ui.personName(t.lead, true)) : '–'}</td><td class="small">${store.list('projects').filter((x) => x.teamId === t.id).length}</td><td class="small">${store.list('goals').filter((x) => x.teamId === t.id).length}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">No teams yet.${admin ? ' Create one, for example Executive, Sales, Operations or Marketing.' : ' An admin can create them.'}</div>`}</div>
           ${store.mode === 'supabase' && admin ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2><button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button></div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
           ${admin ? `<div class="card"><h2>Data</h2>
             <p>${store.mode === 'supabase' ? '<span class="pill ok">Shared</span> Connected to Supabase. Everyone signed in sees the same data, live.' : '<span class="pill warn">Demo mode</span> Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).'}</p>
@@ -45,6 +56,8 @@
         el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }));
         on('#editme', 'onclick', () => personModal(HHOS.person(meId) || mine));
         on('#addm', 'onclick', () => addMember());
+        on('#addt', 'onclick', () => teamModal(null));
+        if (admin) el.querySelectorAll('[data-t]').forEach((r) => (r.onclick = () => teamModal(HHOS.teams.get(r.dataset.t))));
         on('#lang', 'onchange', (ev) => { if (I) I.setLang(ev.target.value); });
         on('#theme', 'onchange', (ev) => { const v = ev.target.value; try { localStorage.setItem('hhos._theme', v); } catch {} if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; });
         on('#sample', 'onclick', () => { HHOS.loadSample(); HHOS.refreshBanner(); });
@@ -72,6 +85,7 @@
         ['CRM', 'Accounts, contacts and activities', (c) => /^crm_/.test(c)],
         ['Invoices', 'Invoices, price list and checker settings', (c) => /^inv_/.test(c)],
         ['Calendar', 'Time off and company days', (c) => /^cal_/.test(c)],
+        ['Teams', 'Team names and who is on them (people stay)', (c) => c === 'teams'],
         ['Roles and duties', 'Roles, duties and sign-off table', (c) => /^roles_/.test(c)],
         ['Notifications and activity', 'Everyone’s inbox and the company activity log', (c) => c === 'notifications' || c === 'activity'],
       ];
@@ -92,6 +106,26 @@
             if (f.querySelector('[name=w]').value.trim() !== word) return false;
             Promise.resolve(fn()).catch((err) => ui.toast('Not deleted: ' + err.message, 'bad'));
           },
+        });
+      }
+      const TEAM_COLORS = [['#173849', 'Navy'], ['#2f6fb0', 'Blue'], ['#2f8a5f', 'Green'], ['#a8781c', 'Ochre'], ['#b5473a', 'Brick'], ['#6f4fa0', 'Violet'], ['#12808a', 'Teal'], ['#b0476f', 'Rose']];
+      function teamModal(t) {
+        const isNew = !t; t = t || { members: [], color: TEAM_COLORS[HHOS.teams.list().length % TEAM_COLORS.length][0] };
+        ui.modal({
+          title: isNew ? 'New team' : 'Edit ' + t.name, saveLabel: isNew ? 'Create team' : 'Save',
+          body: `<div class="form"><div class="field"><label>Name</label><input name="name" required value="${e(t.name || '')}" placeholder="e.g. Sales"></div>
+            <div class="field"><label>Colour</label><select name="color">${TEAM_COLORS.map(([v, l]) => `<option value="${v}"${t.color === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+            <div class="field"><label>Lead</label><select name="lead">${ui.personOptions(t.lead, true)}</select></div>
+            <div class="field full"><label>People on this team</label><div class="row" style="gap:6px 16px">${HHOS.people().map((p) => `<label class="row" style="gap:6px;color:var(--ink);font-weight:400"><input type="checkbox" data-m="${e(p.id)}" ${(t.members || []).includes(p.id) ? 'checked' : ''}> ${ui.avatar(p.id)} ${e(ui.personName(p.id))}</label>`).join('')}</div></div>
+            <p class="small muted field full" style="margin:0">Give projects and objectives this team in their own forms. Tasks follow their project's team.</p></div>`,
+          onSave(f) {
+            const d = ui.formData(f); if (!d.name) return false;
+            const members = Array.from(f.querySelectorAll('[data-m]')).filter((c) => c.checked).map((c) => c.dataset.m);
+            if (d.lead && !members.includes(d.lead)) members.push(d.lead);
+            store.put('teams', Object.assign({}, t, { name: d.name, color: d.color, lead: d.lead, members, order: t.order != null ? t.order : HHOS.teams.list().length }));
+            ui.toast(isNew ? 'Team created' : 'Team saved');
+          },
+          onDelete: isNew ? null : () => { store.remove('teams', t.id); ui.toast('Team deleted. Its projects and objectives now have no team.'); },
         });
       }
       const ROLES = [['member', 'Member: changes their own work, asks before giving work to others'], ['admin', 'Admin: changes anything and manages access'], ['viewer', 'Viewer: read-only']];
@@ -166,7 +200,7 @@
           onDelete: isNew || !HHOS.isAdmin() ? null : () => { seedPeople(); store.remove('people', p.id); },
         });
       }
-      return ui.live(el, ['people'].concat(groups().reduce((a, g) => a.concat(g.colls), [])), draw);
+      return ui.live(el, ['people', 'teams'].concat(groups().reduce((a, g) => a.concat(g.colls), [])), draw);
     },
   });
 })();

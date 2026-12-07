@@ -16,6 +16,10 @@
   document.documentElement.lang = lang === 'ko' ? 'ko' : 'en';
 
   const KO = {
+    // teams
+    'Teams': '팀', 'All teams': '전체 팀', 'No team': '팀 없음', 'New team': '새 팀', 'Create team': '팀 만들기', 'Same as its project': '프로젝트와 같은 팀', 'Whole company': '회사 전체',
+    'Team projects': '팀 프로젝트', 'Team objectives': '팀 목표', 'Lead': '리더', 'People on this team': '이 팀의 사람', 'Nobody yet': '아직 없음', 'Team created': '팀을 만들었습니다', 'Team saved': '팀을 저장했습니다',
+    'Executive': '경영', 'Sales': '영업', 'Operations': '운영', 'Marketing': '마케팅',
     // shell and navigation
     'You': '나', 'Work': '업무', 'Team': '팀', 'Sales & finance': '영업·재무', 'Admin': '관리',
     'Home': '홈', 'Inbox': '받은 알림', 'Tasks': '작업', 'Calendar': '캘린더', 'Goals': '목표', 'Projects': '프로젝트', 'Meetings': '회의',

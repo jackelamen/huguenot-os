@@ -316,6 +316,7 @@
             <div class="field full"><label for="g-title">Objective</label><input id="g-title" name="title" required value="${e(g.title || '')}" placeholder="e.g. Become a trusted supplier to psychiatric clinics in Seoul"></div>
             <div class="field"><label>Owner</label><select name="owner">${ui.personOptions(g.owner)}</select></div>
             <div class="field"><label>Quarter</label><select name="period">${periods.sort().map((q) => `<option value="${q}"${q === g.period ? ' selected' : ''}>${quarter(q).label}</option>`).join('')}</select></div>
+            ${HHOS.teams.list().length ? `<div class="field"><label>Team</label><select name="teamId">${HHOS.teams.options(g.teamId, 'Whole company')}</select></div>` : ''}
             <div class="field"><label>Level</label><select name="level">${LEVELS.map(([v, l]) => `<option value="${v}"${g.level === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             <div class="field"><label>Supports</label><select name="parentId"><option value="">Nothing, this is a top objective</option>${goals.map((x) => `<option value="${e(x.id)}"${x.id === g.parentId ? ' selected' : ''}>${e(x.title)}</option>`).join('')}</select></div>
             <div class="field full"><label>Why it matters <span class="muted" style="font-weight:400">(optional)</span></label><textarea name="description" style="min-height:56px" placeholder="What changes for the company if we hit this">${e(g.description || '')}</textarea></div>
@@ -411,7 +412,7 @@
       },
       onSave(f) {
         const d = ui.formData(f); if (!d.title) return false;
-        const keep = {}; ['title', 'owner', 'period', 'level', 'parentId', 'description'].forEach((k) => (keep[k] = d[k]));
+        const keep = {}; ['title', 'owner', 'period', 'level', 'parentId', 'description', 'teamId'].forEach((k) => { if (k in d) keep[k] = d[k]; });
         const manual = Array.from(f.querySelectorAll('.krc')).map((r) => {
           const k = { id: r.dataset.kr }; const v = (n) => r.querySelector(`[data-f="${n}"]`);
           k.title = v('title').value.trim(); k.kind = r.dataset.kindv || 'increase';
@@ -636,18 +637,18 @@
   // ------------------------------------------------------------------ draft content
   function sampleGoals(q) {
     return [
-      { id: 'g1', title: 'Become a trusted supplier to psychiatric clinics in Seoul', owner: 'gscho', period: q, level: 'company', confidence: 'on', description: 'Grow from 3 trading clinics toward 8 without stretching operations.', krs: [
+      { id: 'g1', teamId: 'team_exec', title: 'Become a trusted supplier to psychiatric clinics in Seoul', owner: 'gscho', period: q, level: 'company', confidence: 'on', description: 'Grow from 3 trading clinics toward 8 without stretching operations.', krs: [
         { id: 'k1', title: 'Clinics trading with us', start: 3, target: 8, current: 4, unit: 'clinics', owner: 'gscho' },
         { id: 'k2', title: 'Monthly supply revenue (guess)', start: 0, target: 150, current: 40, unit: '₩M', owner: 'gscho' },
         { id: 'k3', title: 'Overdue receivables share', start: 10, target: 2, current: 6, unit: '%', owner: 'jwsong' }] },
-      { id: 'g2', title: 'Run wholesale operations that clinics never have to chase', owner: 'jwsong', period: q, level: 'team', parentId: 'g1', confidence: 'risk', description: 'Order to delivery to settlement, documented before Sunkyung Lee joins.', krs: [
+      { id: 'g2', teamId: 'team_ops', title: 'Run wholesale operations that clinics never have to chase', owner: 'jwsong', period: q, level: 'team', parentId: 'g1', confidence: 'risk', description: 'Order to delivery to settlement, documented before Sunkyung Lee joins.', krs: [
         { id: 'k4', title: 'Core SOPs written and tested', start: 0, target: 6, current: 2, unit: 'SOPs' },
         { id: 'k5', title: 'Orders shipped complete and on time', start: 80, target: 98, current: 91, unit: '%' },
         { id: 'k6', title: 'KPIS / NIMS reporting errors', start: 3, target: 0, current: 1, unit: 'errors' }] },
-      { id: 'g3', title: 'Win new clinics before they open', owner: 'jwsong', period: q, level: 'team', parentId: 'g1', confidence: 'on', krs: [
+      { id: 'g3', teamId: 'team_sales', title: 'Win new clinics before they open', owner: 'jwsong', period: q, level: 'team', parentId: 'g1', confidence: 'on', krs: [
         { id: 'k7', title: 'Opening leads in pipeline', start: 0, target: 10, current: 6, unit: 'leads' },
         { id: 'k8', title: 'Referrals received', start: 0, target: 4, current: 3, unit: 'referrals' }] },
-      { id: 'g4', title: 'Launch a brand that looks as expert as the team is', owner: 'jack', period: q, level: 'company', description: 'Cards first, then huguenot.co.kr, then the templates everyone uses.', krs: [
+      { id: 'g4', teamId: 'team_mkt', title: 'Launch a brand that looks as expert as the team is', owner: 'jack', period: q, level: 'company', description: 'Cards first, then huguenot.co.kr, then the templates everyone uses.', krs: [
         { id: 'k9', title: 'Business cards delivered', start: 0, target: 4, current: 0, unit: 'people', owner: 'jack' },
         { id: 'k10', title: 'huguenot.co.kr live', start: 0, target: 1, current: 0, unit: 'site', owner: 'jack' },
         { id: 'k11', title: 'Document templates in Docs', start: 0, target: 5, current: 1, unit: 'templates', owner: 'jack' }] },

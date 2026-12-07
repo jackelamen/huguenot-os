@@ -150,6 +150,9 @@ begin
     if tg_op = 'UPDATE' and old.id = me and new.id = me then return new; end if;
     raise exception 'Only admins change the team list.' using errcode = '42501';
   end if;
+  if c = 'teams' then
+    raise exception 'Only admins change teams.' using errcode = '42501';
+  end if;
 
   if tg_op = 'INSERT' then
     if coalesce(new.data ->> 'assignee', '') not in ('', me) then
