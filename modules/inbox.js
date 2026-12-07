@@ -26,7 +26,7 @@
   });
 
   HHOS.register({
-    id: 'activity', label: 'Activity', group: 'Team', order: 20, icon: 'activity',
+    id: 'activity', label: 'Activity', group: 'Work', order: 50, icon: 'activity',
     mount(el, ctx) {
       el.innerHTML = '<div class="page-head"><div><h1>Activity</h1></div></div><div class="card" id="afeed"></div>';
       return ctx.ui.activityFeed(el.querySelector('#afeed'), { filters: true, limit: 60, person: ctx.params.id && ctx.params.id !== 'project' ? ctx.params.id : '', project: ctx.params.id === 'project' ? ctx.params.sub : '' });
