@@ -292,3 +292,8 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
   .banner { padding-top: 4px; padding-bottom: 4px; }
   .banner span { display: none; }
 }
+
+/* ---------- breadcrumbs: goal / project / task path ---------- */
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.crumbs a { color: var(--muted); text-decoration: none; max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs a:hover { color: var(--sky); text-decoration: underline; }

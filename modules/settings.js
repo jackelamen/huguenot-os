@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   HHOS.register({
-    id: 'settings', label: 'Settings', group: 'Other', order: 90, icon: 'settings',
+    id: 'settings', label: 'Settings', group: 'Admin', order: 90, icon: 'settings',
     mount(el, ctx) {
       const { ui, store } = ctx; const e = ui.esc;
       const draw = () => {

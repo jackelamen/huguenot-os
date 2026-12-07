@@ -532,5 +532,5 @@
     ],
   };
 
-  window.HHOS && window.HHOS.register({ id: 'invoices', label: 'Invoice checker', group: 'Finance', order: 20, mount, sample, check: checkAll });
+  window.HHOS && window.HHOS.register({ id: 'invoices', label: 'Invoice checker', group: 'Sales & finance', order: 20, mount, sample, check: checkAll });
 })();

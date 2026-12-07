@@ -655,7 +655,7 @@
   }
 
   HHOS.register({
-    id: 'goals', label: 'Goals', group: 'Plan', order: 10, icon: 'target',
+    id: 'goals', label: 'Goals', group: 'Work', order: 10, icon: 'target',
     badge(ctx) { const n = ctx.store.list('goals').filter((g) => g.owner === ctx.me && checkinDue(g)).length; return n || 0; },
     mount(el, ctx) {
       css();

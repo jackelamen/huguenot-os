@@ -64,7 +64,7 @@
   }
 
   HHOS.register({
-    id: 'home', label: 'Home', group: 'Workspace', order: 10, icon: 'home',
+    id: 'home', label: 'Home', group: 'You', order: 10, icon: 'home',
     mount(el, ctx) {
       css();
       const { ui, store } = ctx; const e = ui.esc;

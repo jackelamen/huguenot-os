@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   HHOS.register({
-    id: 'inbox', label: 'Inbox', group: 'Workspace', order: 5, icon: 'inbox',
+    id: 'inbox', label: 'Inbox', group: 'You', order: 20, icon: 'inbox',
     badge() { return HHOS.notifs.unread() || null; },
     mount(el, ctx) {
       const { ui, store } = ctx; const N = HHOS.notifs;
@@ -26,7 +26,7 @@
   });
 
   HHOS.register({
-    id: 'activity', label: 'Activity', group: 'Workspace', order: 45, icon: 'activity',
+    id: 'activity', label: 'Activity', group: 'Team', order: 20, icon: 'activity',
     mount(el, ctx) {
       el.innerHTML = '<div class="page-head"><div><h1>Activity</h1></div></div><div class="card" id="afeed"></div>';
       return ctx.ui.activityFeed(el.querySelector('#afeed'), { filters: true, limit: 60, person: ctx.params.id && ctx.params.id !== 'project' ? ctx.params.id : '', project: ctx.params.id === 'project' ? ctx.params.sub : '' });

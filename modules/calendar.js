@@ -247,7 +247,7 @@
 
   // ------------------------------------------------------------- module
   HHOS.register({
-    id: 'calendar', label: 'Calendar', group: 'Workspace', order: 25, icon: 'calendar',
+    id: 'calendar', label: 'Calendar', group: 'You', order: 40, icon: 'calendar',
     mount(el, ctx) {
       css();
       const { ui, store } = ctx; const e = ui.esc;
