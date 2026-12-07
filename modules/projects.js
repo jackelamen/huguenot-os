@@ -132,7 +132,7 @@
       if (state.sprint === null) state.sprint = active ? active.id : 'all';
       const all = store.list('tasks').filter((t) => t.projectId === id);
       const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
-      el.innerHTML = `<div class="page-head"><div><div class="small muted"><a href="#projects">Projects</a> /</div><h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
+      el.innerHTML = `<div class="page-head"><div>${(() => { const gl = p.goalId ? store.get('goals', p.goalId) : null; return `<nav class="crumbs" aria-label="Where this sits">${gl ? `<a href="#goals">Goals</a><span>/</span><a href="#goals/${e(gl.id)}" title="The objective this project drives">${e(gl.title)}</a><span>/</span>` : ''}<a href="#projects">Projects</a><span>/</span></nav>`; })()}<h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
         <p class="row small" style="margin-top:6px"><span class="pill ${st[2]}">${st[1]}</span>${ui.avatar(p.owner)} ${e(ui.personName(p.owner))}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</p></div>
         <button class="btn" id="ep">Edit project</button><button class="btn primary" id="nt">${ui.icon('plus', 16)} Add task</button></div>
         <div class="tabs">${[['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List'], ['overview', 'Overview']].map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -257,7 +257,7 @@
   }
 
   HHOS.register({
-    id: 'projects', label: 'Projects', group: 'Workspace', order: 30, icon: 'board',
+    id: 'projects', label: 'Projects', group: 'Work', order: 20, icon: 'board',
     mount(el, ctx) {
       css();
       if (ctx.params.id) return viewProject(el, ctx, ctx.params.id);

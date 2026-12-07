@@ -89,7 +89,7 @@
   };
 
   HHOS.register({
-    id: 'roles', label: 'Roles & duties', group: 'Company', order: 20, icon: 'roles',
+    id: 'roles', label: 'Roles & duties', group: 'Team', order: 30, icon: 'roles',
     sample: { roles_people: PEOPLE, roles_raci: RACI },
     mount(el, ctx) {
       css();

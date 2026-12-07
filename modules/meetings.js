@@ -28,11 +28,12 @@
     document.head.appendChild(s);
   }
   HHOS.register({
-    id: 'meetings', label: 'Meetings', group: 'Plan', order: 20, icon: 'notes',
+    id: 'meetings', label: 'Meetings', group: 'Work', order: 30, icon: 'notes',
     mount(el, ctx) {
       css();
       const { ui, store } = ctx; const e = ui.esc;
       let sel = ctx.params.id || null; let q = '';
+      if (!sel && window.innerWidth > 900) { const T = ui.today(); const ms = store.list('meetings').slice().sort((x, y) => ((x.date || '') + (x.time || '')).localeCompare((y.date || '') + (y.time || ''))); const nx = ms.find((m) => (m.date || '') >= T) || ms[ms.length - 1]; if (nx) sel = nx.id; }
       let dirty = false; let saveT = 0;
 
       function newMeeting(type) {

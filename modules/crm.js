@@ -57,6 +57,8 @@
 .crm{display:flex;flex-direction:column;gap:16px;min-height:100%}
 .crm-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .crm-top h2{margin:0;font:600 30px/1.1 var(--display);margin-right:auto}
+.crm-top .crm-q{width:auto;flex:0 1 300px;min-width:180px}
+@media(max-width:600px){.crm-top .crm-q{flex:1 1 100%;order:3}}
 .crm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .crm-tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;color:var(--muted);font:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
 .crm-tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
@@ -175,7 +177,7 @@
       root.innerHTML = '';
       const top = document.createElement('div'); top.className = 'crm-top';
       top.innerHTML = `<h2>CRM</h2><input class="crm-q" placeholder="Search accounts, contacts…" value="${esc(state.q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:220px">
-        <button class="btn" data-a="contact">+ Contact</button><button class="btn primary" data-a="account">+ Account</button>`;
+        <button class="btn" data-a="contact">${ui.icon ? ui.icon('plus', 16) : '+'} Contact</button><button class="btn primary" data-a="account">${ui.icon ? ui.icon('plus', 16) : '+'} Account</button>`;
       root.appendChild(top);
       const qi = top.querySelector('.crm-q');
       qi.oninput = () => { state.q = qi.value; if (state.tab === 'record' || state.tab === 'pipeline') state.tab = 'accounts'; renderBody(); };
@@ -216,7 +218,7 @@
       const money = (v) => (v ? krw(v) : '–');
       const sw = document.createElement('div'); sw.className = 'row'; sw.style.alignItems = 'center';
       sw.innerHTML = Object.entries(PIPELINES).map(([id, pp]) => `<button class="btn ${id === state.pipeline ? '' : 'ghost'}" data-p="${id}"${id === state.pipeline ? ' aria-pressed="true" style="border-color:var(--ink);font-weight:600"' : ''}>${esc(pp.label)} <span style="opacity:.7">${esc(pp.ko)}</span></button>`).join('')
-        + `<label class="crm-note" style="margin-left:auto">Owner <select data-own style="padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">${peopleOpts(state.owner)}</select></label>`;
+        + `<label class="crm-note" style="margin-left:auto;display:flex;gap:8px;align-items:center">Owner <select data-own style="width:auto;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><option value="">Everyone</option>${peopleOpts(state.owner, false)}</select></label>`;
       sw.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { state.pipeline = b.dataset.p; renderBody(); }));
       sw.querySelector('[data-own]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
       body.appendChild(sw);
@@ -515,5 +517,5 @@
     ],
   };
 
-  window.HHOS && window.HHOS.register({ id: 'crm', label: 'CRM', group: 'Sales', order: 10, mount, sample, PIPELINES });
+  window.HHOS && window.HHOS.register({ id: 'crm', label: 'CRM', group: 'Sales & finance', order: 10, mount, sample, PIPELINES });
 })();

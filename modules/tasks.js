@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   HHOS.register({
-    id: 'tasks', label: 'Tasks', group: 'Workspace', order: 20, icon: 'check',
+    id: 'tasks', label: 'Tasks', group: 'You', order: 30, icon: 'check',
     badge(ctx) {
       const n = ctx.store.list('tasks').filter((t) => t.assignee === ctx.me && t.status !== 'done' && t.due && t.due <= ctx.ui.today()).length;
       return n || null;
