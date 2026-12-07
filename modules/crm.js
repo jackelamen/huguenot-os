@@ -390,7 +390,7 @@
       const wrap = document.createElement('div'); wrap.className = 'crm-rec';
       const left = document.createElement('div'); left.className = 'card crm-sect';
       left.innerHTML = `<h3><span>${esc(a.name)} ${s ? `<span class="pill ${s.won ? 'ok' : s.lost ? 'bad' : ''}">${esc(s.label)}</span>` : ''}</span>
-          <span class="row"><button class="btn ghost" data-edit>Edit all fields</button></span></h3>
+          <span class="row"><button class="btn ghost" data-edit>Edit all fields</button>${!ui.canEdit || ui.canEdit(a, 'crm_accounts') ? '<button class="btn ghost" data-delacc style="color:var(--bad)">Delete</button>' : ''}</span></h3>
         ${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
         <div class="crm-form">
           <div class="field"><label>Type</label><div>${esc(typeLabel(a.type))}</div></div>
@@ -418,6 +418,7 @@
         </div></div>
         <div class="crm-sect"><h3>Referrals (소개)</h3><div class="crm-tree" data-tree></div></div>`;
       left.querySelector('[data-edit]').onclick = () => editAccount(a.id);
+      const da = left.querySelector('[data-delacc]'); if (da) da.onclick = () => deleteAccount(a.id);
       const st = left.querySelector('[data-stage]'); if (st) st.onchange = () => setStage(a.id, st.value);
       left.querySelector('[data-savena]').onclick = () => saveNext(a, left.querySelector('[data-na]').value.trim(), left.querySelector('[data-nd]').value);
       const ot = left.querySelector('[data-opentask]');
@@ -464,6 +465,26 @@
     }
 
     // ----- Edit forms -----
+    // Delete an account with its contacts, activity and open next-action task. Admins: any account; members: their own.
+    function deleteAccount(id) {
+      const a = store.get('crm_accounts', id); if (!a) return false;
+      if (ui.canEdit && !ui.canEdit(a, 'crm_accounts')) { ui.toast && ui.toast(`Only ${ui.ownerText ? ui.ownerText(a) : 'the owner'} or an admin can delete this account.`, 'bad'); return false; }
+      const cs = L.contacts().filter((c) => c.accountId === id);
+      const acts = L.acts().filter((x) => x.accountId === id);
+      const invs = store.list('inv_invoices').filter((i) => i.accountId === id);
+      const t = a.nextTaskId && store.get('tasks', a.nextTaskId);
+      const parts = [`${cs.length} contact${cs.length === 1 ? '' : 's'}`, `${acts.length} activity entr${acts.length === 1 ? 'y' : 'ies'}`];
+      if (t && t.status !== 'done') parts.push('its open next-action task');
+      if (!confirm(`Delete ${a.name}?\n\nThis also deletes ${parts.join(', ')}. It cannot be undone.${invs.length ? `\n\n${invs.length} invoice${invs.length === 1 ? '' : 's'} in the invoice checker will keep the name but no longer link here.` : ''}`)) return false;
+      invs.forEach((i) => { if (!i.party) store.put('inv_invoices', { id: i.id, party: a.name }); });
+      cs.forEach((c) => store.remove('crm_contacts', c.id, { raw: true }));
+      acts.forEach((x) => store.remove('crm_activities', x.id, { raw: true }));
+      if (t && t.status !== 'done') store.remove('tasks', t.id);
+      store.remove('crm_accounts', id);
+      ui.toast && ui.toast(`Deleted ${a.name}`);
+      if (/^#\/?crm\//.test(location.hash)) history.replaceState(null, '', '#crm');
+      state.tab = 'accounts'; state.record = null; render();
+    }
     function editAccount(id) {
       const a = id ? store.get('crm_accounts', id) : { type: 'clinic', pipeline: 'sales', stage: 'target', owner: PIPELINES.sales.defaultOwner };
       const others = L.accounts().filter((x) => x.id !== id).sort((x, y) => x.name.localeCompare(y.name, 'ko'));
@@ -494,10 +515,7 @@
         else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '–'} → ${(stageOf(a) || {}).label || a.stage || '–'}` });
         if ((!id || prevStage !== a.stage || prevPipe !== a.pipeline) && saved.stage === a.stage && window.HHOS_PLAYBOOKS) window.HHOS_PLAYBOOKS.onCrmStage(saved);
         if (!id) openRecord(saved.id);
-      }, id ? { extra: { label: 'Delete account', onClick: () => {
-        if (!confirm(`Delete ${a.name}? Its contacts and activity stay but lose the link.`)) return false;
-        store.remove('crm_accounts', id); state.tab = 'accounts'; state.record = null; render();
-      } } } : {});
+      }, id ? { extra: { label: 'Delete account', onClick: () => deleteAccount(id) } } : {});
       // keep stage list in sync with pipeline choice
       const f = document.querySelector('.crm-modal');
       f.querySelector('[name=pipeline]').onchange = (e) => { f.querySelector('[name=stage]').innerHTML = stageOpts(e.target.value, ''); if (PIPELINES[e.target.value] && !f.querySelector('[name=owner]').value) f.querySelector('[name=owner]').value = PIPELINES[e.target.value].defaultOwner; };
