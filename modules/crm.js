@@ -314,6 +314,56 @@
       n.textContent = 'Drag a card to change its stage. Stage changes are logged in the activity history. Click a card to open the account.';
       body.appendChild(n);
     }
+    // ----- Undo: every CRM change shows a 10-second "Undo" toast. Deleted accounts also go to Recently deleted for 30 days. -----
+    const snap = (coll, id) => { const r = id && store.get(coll, id); return r ? JSON.parse(JSON.stringify(r)) : null; };
+    function restoreRow(coll, id, old) {
+      const cur = store.get(coll, id);
+      if (!old) { if (cur) store.remove(coll, id, { raw: true }); return; }
+      const row = Object.assign({}, old); if (cur) Object.keys(cur).forEach((k) => { if (!(k in row)) row[k] = null; });
+      store.put(coll, row, { raw: true });
+    }
+    function undoToast(msg, fn) {
+      let box = document.querySelector('.toasts');
+      if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+      const t = document.createElement('div'); t.className = 'toast'; t.style.cssText = 'display:flex;gap:12px;align-items:center';
+      t.innerHTML = '<span style="flex:1"></span><button type="button" style="background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit;font-weight:600">Undo</button>';
+      t.firstChild.textContent = msg;
+      let used = false;
+      t.querySelector('button').onclick = () => { if (used) return; used = true; t.remove(); try { fn(); ui.toast && ui.toast('Undone'); } catch (e) { console.error(e); ui.toast && ui.toast('Could not undo: ' + e.message, 'bad'); } renderBody(); };
+      box.appendChild(t); setTimeout(() => t.remove(), 10000);
+    }
+    const TRASH_DAYS = 30;
+    function trashRows() { const cut = new Date(Date.now() - TRASH_DAYS * 864e5).toISOString(); return store.list('crm_trash').filter((x) => (x.deletedAt || '') >= cut).sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))); }
+    function restoreFromTrash(tid) {
+      const tr = store.get('crm_trash', tid); if (!tr) return;
+      store.put('crm_accounts', tr.account, { raw: true });
+      (tr.contacts || []).forEach((c) => store.put('crm_contacts', c, { raw: true }));
+      (tr.acts || []).forEach((x) => store.put('crm_activities', x, { raw: true }));
+      if (tr.task) store.put('tasks', tr.task, { raw: true });
+      store.remove('crm_trash', tid, { raw: true });
+      logActivity({ accountId: tr.account.id, type: 'note', by: ctx.me || '', text: 'Account restored after delete' });
+    }
+    function showTrash() {
+      const rows = trashRows();
+      const bg = document.createElement('div'); bg.className = 'crm-modal-bg';
+      bg.innerHTML = `<div class="crm-modal"><h3>Recently deleted accounts</h3><div class="crm-note">Kept for ${TRASH_DAYS} days, with their contacts and activity.</div>
+        ${rows.length ? rows.map((r) => `<div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(r.account.name)}</b> <span class="crm-note">deleted ${esc(String(r.deletedAt).slice(0, 10))}${r.deletedBy ? ' by ' + esc(personName(r.deletedBy)) : ''}</span></span><button class="btn" data-restore="${esc(r.id)}">Restore</button></div>`).join('') : '<div class="empty">Nothing here.</div>'}
+        <div class="acts"><button class="btn ghost" data-c>Close</button></div></div>`;
+      const close = () => bg.remove();
+      bg.querySelector('[data-c]').onclick = close; bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+      bg.querySelectorAll('[data-restore]').forEach((b) => (b.onclick = () => { const r = store.get('crm_trash', b.dataset.restore); restoreFromTrash(b.dataset.restore); close(); ui.toast && ui.toast(`Restored ${r ? r.account.name : 'account'}`); if (r) openRecord(r.account.id); }));
+      document.body.appendChild(bg);
+    }
+    /** After a wholesale stage change: start a checklist on Trading, or remove/cancel it when moving back out. Returns a note for the toast. */
+    function checklistAfterStage(saved, from, to) {
+      const PB = window.HHOS_PLAYBOOKS; if (!PB) return '';
+      PB.onCrmStage(saved);
+      if (!(from && from.won) || (to && to.won)) return '';
+      const r = PB.onCrmLeave(saved); let note = r.removed.length ? ' The set-up checklist it started was removed.' : '';
+      r.kept.forEach((run) => { const pg = PB.progress(run);
+        if (confirm(`${saved.name} has a set-up checklist with ${pg.done} of ${pg.total} steps done.\n\nOK: cancel the remaining steps (finished steps are kept).\nCancel: keep the checklist.`)) { PB.cancel(run, { force: true }); note += ' Remaining checklist steps were cancelled.'; } });
+      return note;
+    }
     // Next action <-> Tasks: one linked task per account (a.nextTaskId), kept in sync on save.
     function nextState(a) {
       const t = a.nextTaskId ? store.get('tasks', a.nextTaskId) : null;
@@ -331,38 +381,48 @@
       if (ui.canEdit && !ui.canEdit(a0, 'crm_accounts')) { ui.toast && ui.toast(`Only ${ui.ownerText ? ui.ownerText(a0) : 'the owner'} or an admin can change this account's next action.`, 'bad'); return; }
       const a = Object.assign({}, a0); // never mutate the cached row
       const nx = nextState(a); const live = nx.task && !nx.done;
+      const oldAcc = snap('crm_accounts', a.id), oldTask = nx.task ? snap('tasks', nx.task.id) : null;
       const prev = nx.done ? '' : a.nextAction;
       if (!text) {
         if (live) store.put('tasks', { id: nx.task.id, status: 'done', prevStatus: nx.task.status, doneAt: new Date().toISOString() });
         a.nextAction = ''; a.nextDue = ''; a.nextTaskId = '';
-        store.put('crm_accounts', a); ui.toast && ui.toast('Next action cleared'); renderBody(); return;
+        store.put('crm_accounts', a); renderBody();
+        undoToast('Next action cleared', () => { restoreRow('crm_accounts', a.id, oldAcc); if (oldTask) restoreRow('tasks', oldTask.id, oldTask); });
+        return;
       }
       const title = `${a.name}: ${text}`;
       if (live) store.put('tasks', Object.assign({ id: nx.task.id, title, due: due || '' }, a.owner ? { assignee: a.owner } : {}));
       else if (ui.addTask) { const t = ui.addTask(Object.assign({ title, due: due || '', link: { module: 'crm', id: a.id, label: 'CRM' } }, a.owner ? { assignee: a.owner } : {})); a.nextTaskId = t && t.id || ''; }
       a.nextAction = text; a.nextDue = due || '';
       store.put('crm_accounts', a);
-      if (text !== prev) logActivity({ accountId: a.id, type: 'note', by: a.owner || '', text: `Next action set: ${text}${due ? ' (due ' + due + ')' : ''}` });
+      const act = text !== prev ? logActivity({ accountId: a.id, type: 'note', by: a.owner || '', text: `Next action set: ${text}${due ? ' (due ' + due + ')' : ''}` }) : null;
       const t2 = a.nextTaskId && store.get('tasks', a.nextTaskId);
-      ui.toast && ui.toast(t2 && t2.proposedAssignee ? `Saved. Sent to ${personName(t2.proposedAssignee)} to accept in Tasks.` : `Saved. It is now in ${a.owner ? personName(a.owner) + '’s' : 'your'} Tasks${due ? ', due ' + due : ''}.`);
+      const newTaskId = !live && t2 ? t2.id : '';
+      undoToast(t2 && t2.proposedAssignee ? `Saved. Sent to ${personName(t2.proposedAssignee)} to accept in Tasks.` : `Saved. It is now in ${a.owner ? personName(a.owner) + '’s' : 'your'} Tasks${due ? ', due ' + due : ''}.`, () => {
+        restoreRow('crm_accounts', a.id, oldAcc);
+        if (newTaskId) store.remove('tasks', newTaskId, { raw: true }); else if (oldTask) restoreRow('tasks', oldTask.id, oldTask);
+        if (act && act.id) store.remove('crm_activities', act.id, { raw: true });
+      });
       renderBody();
     }
     function setLane(id, pid, patch, logText) {
       const a0 = store.get('crm_accounts', id); if (!a0) return null;
       const lanes = Object.assign({}, a0.lanes || {});
-      if (patch === null) delete lanes[pid]; else lanes[pid] = Object.assign({}, lanes[pid] || {}, patch);
+      if (patch === null || patch === undefined) delete lanes[pid]; else lanes[pid] = Object.assign({}, lanes[pid] || {}, patch);
       const saved = store.put('crm_accounts', { id, lanes });
       if (JSON.stringify(saved.lanes || {}) !== JSON.stringify(lanes)) return null; // not allowed: store.put explained why
       if (logText) logActivity({ accountId: id, type: 'stage', by: (lanes[pid] && lanes[pid].owner) || a0.owner || '', text: logText });
       return saved;
     }
-    function setStage(id, stage, pid) {
+    function setStage(id, stage, pid, opts) {
+      opts = opts || {};
       const a0 = store.get('crm_accounts', id); if (!a0) return;
+      const before = snap('crm_accounts', id);
       const P = PIPELINES[pid || a0.pipeline];
       if (P && P.lane) {
         const cur = entry(a0, pid); if (!cur || cur.stage === stage) return;
         const to = P.stages.find((x) => x.id === stage);
-        if (setLane(id, pid, { stage }, `${P.label}: ${cur.st ? cur.st.label : '–'} → ${to ? to.label : stage}`)) ui.toast && ui.toast(`${a0.name} moved to ${to ? to.label : stage}`);
+        if (setLane(id, pid, { stage }, `${P.label}: ${cur.st ? cur.st.label : '–'} → ${to ? to.label : stage}`) && !opts.noUndo) undoToast(`${a0.name} moved to ${to ? to.label : stage}`, () => setStage(id, cur.stage, pid, { noUndo: true }));
         return;
       }
       const a = Object.assign({}, a0); if (a.stage === stage) return;
@@ -373,9 +433,12 @@
       const saved = store.put('crm_accounts', a);
       if (saved.stage !== stage) return; // not allowed: store.put already explained why
       logActivity({ accountId: id, type: 'stage', by: a.owner || '', text: `Stage: ${from ? from.label : '–'} → ${to ? to.label : stage}` });
-      ui.toast && ui.toast(`${a.name} moved to ${to ? to.label : stage}`);
-      // A stage can start its checklist (e.g. Trading starts New account set-up), see modules/playbooks.js
-      if (window.HHOS_PLAYBOOKS) window.HHOS_PLAYBOOKS.onCrmStage(saved);
+      // A stage can start its checklist (Trading starts New account set-up); moving back out removes an untouched one. See modules/playbooks.js
+      const note = checklistAfterStage(saved, from, to);
+      if (!opts.noUndo) undoToast(`${a.name} moved to ${to ? to.label : stage}.${note}`, () => {
+        setStage(id, before.stage, undefined, { noUndo: true });
+        if (!before.tradeStart) { const c = store.get('crm_accounts', id); if (c && c.tradeStart) store.put('crm_accounts', { id, tradeStart: '' }); }
+      });
     }
 
     // ----- Accounts table -----
@@ -399,6 +462,8 @@
       f.querySelector('[data-t]').onchange = (e) => { state.type = e.target.value; renderBody(); };
       f.querySelector('[data-o]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
       f.querySelector('[data-csv]').onclick = exportCSV;
+      const nTrash = trashRows().length;
+      if (nTrash) { const tb = document.createElement('button'); tb.className = 'btn ghost'; tb.textContent = `Recently deleted (${nTrash})`; tb.onclick = showTrash; f.querySelector('[data-csv]').before(tb); }
       body.appendChild(f);
       const rows = filterAccounts().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       if (!rows.length) { body.insertAdjacentHTML('beforeend', `<div class="empty">No accounts yet. Add one with “+ Account”, or load sample data from the menu.</div>`); return; }
@@ -533,7 +598,7 @@
       const acts = L.acts().filter((x) => x.accountId === a.id).sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.createdAt || '').localeCompare(x.createdAt || ''));
       ac.querySelector('.crm-tl').innerHTML = acts.length ? acts.map((x) => { const c = x.contactId && store.get('crm_contacts', x.contactId);
         return `<div class="it"><div class="ic">${ACT_ICON[x.type] || '•'}</div><div><div class="tx">${esc(x.text)}</div><div class="sub">${esc(x.date)}${x.by ? ' · ' + esc(personName(x.by)) : ''}${c ? ' · with ' + esc(c.name) : ''} <a data-del="${esc(x.id)}" style="cursor:pointer;margin-left:6px">delete</a></div></div></div>`; }).join('') : '<div class="crm-note">Nothing logged yet.</div>';
-      ac.querySelectorAll('[data-del]').forEach((d) => (d.onclick = () => { if (confirm('Delete this activity?')) store.remove('crm_activities', d.dataset.del); }));
+      ac.querySelectorAll('[data-del]').forEach((d) => (d.onclick = () => { const old = snap('crm_activities', d.dataset.del); store.remove('crm_activities', d.dataset.del); if (!store.get('crm_activities', d.dataset.del)) undoToast('Activity deleted', () => store.put('crm_activities', old, { raw: true })); }));
       right.appendChild(ac);
       wrap.appendChild(left); wrap.appendChild(right); body.appendChild(wrap);
     }
@@ -554,7 +619,7 @@
         const id = fd.get('acc'); if (!id) { ui.toast && ui.toast('Pick an account'); return false; }
         const a = store.get('crm_accounts', id); const st = P.stages.find((x) => x.id === fd.get('stage'));
         const ok = setLane(id, pid, { stage: fd.get('stage'), owner: fd.get('owner') || '', value: num(fd.get('value')), pkg: fd.get('pkg') || '', since: today() }, `Added to ${P.label} at ${st ? st.label : ''}`);
-        if (ok) ui.toast && ui.toast(`${a.name} added to ${P.label}`);
+        if (ok) undoToast(`${a.name} added to ${P.label}`, () => setLane(id, pid, null, `Removed from ${P.label}`));
       }, { saveLabel: 'Add' });
     }
     function lanesCard(a) {
@@ -572,14 +637,14 @@
           ${can ? `<div class="field full row"><button class="btn">Save</button><button type="button" class="btn ghost" data-rmlane style="color:var(--bad)">Remove from pipeline</button></div>` : ''}</form>`; }).join('')
         : '<div class="crm-note">Not in the CSO or marketing pipelines. Use “+ Add to…” if this account is also a CSO partner or a marketing client.</div>'}`;
       const ap = el.querySelector('[data-addp]');
-      if (ap) ap.onchange = () => { const k = ap.value; if (!k) return; const P = PIPELINES[k]; setLane(a.id, k, { stage: P.stages[0].id, owner: P.defaultOwner, since: today() }, `Added to ${P.label} at ${P.stages[0].label}`); };
+      if (ap) ap.onchange = () => { const k = ap.value; if (!k) return; const P = PIPELINES[k]; if (setLane(a.id, k, { stage: P.stages[0].id, owner: P.defaultOwner, since: today() }, `Added to ${P.label} at ${P.stages[0].label}`)) undoToast(`Added to ${P.label}`, () => setLane(a.id, k, null, `Removed from ${P.label}`)); };
       el.querySelectorAll('form[data-lane]').forEach((f) => {
         const k = f.dataset.lane; const P = PIPELINES[k];
         f.onsubmit = (ev) => { ev.preventDefault(); const fd = new FormData(f); const cur = entry(a, k); const st = P.stages.find((x) => x.id === fd.get('stage'));
           const ok = setLane(a.id, k, { stage: fd.get('stage'), owner: fd.get('owner') || '', value: num(fd.get('value')), pkg: fd.get('pkg') || '' }, cur.stage !== fd.get('stage') ? `${P.label}: ${cur.st ? cur.st.label : '–'} → ${st ? st.label : ''}` : '');
-          if (ok) ui.toast && ui.toast('Saved'); };
+          const prevLane = (a.lanes || {})[k]; if (ok) undoToast('Saved', () => setLane(a.id, k, prevLane, '')); };
         const rm = f.querySelector('[data-rmlane]');
-        if (rm) rm.onclick = () => { if (confirm(`Remove ${a.name} from ${P.label}?`)) setLane(a.id, k, null, `Removed from ${P.label}`); };
+        if (rm) rm.onclick = () => { const prevLane = (a.lanes || {})[k]; if (setLane(a.id, k, null, `Removed from ${P.label}`)) undoToast(`Removed from ${P.label}`, () => setLane(a.id, k, prevLane, `Added back to ${P.label}`)); };
       });
       return el;
     }
@@ -593,18 +658,21 @@
       const t = a.nextTaskId && store.get('tasks', a.nextTaskId);
       const parts = [`${cs.length} contact${cs.length === 1 ? '' : 's'}`, `${acts.length} activity entr${acts.length === 1 ? 'y' : 'ies'}`];
       if (t && t.status !== 'done') parts.push('its open next-action task');
-      if (!confirm(`Delete ${a.name}?\n\nThis also deletes ${parts.join(', ')}. It cannot be undone.${invs.length ? `\n\n${invs.length} invoice${invs.length === 1 ? '' : 's'} in the invoice checker will keep the name but no longer link here.` : ''}`)) return false;
+      if (!confirm(`Delete ${a.name}?\n\nThis also deletes ${parts.join(', ')}. You can restore it from Accounts, Recently deleted, for ${TRASH_DAYS} days.${invs.length ? `\n\n${invs.length} invoice${invs.length === 1 ? '' : 's'} in the invoice checker will keep the name but no longer link here.` : ''}`)) return false;
+      const tid = 'trash_' + id + '_' + Date.now().toString(36);
+      store.put('crm_trash', { id: tid, deletedAt: new Date().toISOString(), deletedBy: ctx.me || '', account: snap('crm_accounts', id), contacts: cs.map((c) => snap('crm_contacts', c.id)), acts: acts.map((x) => snap('crm_activities', x.id)), task: t && t.status !== 'done' ? snap('tasks', t.id) : null }, { raw: true });
       invs.forEach((i) => { if (!i.party) store.put('inv_invoices', { id: i.id, party: a.name }); });
       cs.forEach((c) => store.remove('crm_contacts', c.id, { raw: true }));
       acts.forEach((x) => store.remove('crm_activities', x.id, { raw: true }));
       if (t && t.status !== 'done') store.remove('tasks', t.id);
       store.remove('crm_accounts', id);
-      ui.toast && ui.toast(`Deleted ${a.name}`);
+      undoToast(`Deleted ${a.name}. You can also restore it from Accounts, Recently deleted, for ${TRASH_DAYS} days.`, () => restoreFromTrash(tid));
       if (/^#\/?crm\//.test(location.hash)) history.replaceState(null, '', '#crm');
       state.tab = 'accounts'; state.record = null; render();
     }
     function editAccount(id) {
-      const a = id ? store.get('crm_accounts', id) : { type: 'clinic', pipeline: 'sales', stage: 'target', owner: PIPELINES.sales.defaultOwner };
+      const a = id ? snap('crm_accounts', id) : { type: 'clinic', pipeline: 'sales', stage: 'target', owner: PIPELINES.sales.defaultOwner };
+      const before = id ? snap('crm_accounts', id) : null;
       const others = L.accounts().filter((x) => x.id !== id).sort((x, y) => x.name.localeCompare(y.name, 'ko'));
       const stageOpts = (pl, val) => (PIPELINES[pl] ? opt(PIPELINES[pl].stages.map((s) => [s.id, s.label]), val) : '<option value="">–</option>');
       modal(id ? 'Edit account' : 'New account', `
@@ -631,15 +699,24 @@
         const saved = store.put('crm_accounts', a);
         if (!id) logActivity({ accountId: saved.id, type: 'note', by: a.owner, text: 'Account created' });
         else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '–'} → ${(stageOf(a) || {}).label || a.stage || '–'}` });
-        if ((!id || prevStage !== a.stage || prevPipe !== a.pipeline) && saved.stage === a.stage && window.HHOS_PLAYBOOKS) window.HHOS_PLAYBOOKS.onCrmStage(saved);
-        if (!id) openRecord(saved.id);
+        let note = '';
+        if ((!id || prevStage !== a.stage || prevPipe !== a.pipeline) && saved.stage === a.stage) {
+          const pf = PIPELINES[prevPipe]; note = checklistAfterStage(saved, pf && pf.stages.find((x) => x.id === prevStage), stageOf(saved));
+        }
+        if (saved.name !== a.name) return; // not allowed: store.put explained why
+        if (!id) { openRecord(saved.id); undoToast(`Created ${a.name}`, () => { store.remove('crm_accounts', saved.id, { raw: true }); store.list('crm_activities').filter((x) => x.accountId === saved.id).forEach((x) => store.remove('crm_activities', x.id, { raw: true })); state.tab = 'accounts'; state.record = null; history.replaceState(null, '', '#crm'); render(); }); }
+        else undoToast(`Saved ${a.name}.${note}`, () => {
+          const stageBack = before.stage !== saved.stage || before.pipeline !== saved.pipeline;
+          restoreRow('crm_accounts', id, before);
+          if (stageBack) { const pf = PIPELINES[saved.pipeline]; checklistAfterStage(store.get('crm_accounts', id), pf && pf.stages.find((x) => x.id === saved.stage), stageOf(before)); }
+        });
       }, id ? { extra: { label: 'Delete account', onClick: () => deleteAccount(id) } } : {});
       // keep stage list in sync with pipeline choice
       const f = document.querySelector('.crm-modal');
       f.querySelector('[name=pipeline]').onchange = (e) => { f.querySelector('[name=stage]').innerHTML = stageOpts(e.target.value, ''); if (PIPELINES[e.target.value] && !f.querySelector('[name=owner]').value) f.querySelector('[name=owner]').value = PIPELINES[e.target.value].defaultOwner; };
     }
     function editContact(id, accountId) {
-      const c = id ? store.get('crm_contacts', id) : { accountId: accountId || '' };
+      const c = id ? snap('crm_contacts', id) : { accountId: accountId || '' }; const cBefore = id ? snap('crm_contacts', id) : null;
       const accs = L.accounts().sort((x, y) => x.name.localeCompare(y.name, 'ko'));
       modal(id ? 'Edit contact' : 'New contact', `
         ${fld('Name', 'name', c.name)}${fld('Title (e.g. 원장, 실장, 담당자)', 'title', c.title)}
@@ -649,11 +726,12 @@
       (fd) => {
         const name = String(fd.get('name') || '').trim(); if (!name) { ui.toast && ui.toast('Name is required'); return false; }
         ['name', 'title', 'accountId', 'phone', 'email', 'notes'].forEach((k) => (c[k] = String(fd.get(k) ?? '').trim()));
-        store.put('crm_contacts', c);
-      }, id ? { extra: { label: 'Delete contact', onClick: () => { if (!confirm(`Delete ${c.name}?`)) return false; store.remove('crm_contacts', id); } } } : {});
+        const sc = store.put('crm_contacts', c);
+        if (sc.name === c.name) undoToast(id ? `Saved ${c.name}` : `Added ${c.name}`, () => (id ? restoreRow('crm_contacts', id, cBefore) : store.remove('crm_contacts', sc.id, { raw: true })));
+      }, id ? { extra: { label: 'Delete contact', onClick: () => { const old = snap('crm_contacts', id); store.remove('crm_contacts', id); if (!store.get('crm_contacts', id)) undoToast(`Deleted ${c.name}`, () => store.put('crm_contacts', old, { raw: true })); } } } : {});
     }
 
-    const unsubs = ['crm_accounts', 'crm_contacts', 'crm_activities', 'crm_review', 'pb_runs', 'tasks'].map((coll) => store.on(coll, () => {
+    const unsubs = ['crm_accounts', 'crm_contacts', 'crm_activities', 'crm_review', 'crm_trash', 'pb_runs', 'tasks'].map((coll) => store.on(coll, () => {
       if (document.activeElement && root.contains(document.activeElement) && document.activeElement.matches('input,textarea') && document.activeElement.value) return; // don't clobber typing
       renderBody();
     }));

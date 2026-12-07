@@ -200,11 +200,33 @@
     });
   }
 
-  function cancel(run) {
-    if (!H().isAdmin()) { ui().toast('Only an admin can cancel a checklist', 'bad'); return; }
+  /** Who may cancel: admins, whoever started it, or a caller that already checked rights (opts.force, e.g. the CRM undoing a stage). */
+  function canCancel(run) { return H().isAdmin() || run.startedBy === me(); }
+  function cancel(run, opts) {
+    if (!(opts && opts.force) && !canCancel(run)) { ui().toast('Only an admin or whoever started it can cancel a checklist', 'bad'); return; }
     runTasks(run.id).filter((t) => t.status !== 'done').forEach((t) => store().remove('tasks', t.id, { raw: true }));
     store().put('pb_runs', { id: run.id, status: 'cancelled', cancelledAt: new Date().toISOString() }, { raw: true });
     ui().toast(tx('Checklist cancelled. Finished steps are kept.', '체크리스트를 취소했습니다. 끝난 단계는 남겨 둡니다.'));
+  }
+
+  /** Remove a run as if it never started: its tasks (done or not), its start notifications and the run itself. */
+  function discard(run) {
+    runTasks(run.id).forEach((t) => store().remove('tasks', t.id, { raw: true }));
+    store().list('notifications').filter((n) => n.link && n.link.coll === 'pb_runs' && n.link.id === run.id).forEach((n) => store().remove('notifications', n.id, { raw: true }));
+    store().remove('pb_runs', run.id, { raw: true });
+  }
+  /**
+   * CRM calls this when an account moves out of a won stage (e.g. Trading back to Target by mistake).
+   * Untouched checklists (no step done) are removed; ones with progress are returned so the CRM can ask.
+   */
+  function onCrmLeave(account) {
+    const out = { removed: [], kept: [] };
+    if (!account || !account.id) return out;
+    runsFor('account', account.id).filter((r) => r.status === 'open').forEach((r) => {
+      const t = template(r.templateId); if (!t || !t.trigger || t.trigger.kind !== 'crm_stage') return;
+      if (progress(r).done === 0) { discard(r); out.removed.push(r); } else out.kept.push(r);
+    });
+    return out;
   }
 
   // ------------------------------------------------------------ shared rendering
@@ -282,8 +304,10 @@
       return;
     }
     const r = rs[0];
-    host.innerHTML = '<div class="pb-head"><h3>' + U.esc(tx(r.title, r.ko || r.title)) + '</h3><a class="btn ghost sm" href="#playbooks/' + U.esc(r.templateId) + '">' + U.esc(tx('Edit checklist', '체크리스트 편집')) + '</a></div>' + progressLine(r) + stepRows(r, { noLinkPill: true });
+    host.innerHTML = '<div class="pb-head"><h3>' + U.esc(tx(r.title, r.ko || r.title)) + '</h3><span class="row" style="gap:6px">' + (r.status === 'open' && canCancel(r) ? '<button class="btn ghost sm" data-pbcancel>' + U.esc(tx('Cancel checklist', '체크리스트 취소')) + '</button>' : '') + '<a class="btn ghost sm" href="#playbooks/' + U.esc(r.templateId) + '">' + U.esc(tx('Edit checklist', '체크리스트 편집')) + '</a></span></div>' + progressLine(r) + stepRows(r, { noLinkPill: true });
     U.bindTaskRows(host);
+    const cb = host.querySelector('[data-pbcancel]');
+    if (cb) U.confirmBtn(cb, () => { if (progress(r).done === 0) { discard(r); U.toast(tx('Checklist removed', '체크리스트를 삭제했습니다')); } else cancel(r); }, tx('Click again to cancel', '한 번 더 누르면 취소'));
   }
 
   // ------------------------------------------------------------ Month-end page
@@ -436,7 +460,7 @@
 
   registerKo(true);
 
-  window.HHOS_PLAYBOOKS = { templates, template, start, startCrm, onCrmStage, ensureMonthly, runsFor, progress, chip, renderAccountCard, runTasks, cancel };
+  window.HHOS_PLAYBOOKS = { templates, template, start, startCrm, onCrmStage, onCrmLeave, ensureMonthly, runsFor, progress, chip, renderAccountCard, runTasks, cancel, discard };
 
   // Keep runs in step with their tasks, and start monthly checklists when their window opens.
   let swept = false;
