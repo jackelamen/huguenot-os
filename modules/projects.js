@@ -40,7 +40,7 @@
 
   function projectModal(ctx, p) {
     const { ui, store } = ctx; const e = ui.esc;
-    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, color: '#173849' };
+    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, color: '#2f6fb0' };
     ui.modal({
       title: p.id ? 'Edit project' : 'New project', wide: true,
       body: `<div class="form">
@@ -266,12 +266,12 @@
     sample({ today, addDays }) {
       const T = today(); const d = (n) => addDays(T, n);
       const projects = [
-        { id: 'prj_brand', goalId: 'g4', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#173849', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
-        { id: 'prj_web', goalId: 'g4', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#4a6b7c', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
-        { id: 'prj_ops', goalId: 'g2', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#5f7f6a', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
-        { id: 'prj_onb', goalId: 'g2', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#8a6d3b', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
-        { id: 'prj_miso', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6d5a7a', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
-        { id: 'prj_dx', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#3f7f86', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
+        { id: 'prj_brand', goalId: 'g4', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#2f6fb0', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
+        { id: 'prj_web', goalId: 'g4', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#12808a', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
+        { id: 'prj_ops', goalId: 'g2', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f8a5f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
+        { id: 'prj_onb', goalId: 'g2', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#a8781c', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
+        { id: 'prj_miso', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6f4fa0', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
+        { id: 'prj_dx', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#b0476f', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
       ];
       const sprints = [
         { id: 'sp_brd1', projectId: 'prj_brand', name: 'Sprint 1', start: d(-14), end: d(-1), status: 'done', goal: 'Logo direction approved', velocity: 8 },

@@ -29,11 +29,10 @@
 .home-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 .sp-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none}
 .sp-row:last-child{border-bottom:0}
-.sp-row .bar>i{background:var(--ink);opacity:.62}
 .feed a{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none}
 .feed a:last-child{border-bottom:0}
 .due-ci{display:flex;gap:8px;align-items:baseline;padding:8px 10px;margin-bottom:6px;border-radius:6px;background:var(--warn-soft);text-decoration:none;font-size:13px}
-.tm{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(150px,1fr) minmax(200px,1.4fr) minmax(140px,1fr);gap:16px;padding:14px 16px;border-top:1px solid var(--line);align-items:start}
+.tm{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:14px 16px;border-top:1px solid var(--line);align-items:start}
 .tm:first-of-type{border-top:0}
 .tm-h{font-size:12px;color:var(--muted);font-weight:600;background:var(--panel2);border-bottom:1px solid var(--line);padding-top:8px;padding-bottom:8px}
 .tm .who{display:flex;gap:10px;align-items:center;text-decoration:none}
@@ -44,17 +43,15 @@
 .tm ul{list-style:none;margin:0;padding:0;font-size:13px}
 .tm li{padding:2px 0;display:flex;gap:8px;align-items:baseline}
 .tm li span:first-child{flex:1}
-.hd{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
-.hd::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
-.tone-ok{color:var(--ok)}.tone-warn{color:var(--warn)}.tone-bad{color:var(--bad)}.tone-{color:var(--muted)}
 .cobj{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,240px) 70px 100px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);text-decoration:none}
 .cobj:first-child{border-top:0}
 .cobj .bar>i{background:var(--ink);opacity:.62}
 .cobj .n{font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) 110px 60px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none}
 .prow:last-child{border-bottom:0}
+@media(max-width:1180px){.tm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tm-h{display:none}}
 @media(max-width:1000px){.home-grid{grid-template-columns:minmax(0,1fr)}.tm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tm-h{display:none}.cobj{grid-template-columns:minmax(0,1fr) 60px 90px}.cobj .bar{display:none}}
-@media(max-width:600px){.tm{grid-template-columns:minmax(0,1fr)}.lens a{padding:5px 9px}}
+@media(max-width:600px){.sp-row{grid-template-columns:minmax(0,1fr) 64px 40px}.tm{grid-template-columns:minmax(0,1fr)}.lens a{padding:5px 9px}}
 `;
     document.head.appendChild(s);
   }
@@ -82,7 +79,8 @@
         const tops = goals.filter((g) => !g.parentId || !goals.some((x) => x.id === g.parentId));
         const gp = (g) => (G ? G.goalPct(g) : 0);
         const hTag = (g) => { if (!G) return ''; const h = G.health(g); return `<span class="hd tone-${h.tone}">${e(h.label)}</span>`; };
-        const goalRow = (g) => `<a class="sp-row" href="#goals/${e(g.id)}"><div><b>${e(g.title)}</b><div class="small muted">${e(ui.personName(g.owner))} · ${hTag(g)}</div></div><div class="bar"><i style="width:${gp(g)}%"></i></div><b class="small" style="text-align:right">${gp(g)}%</b></a>`;
+        const hBar = (g) => { const t = G ? G.health(g).tone : ''; return t ? 'bar ' + t : 'bar'; };
+        const goalRow = (g) => `<a class="sp-row" href="#goals/${e(g.id)}"><div><b>${e(g.title)}</b><div class="small muted">${e(ui.personName(g.owner))} · ${hTag(g)}</div></div><div class="${hBar(g)}"><i style="width:${gp(g)}%"></i></div><b class="small" style="text-align:right">${gp(g)}%</b></a>`;
         const open = (t) => t.status !== 'done';
         const late = (t) => open(t) && t.due && t.due < T;
 
@@ -163,7 +161,7 @@
               ${lateT.length ? `<div class="card"><div class="card-head"><h2>Late</h2></div><div class="tasklist">${lateT.map((t) => ui.taskRow(t, { noProject: true })).join('')}</div></div>` : ''}
               ${sp ? `<div class="card"><div class="card-head"><h2>${e(sp.name)}</h2><span class="small muted">${e(sp.goal || '')}</span></div><div class="tasklist">${spT.filter(open).map((t) => ui.taskRow(t, { noProject: true, status: true })).join('') || '<div class="empty">Everything in this sprint is done.</div>'}</div></div>` : ''}
             </div><div class="stack">
-              <div class="card"><div class="card-head"><h2>Who is on it</h2></div>${people.length ? people.map((pid) => { const n = ts.filter((t) => open(t) && t.assignee === pid).length; return `<a class="prow" href="#tasks/${e(pid)}"><span class="row" style="flex-wrap:nowrap">${ui.avatar(pid)}<b>${e(ui.personName(pid))}</b></span><span class="small muted">${n} open</span><span class="small ${ts.some((t) => late(t) && t.assignee === pid) ? 'tone-bad' : 'muted'}" style="text-align:right">${ts.filter((t) => late(t) && t.assignee === pid).length} late</span></a>`; }).join('') : '<div class="empty">Nobody has open work here.</div>'}</div>
+              <div class="card"><div class="card-head"><h2>Who is on it</h2></div>${people.length ? people.map((pid) => { const n = ts.filter((t) => open(t) && t.assignee === pid).length; return `<a class="prow" href="#tasks/${e(pid)}"><span class="row" style="flex-wrap:nowrap">${ui.avatar(pid)}<b>${e(ui.personName(pid, true))}</b></span><span class="small muted">${n} open</span><span class="small ${ts.some((t) => late(t) && t.assignee === pid) ? 'tone-bad' : 'muted'}" style="text-align:right">${ts.filter((t) => late(t) && t.assignee === pid).length} late</span></a>`; }).join('') : '<div class="empty">Nobody has open work here.</div>'}</div>
               ${p.description ? `<div class="card"><div class="card-head"><h2>Definition of done</h2></div><div class="small">${ui.md(p.description)}</div></div>` : ''}
             </div></div>`;
         }
@@ -210,7 +208,7 @@
               ${accounts.length ? `<a class="kpi" href="#crm"><div class="v">${trading}<span class="muted" style="font-size:18px;font-weight:500"> + ${pipeline}</span></div><div class="l">Clinics trading + in pipeline</div></a>` : `<a class="kpi ${lateAll ? 'bad' : ''}" href="#tasks"><div class="v">${lateAll}</div><div class="l">Late tasks, company-wide</div></a>`}
             </div>
             <div class="card" style="margin-bottom:16px"><div class="card-head"><h2>Objectives</h2><a class="btn sm ghost" href="#goals">Goals</a></div>
-              ${tops.length ? tops.map((g) => `<a class="cobj" href="#goals/${e(g.id)}"><div><b>${e(g.title)}</b><div class="small muted">${e(ui.personName(g.owner))}${kidsOf(g).length ? ' · ' + kidsOf(g).length + ' supporting' : ''}</div></div><div class="bar"><i style="width:${gp(g)}%"></i></div><div class="n">${gp(g)}%</div><div style="text-align:right">${hTag(g)}</div></a>`).join('') : '<div class="empty">No objectives this quarter. <a href="#goals">Set them in Goals</a>.</div>'}</div>
+              ${tops.length ? tops.map((g) => `<a class="cobj" href="#goals/${e(g.id)}"><div><b>${e(g.title)}</b><div class="small muted">${e(ui.personName(g.owner))}${kidsOf(g).length ? ' · ' + kidsOf(g).length + ' supporting' : ''}</div></div><div class="${hBar(g)}"><i style="width:${gp(g)}%"></i></div><div class="n">${gp(g)}%</div><div style="text-align:right">${hTag(g)}</div></a>`).join('') : '<div class="empty">No objectives this quarter. <a href="#goals">Set them in Goals</a>.</div>'}</div>
             <div class="home-grid"><div class="card"><div class="card-head"><h2>Active projects</h2><a class="btn sm ghost" href="#projects">Projects</a></div>
               ${projects.length ? projects.map((p) => { const ts = tasks.filter((t) => t.projectId === p.id); const pct = ts.length ? Math.round((ts.filter((t) => t.status === 'done').length / ts.length) * 100) : 0; const lt = ts.filter(late).length; const g = p.goalId ? store.get('goals', p.goalId) : null; return `<a class="sp-row" href="#home/project/${e(p.id)}"><div><b>${e(p.name)}</b><div class="small ${g ? 'muted' : 'tone-warn'}">${g ? e(g.title) : 'Not linked to an objective'}${lt ? ` · <span class="tone-bad">${lt} late</span>` : ''}</div></div><div class="bar"><i style="width:${pct}%"></i></div><b class="small" style="text-align:right">${pct}%</b></a>`; }).join('') : '<div class="empty">No active projects.</div>'}</div>
               <div class="card"><div class="card-head"><h2>Needs a decision</h2><a class="btn sm ghost" href="#goals">Goals</a></div>

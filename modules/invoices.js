@@ -163,10 +163,12 @@
 .inv-kpi:first-child{border-left:0}
 .inv-kpi b{display:block;font:600 24px/1.15 var(--display);font-variant-numeric:tabular-nums}
 .inv-kpi span{color:var(--muted);font-size:12px}.inv-kpi b span{font-size:inherit}
+@media(max-width:1200px){.inv-kpi b{font-size:20px}}
 @media(max-width:900px){.inv-kpis{grid-auto-flow:row;grid-template-columns:1fr 1fr}.inv-kpi{border-left:0;border-top:1px solid var(--line)}}
 .inv-flag{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
 .inv-flag.bad{border-left:4px solid var(--bad)}.inv-flag.warn{border-left:4px solid var(--warn)}.inv-flag.info{border-left:4px solid var(--line)}
-.inv-flag .t{font-size:13px}.inv-flag .s{font-size:12px;color:var(--muted)}
+.inv-flag .t{font-size:13px}
+@media(max-width:600px){.inv-flag{grid-template-columns:auto minmax(0,1fr)}.inv-flag>:last-child{grid-column:1/-1}}.inv-flag .s{font-size:12px;color:var(--muted)}
 .inv-list{display:flex;flex-direction:column;gap:8px}
 .inv table.tbl td.n,.inv table.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
 .inv table.tbl tr.clk{cursor:pointer}.inv table.tbl tr.clk:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}

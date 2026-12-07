@@ -138,13 +138,16 @@
   }
 
   // ---------------------------------------------------------------- people
-  const COLORS = ['#c8371e', '#2b5c9e', '#2f7d4f', '#8a5a00', '#6b3fa0', '#0f7c86', '#a3355e', '#4f5b66'];
+  const COLORS = ['#2f6fb0', '#2f8a5f', '#a8781c', '#b5473a', '#6f4fa0', '#12808a', '#b0476f', '#4f5b66'];
+  // One colour per person, everywhere. Fixed for the core team so it never drifts with stored data.
+  const PERSON_COLOR = { gscho: '#b5473a', jwsong: '#2f6fb0', sklee: '#2f8a5f', cspark: '#a8781c', jack: '#6f4fa0' };
+  function personColor(id) { const p = person(id); if (PERSON_COLOR[id]) return PERSON_COLOR[id]; if (p && /^#[0-9a-f]{6}$/i.test(p.color || '')) return p.color; const i = people().findIndex((x) => x.id === id); return COLORS[(i < 0 ? 7 : i) % COLORS.length]; }
   const DEFAULT_PEOPLE = [
-    { id: 'gscho', name: 'Gwangsu Cho', ko: '조광수', role: 'Sales & Management', company: 'Huguenot Healthcare', color: '#c8371e', email: '' },
-    { id: 'jwsong', name: 'Jungwoo Song', ko: '송정우', role: 'Business Development & Strategy', company: 'Huguenot Healthcare', color: '#2b5c9e', email: '' },
-    { id: 'sklee', name: 'Sunkyung Lee', ko: '이선경', role: 'Distribution Operations', company: 'Huguenot Healthcare', color: '#2f7d4f', email: '', note: 'Joins late Jan or Feb 2027' },
-    { id: 'cspark', name: 'Changsoo Park', ko: '박창수', role: 'Logistics & Marketing Operations', company: 'Huguenot Healthcare', color: '#8a5a00', email: '', note: 'Joins 9 Dec 2026' },
-    { id: 'jack', name: 'Jack', ko: '', role: 'Creative Director', company: 'External', color: '#6b3fa0', email: '' },
+    { id: 'gscho', name: 'Gwangsu Cho', ko: '조광수', role: 'Sales & Management', company: 'Huguenot Healthcare', color: '#b5473a', email: '' },
+    { id: 'jwsong', name: 'Jungwoo Song', ko: '송정우', role: 'Business Development & Strategy', company: 'Huguenot Healthcare', color: '#2f6fb0', email: '' },
+    { id: 'sklee', name: 'Sunkyung Lee', ko: '이선경', role: 'Distribution Operations', company: 'Huguenot Healthcare', color: '#2f8a5f', email: '', note: 'Joins late Jan or Feb 2027' },
+    { id: 'cspark', name: 'Changsoo Park', ko: '박창수', role: 'Logistics & Marketing Operations', company: 'Huguenot Healthcare', color: '#a8781c', email: '', note: 'Joins 9 Dec 2026' },
+    { id: 'jack', name: 'Jack', ko: '', role: 'Creative Director', company: 'External', color: '#6f4fa0', email: '' },
   ];
   function people() { const p = store.list('people'); return p.length ? p.slice().sort((a, b) => (a.order || 0) - (b.order || 0)) : DEFAULT_PEOPLE; }
   function person(id) { return people().find((p) => p.id === id); }
@@ -153,7 +156,7 @@
     const p = person(id);
     if (!p) return '<span class="avatar ' + (cls || '') + '" style="background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)" title="Unassigned">?</span>';
     const ini = p.ko ? p.ko.slice(0, 1) : p.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
-    return '<span class="avatar ' + (cls || '') + '" title="' + esc(p.name) + '">' + esc(ini) + '</span>';
+    return '<span class="avatar ' + (cls || '') + '" title="' + esc(p.name) + '" style="--pc:' + personColor(id) + '">' + esc(ini) + '</span>';
   }
   let authEmail = null;
   let account = null; // { email, person_id, role } from public.members when signed in
@@ -246,7 +249,7 @@
     return store.put('tasks', Object.assign({ status: 'todo', priority: 'med', assignee: me(), createdBy: me() }, t));
   }
   function statusPill(s) {
-    const map = { backlog: '', todo: '', doing: 'info', review: 'info', done: 'ok' };
+    const map = { backlog: '', todo: '', doing: 'info', review: 'violet', done: 'ok' };
     const l = (STATUSES.find((x) => x[0] === s) || [s, s])[1];
     return '<span class="pill ' + (map[s] || '') + '">' + esc(l) + '</span>';
   }
@@ -259,7 +262,7 @@
     opts = opts || {};
     const proj = t.projectId ? store.get('projects', t.projectId) : null;
     return '<div class="trow' + (t.status === 'done' ? ' done' : '') + '" data-task="' + esc(t.id) + '"><input type="checkbox" data-done ' + (t.status === 'done' ? 'checked' : '') + ' aria-label="Mark done"><span class="prio ' + esc(t.priority || 'low') + '" title="' + esc(t.priority || '') + ' priority"></span><span class="t">' + esc(t.title) + '</span><span class="meta">' +
-      (proj && !opts.noProject ? '<span class="pill">' + esc(proj.name) + '</span>' : '') + (t.link && t.link.module ? '<span class="pill info">' + esc(t.link.label || t.link.module) + '</span>' : '') + (opts.status ? statusPill(t.status) : '') + dueHtml(t) + (opts.noAvatar ? '' : avatar(t.assignee)) + '</span></div>';
+      (proj && !opts.noProject ? '<span class="pill">' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</span>' : '') + (t.link && t.link.module ? '<span class="pill info">' + esc(t.link.label || t.link.module) + '</span>' : '') + (opts.status ? statusPill(t.status) : '') + dueHtml(t) + (opts.noAvatar ? '' : avatar(t.assignee)) + '</span></div>';
   }
   /** Wire clicks on task rows inside el. */
   function bindTaskRows(el) {
@@ -347,7 +350,7 @@
     a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
-  const ui = { esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go };
+  const ui = { personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go };
 
   // ---------------------------------------------------------------- router + shell
   function go(hash) { location.hash = '#' + String(hash).replace(/^#\/?/, ''); }

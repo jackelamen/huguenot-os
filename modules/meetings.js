@@ -21,9 +21,9 @@
 .mtg-list .d{font-size:12px;color:var(--muted)}
 .mtg-list .sec{padding:8px 14px;font-size:12px;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
 .mtg-doc textarea{min-height:120px}
-.act{display:grid;grid-template-columns:minmax(0,1fr) 170px 150px 34px;gap:6px;margin-bottom:6px;align-items:center}
-.act input,.act select{min-height:34px;font-size:14px;padding:5px 8px}
-@media(max-width:900px){.mtg{grid-template-columns:minmax(0,1fr)}.act{grid-template-columns:1fr 1fr}.act input:first-child{grid-column:1/-1}}
+.mtg-act{display:grid;grid-template-columns:minmax(0,1fr) 170px 150px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.mtg-act input,.mtg-act select{min-height:34px;font-size:14px;padding:5px 8px}
+@media(max-width:900px){.mtg{grid-template-columns:minmax(0,1fr)}.mtg-act{grid-template-columns:1fr 1fr}.mtg-act input:first-child{grid-column:1/-1}}
 `;
     document.head.appendChild(s);
   }
@@ -61,7 +61,7 @@
           <div class="field full"><label>Agenda</label><textarea data-f="agenda">${e(m.agenda || '')}</textarea></div>
           <div class="field full"><label>Notes</label><textarea data-f="notes" style="min-height:200px" placeholder="What was discussed. Markdown works: **bold**, - lists, # headings">${e(m.notes || '')}</textarea></div>
           <div class="field full"><label>Decisions</label><textarea data-f="decisions" style="min-height:70px" placeholder="One decision per line">${e(m.decisions || '')}</textarea></div>
-          <div class="field full"><label>Action items</label><div id="acts">${acts.map((a) => `<div class="act" data-a="${e(a.id)}"><input data-af="text" value="${e(a.text || '')}" placeholder="Action"><select data-af="assignee">${ui.personOptions(a.assignee, true)}</select><input type="date" data-af="due" value="${e(a.due || '')}"><button type="button" class="btn ghost icon" data-rm aria-label="Remove">${ui.icon('x', 14)}</button>${a.taskId ? `<span class="small" style="grid-column:1/-1;margin-top:-2px">${(() => { const t = store.get('tasks', a.taskId); return t ? ui.statusPill(t.status) + ' task created' : '<span class="muted">task deleted</span>'; })()}</span>` : ''}</div>`).join('')}</div>
+          <div class="field full"><label>Action items</label><div id="acts">${acts.map((a) => `<div class="mtg-act" data-a="${e(a.id)}"><input data-af="text" value="${e(a.text || '')}" placeholder="Action"><select data-af="assignee">${ui.personOptions(a.assignee, true)}</select><input type="date" data-af="due" value="${e(a.due || '')}"><button type="button" class="btn ghost icon" data-rm aria-label="Remove">${ui.icon('x', 14)}</button>${a.taskId ? `<span class="small" style="grid-column:1/-1;margin-top:-2px">${(() => { const t = store.get('tasks', a.taskId); return t ? ui.statusPill(t.status) + ' task created' : '<span class="muted">task deleted</span>'; })()}</span>` : ''}</div>`).join('')}</div>
             <div class="row"><button type="button" class="btn sm" id="addact">${ui.icon('plus', 14)} Action item</button><button type="button" class="btn sm primary" id="mktasks">Send action items to tasks</button></div></div>
         </div><div class="row" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><span class="small muted" id="saved">Saved ${e(ui.timeAgo(m.updatedAt))}</span><span style="flex:1"></span><button class="btn sm" id="copy">Copy as text</button><button class="btn sm danger" id="del">Delete</button></div></div>`;
       }
@@ -79,9 +79,9 @@
         const box = el.querySelector('.mtg-doc'); if (!box) return;
         box.addEventListener('input', () => { dirty = true; const s = el.querySelector('#saved'); if (s) s.textContent = 'Saving…'; clearTimeout(saveT); saveT = setTimeout(save, 800); });
         box.addEventListener('change', () => { clearTimeout(saveT); save(); });
-        const bindRm = () => box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { b.closest('.act').remove(); save(); }));
+        const bindRm = () => box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { b.closest('.mtg-act').remove(); save(); }));
         bindRm();
-        box.querySelector('#addact').onclick = () => { box.querySelector('#acts').insertAdjacentHTML('beforeend', `<div class="act" data-a="${ui.uid()}"><input data-af="text" placeholder="Action"><select data-af="assignee">${ui.personOptions('', true)}</select><input type="date" data-af="due"><button type="button" class="btn ghost icon" data-rm aria-label="Remove">${ui.icon('x', 14)}</button></div>`); bindRm(); box.querySelector('#acts').lastElementChild.querySelector('input').focus(); };
+        box.querySelector('#addact').onclick = () => { box.querySelector('#acts').insertAdjacentHTML('beforeend', `<div class="mtg-act" data-a="${ui.uid()}"><input data-af="text" placeholder="Action"><select data-af="assignee">${ui.personOptions('', true)}</select><input type="date" data-af="due"><button type="button" class="btn ghost icon" data-rm aria-label="Remove">${ui.icon('x', 14)}</button></div>`); bindRm(); box.querySelector('#acts').lastElementChild.querySelector('input').focus(); };
         box.querySelector('#mktasks').onclick = () => {
           save(); const m = store.get('meetings', sel); let n = 0;
           const actions = (m.actions || []).map((a) => {

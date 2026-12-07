@@ -10,7 +10,7 @@
     if (document.getElementById('doc-css')) return;
     const s = document.createElement('style'); s.id = 'doc-css';
     s.textContent = `
-.docs{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.docs{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
 .folders{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:6px}
 .folders button{display:flex;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px;cursor:pointer;gap:8px;align-items:center;min-height:38px}
 .folders button:hover{background:var(--panel2)}
@@ -19,7 +19,7 @@
 .doc-page{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,3vw,36px);max-width:860px}
 .doc-page .body{font-size:16px;line-height:1.65}
 .doc-page textarea{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
-@media(max-width:800px){.docs{grid-template-columns:minmax(0,1fr)}.folders{display:flex;overflow-x:auto}.folders button{width:auto;white-space:nowrap}}
+@media(max-width:800px){.docs{grid-template-columns:minmax(0,1fr)}.folders{display:flex;overflow-x:auto}.folders button{width:auto;white-space:nowrap;flex:none}.folders button *{white-space:nowrap}}
 `;
     document.head.appendChild(s);
   }
