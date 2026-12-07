@@ -10,32 +10,46 @@
         const colls = store.collections().filter((c) => store.list(c).length);
         const total = colls.reduce((a, c) => a + store.list(c).length, 0);
         let theme = ''; try { theme = localStorage.getItem('hhos._theme') || ''; } catch {}
+        const admin = HHOS.isAdmin(); const meId = ctx.me; const mine = HHOS.person(meId) || { id: meId, name: meId };
+        const acct = HHOS.account; const I = window.HHOS_I18N;
+        const roleLabel = acct ? ({ admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' }[acct.role] || acct.role) : admin ? 'Admin (demo)' : 'Member (demo)';
+        const unread = HHOS.notifs ? HHOS.notifs.unread() : 0;
         el.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
           <div class="stack">
-          <div class="card"><div class="card-head"><h2>Team</h2>${HHOS.isAdmin() ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
-            <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${HHOS.isAdmin() ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
-            <div class="scroll"><table class="tbl"><thead><tr><th></th><th>Name</th><th>Korean</th><th>Role</th><th>Id</th></tr></thead><tbody>${ppl.map((p) => `<tr class="click" data-p="${e(p.id)}"><td>${ui.avatar(p.id)}</td><td>${e(p.name)}</td><td>${e(p.ko || '')}</td><td class="small">${e(p.role || '')}${p.note ? '<br><span class="muted">' + e(p.note) + '</span>' : ''}</td><td class="small muted">${e(p.id)}</td></tr>`).join('')}</tbody></table></div></div>
-          ${store.mode === 'supabase' ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2>${HHOS.isAdmin() ? `<button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button>` : ''}</div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
-          <div class="card"><h2>Data</h2>
+          <div class="card"><div class="card-head"><h2>Your profile</h2><button class="btn sm" id="editme">Edit profile</button></div>
+            <div class="row" style="flex-wrap:nowrap;gap:12px">${ui.avatar(meId, 'lg')}<div><b>${e(mine.name)}${mine.ko ? ' ' + e(mine.ko) : ''}</b><div class="small muted">${e(mine.role || 'No job title yet')}</div><div class="small muted">${acct ? e(acct.email) + ' · ' : ''}${e(roleLabel)}</div></div></div>
+            <p class="small muted" style="margin-bottom:0">${admin ? 'As an admin you can change anything in the OS and manage the team.' : 'You can change your own work. To give a task to someone else, assign it and they will be asked to accept. Admins can change anything.'}</p></div>
+          <div class="card"><h2>Preferences</h2>
+            <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+              <div class="field"><label>Language</label><select id="lang"><option value="en">English</option><option value="ko"${I && I.lang === 'ko' ? ' selected' : ''}>한국어</option></select></div>
+              <div class="field"><label>Theme</label><select id="theme">${[['', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}"${theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+            </div>
+            <p class="small muted" style="margin-bottom:0">Notifications appear in the bell and your <a href="#inbox">Inbox</a>${unread ? ` (${unread} unread)` : ''}: when someone assigns you work, asks you to take a task, mentions you, comments on or changes your work.</p></div>
+          <div class="card"><div class="card-head"><h2>Team</h2>${admin ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
+            <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${admin ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
+            <div class="scroll"><table class="tbl"><thead><tr><th></th><th>Name</th><th>Korean</th><th>Role</th>${admin ? '<th>Id</th>' : ''}</tr></thead><tbody>${ppl.map((p) => `<tr class="${admin || p.id === meId ? 'click' : ''}" data-p="${e(p.id)}"><td>${ui.avatar(p.id)}</td><td>${e(p.name)}${p.id === meId ? ' <span class="pill">you</span>' : ''}</td><td>${e(p.ko || '')}</td><td class="small">${e(p.role || '')}${p.note ? '<br><span class="muted">' + e(p.note) + '</span>' : ''}</td>${admin ? `<td class="small muted">${e(p.id)}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>
+          ${store.mode === 'supabase' && admin ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2><button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button></div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
+          ${admin ? `<div class="card"><h2>Data</h2>
             <p>${store.mode === 'supabase' ? '<span class="pill ok">Shared</span> Connected to Supabase. Everyone signed in sees the same data, live.' : '<span class="pill warn">Demo mode</span> Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).'}</p>
             <p class="small muted">${total} records in ${colls.length} collections${colls.length ? ': ' + colls.map((c) => e(c) + ' ' + store.list(c).length).join(', ') : ''}.</p>
             <div class="row"><button class="btn" id="sample">Load sample data</button><button class="btn" id="export">Download backup (JSON)</button><label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="import" accept="application/json" hidden></label><button class="btn danger" id="clear">Delete all data</button></div>
             <p class="small muted" style="margin-bottom:0">Sample data only fills collections that are empty. Restore merges records by id.</p></div>
-          <div class="card"><h2>Appearance</h2><div class="row">${[['', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<label class="pill" style="padding:6px 12px;cursor:pointer"><input type="radio" name="th" value="${v}" ${theme === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
-          <div class="card"><h2>Modules</h2><p class="small muted" style="margin-top:0">Each module is one file in <code>/modules</code>, listed in index.html.</p><div class="row">${ctx.modules.map((m) => `<span class="pill">${e(m.label)}</span>`).join('')}</div></div>
+          <div class="card"><h2>Modules</h2><p class="small muted" style="margin-top:0">Each module is one file in <code>/modules</code>, listed in index.html.</p><div class="row">${ctx.modules.map((m) => `<span class="pill">${e(m.label)}</span>`).join('')}</div></div>` : ''}
           </div>`;
-        if (store.mode === 'supabase') drawMembers();
-        if (!HHOS.isAdmin()) el.querySelectorAll('#sample,#clear,#import').forEach((b) => (b.closest('label') || b).remove());
-        el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (HHOS.isAdmin() || p.id === ctx.me) personModal(p); else ui.toast('Only admins edit the team list', 'bad'); }));
-        const am = el.querySelector('#addm'); if (am) am.onclick = () => addMember();
-        el.querySelector('#sample').onclick = () => { HHOS.loadSample(); HHOS.refreshBanner(); };
-        el.querySelector('#export').onclick = () => ui.download('huguenot-os-backup-' + ui.today() + '.json', JSON.stringify(store.exportAll(), null, 1));
-        el.querySelector('#import').onchange = (ev) => {
+        const on = (sel, ev, fn) => { const x = el.querySelector(sel); if (x) x[ev] = fn; };
+        if (store.mode === 'supabase' && admin) drawMembers();
+        el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }));
+        on('#editme', 'onclick', () => personModal(HHOS.person(meId) || mine));
+        on('#addm', 'onclick', () => addMember());
+        on('#lang', 'onchange', (ev) => { if (I) I.setLang(ev.target.value); });
+        on('#theme', 'onchange', (ev) => { const v = ev.target.value; try { localStorage.setItem('hhos._theme', v); } catch {} if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; });
+        on('#sample', 'onclick', () => { HHOS.loadSample(); HHOS.refreshBanner(); });
+        on('#export', 'onclick', () => ui.download('huguenot-os-backup-' + ui.today() + '.json', JSON.stringify(store.exportAll(), null, 1)));
+        on('#import', 'onchange', (ev) => {
           const f = ev.target.files[0]; if (!f) return;
           f.text().then((t) => { const data = JSON.parse(t); let n = 0; Object.keys(data).forEach((c) => (data[c] || []).forEach((r) => { if (r && r.id) { store.put(c, r, { raw: true }); n++; } })); ui.toast(n + ' records restored'); }).catch((err) => ui.toast('Could not read backup: ' + err.message, 'bad'));
-        };
-        ui.confirmBtn(el.querySelector('#clear'), () => { HHOS.clearAll(); HHOS.refreshBanner(); }, 'Click again to delete everything');
-        el.querySelectorAll('[name=th]').forEach((r) => (r.onchange = () => { try { localStorage.setItem('hhos._theme', r.value); } catch {} if (r.value) document.documentElement.dataset.theme = r.value; else delete document.documentElement.dataset.theme; }));
+        });
+        const clr = el.querySelector('#clear'); if (clr) ui.confirmBtn(clr, () => { HHOS.clearAll(); HHOS.refreshBanner(); }, 'Click again to delete everything');
       };
       const ROLES = [['member', 'Member: changes their own work, asks before giving work to others'], ['admin', 'Admin: changes anything and manages access'], ['viewer', 'Viewer: read-only']];
       const seedPeople = () => { if (!store.list('people').length) HHOS.people().forEach((x, i) => store.put('people', Object.assign({ order: i }, x), { raw: true })); };
@@ -95,8 +109,8 @@
         ui.modal({
           title: isNew ? 'Add person' : 'Edit ' + p.name,
           body: `<div class="form"><div class="field"><label>Name</label><input name="name" required value="${e(p.name || '')}"></div><div class="field"><label>Korean name</label><input name="ko" value="${e(p.ko || '')}"></div>
-            <div class="field"><label>Role</label><input name="role" value="${e(p.role || '')}"></div>
-            <div class="field"><label>Id</label><input name="id" value="${e(p.id || '')}" ${isNew ? '' : 'readonly'} placeholder="short, lowercase"></div><div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#4f5b66')}" style="padding:2px"></div>
+            <div class="field"><label>Job title</label><input name="role" value="${e(p.role || '')}"></div>
+            ${HHOS.isAdmin() ? `<div class="field"><label>Id</label><input name="id" value="${e(p.id || '')}" ${isNew ? '' : 'readonly'} placeholder="short, lowercase"></div>` : `<input type="hidden" name="id" value="${e(p.id || '')}">`}<div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#4f5b66')}" style="padding:2px"></div>
             <div class="field full"><label>Note</label><input name="note" value="${e(p.note || '')}" placeholder="e.g. Joins Feb 2027"></div></div>`,
           onSave(f) {
             const d = ui.formData(f); if (!d.name) return false;
