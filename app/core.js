@@ -19,9 +19,11 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function fmtDate(s, opts) {
     if (!s) return '';
-    if (String(s).length > 10) { const d = new Date(s); return MON[d.getMonth()] + ' ' + d.getDate() + (opts && opts.time ? ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : ''); }
-    const d = parseDay(s); const y = d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '';
-    return MON[d.getMonth()] + ' ' + d.getDate() + y;
+    const ko = window.HHOS_I18N && window.HHOS_I18N.lang === 'ko';
+    if (String(s).length > 10) { const d = new Date(s); return (ko ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : MON[d.getMonth()] + ' ' + d.getDate()) + (opts && opts.time ? (ko ? ' ' : ', ') + pad(d.getHours()) + ':' + pad(d.getMinutes()) : ''); }
+    const d = parseDay(s); const other = d.getFullYear() !== new Date().getFullYear();
+    if (ko) return (other ? d.getFullYear() + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+    return MON[d.getMonth()] + ' ' + d.getDate() + (other ? ' ' + d.getFullYear() : '');
   }
   function relDay(s) {
     if (!s) return '';
@@ -611,6 +613,7 @@
     const s = document.createElement('style'); s.id = 'notif-css';
     s.textContent = `
 .bellw{position:relative}
+.langsw{min-width:36px;padding:0 8px;font-weight:600;font-size:13px;color:var(--muted)}.langsw:hover{color:var(--ink)}
 .bell{position:relative}
 .bell .nbadge{position:absolute;top:2px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center}
 .npanel{position:absolute;right:0;top:calc(100% + 6px);width:min(380px,calc(100vw - 24px));max-height:min(520px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);z-index:60}
@@ -861,7 +864,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
       '<div class="side-foot">' + (account
         ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:8px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button></div>'
         : '<label for="me">Viewing as</label><select id="me"></select><label for="drole" style="margin-top:6px">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
-      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
+      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'Switch to English' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
@@ -892,6 +895,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   function bindBell() {
     const b = document.querySelector('#bell'); const p = document.querySelector('.npanel');
     b.onclick = (e) => { e.stopPropagation(); if (p.hidden) { p.hidden = false; b.setAttribute('aria-expanded', 'true'); drawPanel(); } else closePanel(); };
+    const ls = document.getElementById('langsw'); if (ls) ls.onclick = () => window.HHOS_I18N && window.HHOS_I18N.setLang(window.HHOS_I18N.lang === 'ko' ? 'en' : 'ko');
     document.addEventListener('click', (e) => { if (!e.target.closest('.bellw') && !e.target.closest('.overlay')) closePanel(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
     store.on('notifications', bell); store.on('tasks', () => { if (!p.hidden) drawPanel(); });
