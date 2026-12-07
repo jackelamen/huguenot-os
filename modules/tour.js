@@ -1,0 +1,537 @@
+/* Huguenot OS · Walkthrough: a step-by-step tour of the real screens for new members.
+   Starts by itself on a person's first visit. Progress is saved per person in the
+   `tour_progress` collection (row id = person id) with a copy in localStorage.
+   Settings > Walkthrough replays the whole tour, one chapter or one step.
+   Text: English is the key, Korean goes into the shared i18n table (HHOS_I18N.KO).
+   Anchors: sidebar a[href="#id"], .lens, #bell, #langsw, #newtask, .page-head and a few
+   module ids. If a target is missing the step is skipped (optional) or shown centred. */
+(function () {
+  'use strict';
+  const VERSION = 1;
+  const COLL = 'tour_progress';
+  const I = () => window.HHOS_I18N;
+  const ko = () => !!(I() && I().lang === 'ko');
+  const t = (s) => (I() ? I().t(s) : s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const demo = () => HHOS.store.mode === 'local';
+  const admin = () => HHOS.isAdmin();
+
+  // ------------------------------------------------------------------ chapters and steps
+  const CHAPTERS = [
+    ['start', 'Getting around', '둘러보기'],
+    ['home', 'Home', '홈'],
+    ['goals', 'Goals and key results', '목표와 핵심 결과'],
+    ['team', 'My team', '내 팀'],
+    ['work', 'Projects and tasks', '프로젝트와 작업'],
+    ['requests', 'Assignment requests', '작업 요청'],
+    ['notify', 'Notifications and @mentions', '알림과 @언급'],
+    ['chat', 'Channels', '채널'],
+    ['calendar', 'Calendar and time off', '캘린더와 휴가'],
+    ['settings', 'Settings and language', '설정과 언어'],
+    ['admin', 'For admins', '관리자용'],
+    ['end', 'Finish', '마무리'],
+  ];
+  const navGroup = (ids) => () => {
+    const links = ids.map((id) => document.querySelector('.side .nav a[href="#' + id + '"]')).filter(Boolean);
+    if (!links.length) return null;
+    let g = links[0].previousElementSibling; while (g && !g.classList.contains('grp')) g = g.previousElementSibling;
+    return (g ? [g] : []).concat(links);
+  };
+  const first = (...sels) => () => { for (const s of sels) { const x = document.querySelector(s); if (x) return x; } return null; };
+  const cardOf = (sel) => () => { const x = document.querySelector(sel); return x ? x.closest('.card') || x : null; };
+  const firstProject = () => { const ps = HHOS.store.list('projects'); const p = ps.find((x) => x.id === 'prj_brand') || ps.find((x) => x.status === 'active') || ps[0]; return p ? 'projects/' + p.id : 'projects'; };
+
+  // Each step: id, ch (chapter), route (hash or fn), target (selector, list or fn), en/ko {title, body},
+  // optional: admin (admins only), when (fn), optional (skip when the target is missing), side (true = in the sidebar), extra [{when, en, ko}].
+  const STEPS = [
+    { id: 'welcome', ch: 'start', route: 'home/me',
+      en: { title: 'Welcome to Huguenot OS', body: 'This is where the whole team plans, assigns and tracks work toward the company’s goals. The tour shows you the real screens and takes about five minutes. Use the arrow keys or the buttons. You can stop at any time and pick up again in Settings, Walkthrough.' },
+      ko: { title: '위그노 OS에 오신 것을 환영합니다', body: '팀 전체가 회사 목표를 향해 일을 계획하고, 맡기고, 추적하는 곳입니다. 실제 화면을 보면서 약 5분 동안 안내합니다. 화살표 키나 버튼으로 넘기세요. 언제든 멈출 수 있고, 설정 > 사용 안내에서 이어서 볼 수 있습니다.' } },
+    { id: 'sidebar', ch: 'start', side: true, target: '.side .nav',
+      en: { title: 'The sidebar', body: 'Every part of the OS is here, in four sections. The next steps take them one at a time.' },
+      ko: { title: '사이드바', body: 'OS의 모든 기능이 네 개의 구역으로 나뉘어 있습니다. 다음 단계에서 하나씩 살펴봅니다.' } },
+    { id: 'nav-you', ch: 'start', side: true, target: navGroup(['home', 'inbox', 'tasks', 'calendar', 'settings']),
+      en: { title: 'You: your own day', body: 'Home is your daily summary. Inbox holds what needs you. Tasks lists your work. Calendar shows holidays and who is away. Settings has your profile and language.' },
+      ko: { title: '나: 나의 하루', body: '홈은 하루 요약입니다. 받은 알림에는 내가 처리할 일이 모입니다. 작업은 내 업무 목록, 캘린더는 공휴일과 부재 일정, 설정은 프로필과 언어입니다.' } },
+    { id: 'nav-work', ch: 'start', side: true, target: navGroup(['goals', 'team', 'projects', 'meetings', 'chat', 'activity']),
+      en: { title: 'Work: how the company moves', body: 'Goals set the direction. My team shows your team’s work. Projects break goals into tasks. Meetings turn notes into action items. Channels are for conversation. Activity is the company log.' },
+      ko: { title: '업무: 회사가 움직이는 방식', body: '목표가 방향을 정합니다. 내 팀은 우리 팀의 업무를, 프로젝트는 목표를 작업으로 나눈 것을 보여줍니다. 회의 메모의 실행 항목은 작업이 됩니다. 채널은 대화, 활동은 회사 전체 기록입니다.' } },
+    { id: 'nav-resources', ch: 'start', side: true, target: navGroup(['roles', 'docs']),
+      en: { title: 'Resources', body: 'Roles & duties says who does each piece of work and who signs it off. Docs & files keeps SOPs, templates and contracts in one place.' },
+      ko: { title: '자료실', body: '역할과 책임은 각 업무를 누가 하고 누가 승인하는지 보여줍니다. 문서·파일에는 SOP, 서식, 계약서가 한곳에 있습니다.' } },
+    { id: 'nav-sales', ch: 'start', side: true, target: navGroup(['crm', 'invoices']), optional: true,
+      en: { title: 'Sales & finance', body: 'CRM follows each clinic through the sales and opening pipelines. Invoice checker compares every invoice with contract prices before anyone pays.' },
+      ko: { title: '영업·재무', body: 'CRM은 기존 거래처와 신규 개원 파이프라인에서 각 병원을 추적합니다. 계산서 점검은 지급 전에 모든 계산서를 계약 단가와 대조합니다.' } },
+    { id: 'nav-admin', ch: 'start', side: true, admin: true, target: first('.side-foot select#drole', '.side .nav a[href="#settings"]'),
+      en: { title: 'Admin', body: 'You are an admin. You manage people, teams and sign-in access in Settings, and you can change anything. Members change their own work and ask before giving work to someone else.' },
+      ko: { title: '관리자', body: '나는 관리자입니다. 설정에서 사람, 팀, 로그인 권한을 관리하고 무엇이든 바꿀 수 있습니다. 멤버는 자기 업무만 바꾸고, 다른 사람에게 일을 줄 때는 먼저 요청합니다.' },
+      extra: [{ when: demo, en: 'In this demo, Viewing as and Access let you see the OS as any person, as a member or an admin.', ko: '데모에서는 아래의 보는 사람과 권한으로 누구의 화면이든, 멤버나 관리자로 볼 수 있습니다.' }] },
+
+    { id: 'home-me', ch: 'home', route: 'home/me', target: ['.mod-home .hello', '.mod-home .lens-q'],
+      en: { title: 'Home: your day', body: 'What is due in the next few days, your objectives, the next meeting and the latest in Channels. Start every morning here.' },
+      ko: { title: '홈: 나의 하루', body: '며칠 안에 마감되는 일, 내 목표, 다음 회의, 채널의 최근 대화를 보여줍니다. 매일 아침 여기서 시작하세요.' } },
+    { id: 'home-lens', ch: 'home', route: 'home/me', target: '.mod-home .lens',
+      en: { title: 'Four views of the same work', body: 'Me, Project, Team and Company show the same data at four levels. Switch to see one project, the whole team or the company at a glance.' },
+      ko: { title: '같은 일을 네 가지로 보기', body: '나, 프로젝트, 팀, 회사는 같은 데이터를 네 단계로 보여줍니다. 프로젝트 하나, 팀 전체, 회사 전체를 한눈에 볼 수 있습니다.' } },
+    { id: 'home-company', ch: 'home', route: 'home/company', target: '.mod-home .lens a[href="#home/company"]',
+      en: { title: 'Company view', body: 'Every objective, every active project and the activity log for the whole company. Leaders use it for the weekly management meeting.' },
+      ko: { title: '회사 보기', body: '회사 전체의 모든 목표, 진행 중인 프로젝트, 활동 기록을 보여줍니다. 주간 경영 회의에서 사용합니다.' } },
+    { id: 'home-quickadd', ch: 'home', route: 'home/me', target: '.mod-home #qa', optional: true,
+      en: { title: 'Quick add', body: 'Type a task and press Enter. It goes on your list, due today. For an owner, due date or project, use New task at the top.' },
+      ko: { title: '빠른 추가', body: '작업을 입력하고 Enter를 누르면 오늘 마감으로 내 목록에 들어갑니다. 담당자, 마감일, 프로젝트를 정하려면 위쪽의 새 작업을 쓰세요.' } },
+
+    { id: 'goals-page', ch: 'goals', route: 'goals', target: ['.mod-goals .page-head', '.mod-goals .gtime'],
+      en: { title: 'Goals', body: 'The objectives for this quarter. Each one says what we want to achieve, and its key results say how we will know. All other work in the OS should serve one of them.' },
+      ko: { title: '목표', body: '이번 분기의 목표입니다. 목표는 무엇을 이룰지, 핵심 결과는 그것을 어떻게 확인할지 말해 줍니다. OS의 다른 모든 일은 이 목표 중 하나를 위한 것이어야 합니다.' } },
+    { id: 'goals-objective', ch: 'goals', route: 'goals', target: '.mod-goals .gobj .top',
+      en: { title: 'An objective', body: 'The owner, the progress and the health. On track, At risk and Off track compare progress with how much of the quarter has gone.' },
+      ko: { title: '목표 하나', body: '담당자, 진행률, 상태를 보여줍니다. 순조로움, 위험, 지연은 진행률을 분기가 지난 정도와 비교한 결과입니다.' } },
+    { id: 'goals-kr', ch: 'goals', route: 'goals', target: '.mod-goals .gobj .krs',
+      en: { title: 'Key results', body: 'Two to four numbers per objective. The marker on each bar shows where it should be today. A key result can have its own owner, who updates its number.' },
+      ko: { title: '핵심 결과', body: '목표마다 2~4개의 숫자입니다. 막대 위의 표시는 오늘 있어야 할 위치입니다. 핵심 결과마다 담당자를 둘 수 있고, 담당자가 숫자를 갱신합니다.' } },
+    { id: 'goals-sub', ch: 'goals', route: 'goals', target: '.mod-goals .gsub', optional: true,
+      en: { title: 'Team objectives', body: 'Team objectives sit under the company objective they support, so everyone can see how their work adds up.' },
+      ko: { title: '팀 목표', body: '팀 목표는 자신이 받치는 회사 목표 아래에 놓입니다. 그래서 내 일이 회사 목표에 어떻게 보태지는지 누구나 볼 수 있습니다.' } },
+    { id: 'goals-checkin', ch: 'goals', route: 'goals', target: first('.mod-goals #myci', '.mod-goals .gnote', '.mod-goals #ng'),
+      en: { title: 'Weekly check-in', body: 'Once a week, each owner updates their numbers and adds a short note. When yours is due, a check-in button appears at the top and Needs attention lists it. Health depends on these check-ins.' },
+      ko: { title: '주간 체크인', body: '담당자는 매주 한 번 숫자를 갱신하고 짧은 메모를 남깁니다. 체크인할 때가 되면 위쪽에 체크인 버튼이 나타나고 이번 주 확인 필요에 표시됩니다. 상태는 이 체크인으로 정해집니다.' } },
+
+    { id: 'team', ch: 'team', route: 'team', target: ['.mod-team .page-head', '.mod-team .mt-sub'],
+      en: { title: 'My team', body: 'One dashboard for your team: its objectives, projects, open work and people. Switch teams at the top right. Anyone can look at any team.' },
+      ko: { title: '내 팀', body: '우리 팀의 목표, 프로젝트, 진행 중인 일, 사람을 한 화면에 모았습니다. 오른쪽 위에서 팀을 바꿀 수 있고, 누구나 어느 팀이든 볼 수 있습니다.' } },
+    { id: 'team-figs', ch: 'team', route: 'team', target: '.mod-team .figs', optional: true,
+      en: { title: 'The team at a glance', body: 'Average progress on team objectives, open tasks, late tasks and what is due this week. A red Late number is the first thing to talk about.' },
+      ko: { title: '팀 한눈에 보기', body: '팀 목표 평균 진행률, 진행 중인 작업, 지연된 작업, 이번 주 마감을 보여줍니다. 지연 숫자가 빨간색이면 가장 먼저 이야기할 주제입니다.' } },
+
+    { id: 'projects', ch: 'work', route: 'projects', target: '.mod-projects .page-head',
+      en: { title: 'Projects', body: 'Each project drives an objective, belongs to a team and has an owner and a target date. Open one to plan its work.' },
+      ko: { title: '프로젝트', body: '프로젝트는 각각 하나의 목표를 이끌고, 팀에 속하며, 담당자와 목표일이 있습니다. 하나를 열어 일을 계획하세요.' } },
+    { id: 'project-board', ch: 'work', route: firstProject, target: ['.mod-projects .page-head', '.mod-projects .tabs'],
+      en: { title: 'Inside a project', body: 'The path at the top shows which objective this project drives. Board moves tasks from To do to Done. Sprints & backlog plans two weeks at a time. List shows every task in a table.' },
+      ko: { title: '프로젝트 안', body: '위쪽 경로는 이 프로젝트가 어느 목표를 위한 것인지 보여줍니다. 보드에서는 작업을 할 일에서 완료로 옮깁니다. 스프린트와 백로그는 2주 단위 계획, 목록은 모든 작업을 표로 보여줍니다.' } },
+    { id: 'tasks', ch: 'work', route: 'tasks', target: '.mod-tasks .page-head',
+      en: { title: 'Tasks', body: 'Everything assigned to you, grouped by when it is due. Choose another person or Everyone to see their list, or filter by project. Completed shows what is finished.' },
+      ko: { title: '작업', body: '나에게 맡겨진 모든 일을 마감 순으로 묶어 보여줍니다. 다른 사람이나 전체를 골라 목록을 보거나 프로젝트로 거를 수 있습니다. 완료에서 끝난 일을 볼 수 있습니다.' } },
+    { id: 'new-task', ch: 'work', target: '#newtask',
+      en: { title: 'New task', body: 'Works from any page. Give it a title, an owner, a due date and a project. In a task’s comments, type @ and a name to bring someone in.' },
+      ko: { title: '새 작업', body: '어느 화면에서나 쓸 수 있습니다. 제목, 담당자, 마감일, 프로젝트를 정하세요. 작업 댓글에 @와 이름을 쓰면 그 사람을 부를 수 있습니다.' } },
+
+    { id: 'requests', ch: 'requests', route: 'inbox/requests', target: ['.mod-inbox .tabs', '.mod-inbox .card'],
+      en: { title: 'Asking someone to take a task', body: 'Giving a task to someone else sends them a request. The task stays with you until they accept it. They accept or decline right here, under Waiting on you, and you are told either way.' },
+      ko: { title: '다른 사람에게 작업 요청하기', body: '다른 사람에게 작업을 주면 요청이 갑니다. 상대가 수락할 때까지 작업은 나에게 남아 있습니다. 상대는 여기서 수락하거나 거절하고, 어느 쪽이든 나에게 알림이 옵니다.' },
+      extra: [{ when: admin, en: 'As an admin you assign directly. The person is still notified.', ko: '관리자는 바로 배정할 수 있고, 이때도 상대에게 알림이 갑니다.' }] },
+
+    { id: 'bell', ch: 'notify', route: 'inbox', target: '#bell',
+      en: { title: 'The bell', body: 'A number here means something new: an assignment, a request, a comment, a change to your work or an @mention. Click it for the latest, or open Inbox for everything.' },
+      ko: { title: '종 아이콘', body: '숫자가 보이면 새 소식이 있다는 뜻입니다. 배정, 요청, 댓글, 내 일의 변경, @언급이 여기에 옵니다. 누르면 최근 알림이, 받은 알림에는 전체가 있습니다.' } },
+    { id: 'inbox', ch: 'notify', route: 'inbox', target: ['.mod-inbox .page-head', '.mod-inbox .tabs'],
+      en: { title: 'Inbox', body: 'All your notifications in one list. Unread shows what you have not opened yet. Click a notification to go straight to the task, goal or message.' },
+      ko: { title: '받은 알림', body: '모든 알림이 한 목록에 있습니다. 안 읽음에는 아직 열지 않은 알림이 있습니다. 알림을 누르면 해당 작업, 목표, 메시지로 바로 갑니다.' } },
+
+    { id: 'channels', ch: 'chat', route: 'chat', target: '.mod-chat .chans',
+      en: { title: 'Channels', body: 'Team conversations by topic, such as #sales and #operations. Keep decisions here rather than in private chats, so the team can find them later.' },
+      ko: { title: '채널', body: '#sales, #operations처럼 주제별 팀 대화방입니다. 결정은 개인 메신저가 아니라 여기에 남겨야 나중에 팀이 찾을 수 있습니다.' } },
+    { id: 'mentions', ch: 'chat', route: 'chat', target: '.mod-chat .composer',
+      en: { title: '@mentions', body: 'Type @ and pick a name, here or in a task comment. That person gets a notification straight away.' },
+      ko: { title: '@언급', body: '여기나 작업 댓글에 @를 쓰고 이름을 고르세요. 그 사람에게 바로 알림이 갑니다.' } },
+
+    { id: 'calendar', ch: 'calendar', route: 'calendar', target: '.mod-calendar .cal-bar',
+      en: { title: 'Calendar', body: 'Korean public holidays, who is away, meetings and your due dates in one place. These buttons show or hide each layer, and Month or List changes the view.' },
+      ko: { title: '캘린더', body: '한국 공휴일, 부재 중인 사람, 회의, 내 마감일을 한곳에 보여줍니다. 이 버튼들로 각 항목을 켜고 끌 수 있고, 월간과 목록으로 보기를 바꿀 수 있습니다.' } },
+    { id: 'time-off', ch: 'calendar', route: 'calendar', target: '#cal-mark',
+      en: { title: 'Time off', body: 'Add vacation, a half day or a business trip here. Everyone sees it, so work can be planned around it. Only you or an admin can change your entries.' },
+      ko: { title: '휴가 등록', body: '휴가, 반차, 출장을 여기서 등록합니다. 모두가 볼 수 있어 일정을 맞춰 계획할 수 있습니다. 내 일정은 나와 관리자만 바꿀 수 있습니다.' } },
+
+    { id: 'language', ch: 'settings', target: '#langsw',
+      en: { title: 'Language', body: 'Switch between 한국어 and English at any time. Your choice is saved in this browser.' },
+      ko: { title: '언어', body: '언제든 한국어와 English를 바꿀 수 있습니다. 선택은 이 브라우저에 저장됩니다.' } },
+    { id: 'settings', ch: 'settings', route: 'settings', target: cardOf('.mod-settings #lang'),
+      en: { title: 'Settings', body: 'Your profile, language and theme. The job title in your profile also shows on My team.' },
+      ko: { title: '설정', body: '프로필, 언어, 테마를 바꿉니다. 프로필의 직함은 내 팀 화면에도 표시됩니다.' } },
+    { id: 'walkthrough', ch: 'settings', route: 'settings', target: ['.mod-settings #tour-card .card-head', '.mod-settings #tour-card .tour-top'],
+      en: { title: 'Replay any step', body: 'This Walkthrough section lists every step of the tour. Replay one step, one chapter or the whole tour whenever you need a refresher.' },
+      ko: { title: '다시 보기', body: '이 사용 안내 구역에 투어의 모든 단계가 있습니다. 필요할 때 한 단계, 한 장, 또는 전체를 다시 볼 수 있습니다.' } },
+
+    { id: 'admin-team', ch: 'admin', admin: true, route: 'settings', target: cardOf('.mod-settings #addm'),
+      en: { title: 'Add a member', body: 'Add member creates the person and, with an email, lets them sign in. This tour starts for them on their first visit.' },
+      ko: { title: '멤버 추가', body: '멤버 추가로 사람을 만들고, 이메일을 넣으면 로그인할 수 있습니다. 처음 접속하면 이 안내가 자동으로 시작됩니다.' } },
+    { id: 'admin-teams', ch: 'admin', admin: true, route: 'settings', target: cardOf('.mod-settings #addt'),
+      en: { title: 'Teams', body: 'Create teams and choose who is on them. Projects, objectives and tasks can belong to a team, and My team is built from this.' },
+      ko: { title: '팀', body: '팀을 만들고 구성원을 정합니다. 프로젝트, 목표, 작업이 팀에 속할 수 있고, 내 팀 화면이 여기서 만들어집니다.' } },
+    { id: 'admin-access', ch: 'admin', admin: true, when: () => !demo(), route: 'settings', target: '.mod-settings #access', optional: true,
+      en: { title: 'Sign-in access', body: 'Only emails listed here can get in. Make each person an admin, a member or a viewer, and switch access off when someone leaves.' },
+      ko: { title: '로그인 권한', body: '여기 등록된 이메일만 들어올 수 있습니다. 각 사람을 관리자, 멤버, 보기 전용으로 정하고, 퇴사하면 권한을 끄세요.' } },
+    { id: 'admin-data', ch: 'admin', admin: true, route: 'settings', target: first('.mod-settings #reset'),
+      en: { title: 'Data and reset', body: 'Download a backup, restore one, delete a section, or reset the OS with sample data for a demo. Deleting cannot be undone, so download a backup first.' },
+      ko: { title: '데이터와 초기화', body: '백업을 내려받거나 복원하고, 구역별로 삭제하거나, 데모용 샘플 데이터로 초기화할 수 있습니다. 삭제는 되돌릴 수 없으니 먼저 백업하세요.' } },
+
+    { id: 'done', ch: 'end', route: 'home/me',
+      en: { title: 'You are ready', body: 'Start each morning on Home, check in on your objectives once a week, and answer requests in your Inbox. You can replay any step from Settings, Walkthrough.' },
+      ko: { title: '준비가 끝났습니다', body: '매일 아침 홈에서 시작하고, 매주 한 번 목표에 체크인하고, 받은 알림의 요청에 답하세요. 설정 > 사용 안내에서 언제든 어느 단계든 다시 볼 수 있습니다.' } },
+  ];
+
+  // UI strings for the tour card and the Settings section.
+  const UI_KO = {
+    'Walkthrough': '사용 안내', 'Next': '다음', 'Back': '이전', 'Finish': '마침', 'Skip tour': '안내 건너뛰기', 'Close': '닫기', 'Done': '완료',
+    'Continue the tour from here': '여기서부터 계속 보기', 'Start the tour': '안내 시작', 'Start again': '처음부터 다시', 'Continue where you left off': '이어서 보기',
+    'Replay': '다시 보기', 'Play chapter': '이 장 보기', 'Reset progress': '진행 기록 지우기', 'Seen': '봄', 'Not seen yet': '아직 안 봄', 'Admins only': '관리자 전용',
+    'A guided tour of the real screens. It starts by itself on your first visit. Replay the whole tour, one chapter or a single step.': '실제 화면을 따라가는 안내입니다. 처음 접속하면 자동으로 시작됩니다. 전체, 한 장, 또는 한 단계만 다시 볼 수 있습니다.',
+    'Tour finished': '안내를 마쳤습니다', 'Progress cleared. The tour starts again on your next visit.': '진행 기록을 지웠습니다. 다음 접속 때 안내가 다시 시작됩니다.',
+    'You can pick up the tour any time in Settings, Walkthrough.': '설정 > 사용 안내에서 언제든 이어서 볼 수 있습니다.',
+    'Close the tour': '안내 닫기', 'Tour step': '안내 단계', 'Admins see this step too: ': '관리자에게만 보이는 단계: ',
+  };
+  const UI_PATTERNS = [
+    ['{n} of {m} steps seen', '{m}단계 중 {n}단계 봄'], ['{n} of {m}', '{n} / {m}'], ['Step {n} of {m}', '{m}단계 중 {n}단계'], ['{n}/{m} seen', '{n}/{m} 봄'],
+  ];
+  (function registerStrings() {
+    const L = I(); if (!L) return;
+    STEPS.forEach((s) => {
+      L.KO[s.en.title] = s.ko.title; L.KO[s.en.body] = s.ko.body;
+      (s.extra || []).forEach((x) => { L.KO[x.en] = x.ko; });
+    });
+    CHAPTERS.forEach(([, en, k]) => { L.KO[en] = k; });
+    Object.assign(L.KO, UI_KO);
+    // t() reads PATTERNS through a compiled list, so patterns are applied locally below.
+  })();
+  function tp(en, vars) {
+    let s = en;
+    if (ko()) { const p = UI_PATTERNS.find(([e]) => e === en); if (p) s = p[1]; }
+    return s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+  }
+
+  // ------------------------------------------------------------------ progress (per person)
+  const lsKey = () => 'hhos._tour.' + HHOS.me();
+  const progress = {
+    get() {
+      let local = null; try { local = JSON.parse(localStorage.getItem(lsKey()) || 'null'); } catch (e) {}
+      const row = HHOS.store.get(COLL, HHOS.me());
+      if (row && local) return String(local.at || '') > String(row.at || '') ? local : row;
+      return row || local;
+    },
+    save(patch) {
+      const me = HHOS.me();
+      const cur = progress.get() || { seen: [] };
+      const next = Object.assign({}, cur, patch, { id: me, personId: me, v: VERSION, at: new Date().toISOString() });
+      delete next.createdAt; delete next.updatedAt; delete next.createdBy;
+      try { localStorage.setItem(lsKey(), JSON.stringify(next)); } catch (e) {}
+      clearTimeout(progress._t);
+      progress._t = setTimeout(() => {
+        const acct = HHOS.account; if (acct && acct.role === 'viewer') return;
+        const row = HHOS.store.get(COLL, me);
+        const data = Object.assign({}, next); if (row) data.createdBy = row.createdBy;
+        HHOS.store.put(COLL, data, { quiet: true });
+      }, 600);
+      return next;
+    },
+    seen() { return new Set((progress.get() || {}).seen || []); },
+    markSeen(id) { const s = progress.seen(); if (s.has(id)) return; s.add(id); progress.save({ seen: Array.from(s), last: id }); },
+    reset() {
+      try { localStorage.removeItem(lsKey()); } catch (e) {}
+      const row = HHOS.store.get(COLL, HHOS.me());
+      if (row) HHOS.store.remove(COLL, row.id, { raw: true });
+    },
+  };
+
+  // ------------------------------------------------------------------ visible steps for this viewer
+  function stepsFor() { return STEPS.filter((s) => (!s.admin || admin()) && (!s.when || s.when())); }
+  function chapterSteps(ch) { return stepsFor().filter((s) => s.ch === ch); }
+
+  // ------------------------------------------------------------------ engine
+  let run = null; // { list, i, mode, returnTo }
+  let els = null;
+  let raf = 0;
+  const CSS = `
+  .tour-block{position:fixed;inset:0;z-index:150;background:transparent}
+  .tour-block.dim{background:rgba(14,23,28,.55)}
+  .tour-spot{position:fixed;z-index:151;border-radius:10px;pointer-events:none;box-shadow:0 0 0 2px var(--sky),0 0 0 9999px rgba(14,23,28,.55);transition:top .2s,left .2s,width .2s,height .2s}
+  .tour-card{position:fixed;z-index:152;word-break:keep-all;overflow-wrap:anywhere;width:min(380px,calc(100vw - 24px));background:var(--panel);color:var(--ink);border-radius:var(--radius);box-shadow:var(--shadow),0 0 0 1px var(--line);padding:18px 20px 16px;font-size:14px;line-height:1.55}
+  .tour-card .tour-ch{padding-right:26px;display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .tour-card .tour-ch b{color:var(--sky);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .tour-card h2{font-family:var(--display);font-size:20px;line-height:1.25;margin:0 0 6px;font-weight:600}
+  .tour-card p{margin:0 0 8px}
+  .tour-card .tour-extra{color:var(--muted);font-size:13px}
+  .tour-card .tour-bar{height:3px;background:var(--panel2);border-radius:2px;margin:12px 0 12px;overflow:hidden}
+  .tour-card .tour-bar i{display:block;height:100%;background:var(--sky)}
+  .tour-card .tour-foot{display:flex;gap:8px;align-items:center}
+  .tour-card .tour-foot .sp{flex:1}
+  .tour-card .tour-x{position:absolute;top:8px;right:8px}
+  .tour-card .btn.link{border:0;background:none;color:var(--muted);padding:6px 0;min-height:0}
+  .tour-card .btn.link:hover{color:var(--ink);text-decoration:underline}
+  @media (max-width:600px){.tour-card{left:12px!important;right:12px;bottom:12px;width:auto}}
+  .tour-set .tour-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 16px}
+  .tour-set .tour-meter{flex:1;min-width:160px;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+  .tour-set .tour-meter .track{flex:1;max-width:220px;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
+  .tour-set .tour-meter .track i{display:block;height:100%;background:var(--sky)}
+  .tour-set details{border-top:1px solid var(--line)}
+  .tour-set details:last-child{border-bottom:1px solid var(--line)}
+  .tour-set summary{display:flex;gap:12px;align-items:center;padding:10px 2px;cursor:pointer;list-style:none}
+  .tour-set summary::-webkit-details-marker{display:none}
+  .tour-set summary .n{flex:1;font-weight:500}
+  .tour-set summary .c{font-size:12px;color:var(--muted);white-space:nowrap}
+  .tour-set summary .chev{transition:transform .15s;color:var(--muted)}
+  .tour-set details[open] summary .chev{transform:rotate(90deg)}
+  .tour-set ol{list-style:none;margin:0 0 10px;padding:0 0 0 22px}
+  .tour-set li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:13px}
+  .tour-set li:first-child{border-top:0}
+  .tour-set li .s{flex:1;min-width:0}
+  .tour-set li .ok{width:16px;height:16px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#fff;background:var(--ok)}
+  .tour-set li .no{width:16px;height:16px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line)}
+  .tour-set .pill.adm{font-size:11px}
+  `;
+  function ensureCss() { if (document.getElementById('tour-css')) return; const s = document.createElement('style'); s.id = 'tour-css'; s.textContent = CSS; document.head.appendChild(s); }
+
+  function resolveTarget(step) {
+    const tg = step.target; if (!tg) return [];
+    let out = typeof tg === 'function' ? tg() : Array.isArray(tg) ? tg.map((s) => document.querySelector(s)) : document.querySelector(tg);
+    out = (Array.isArray(out) ? out : [out]).filter((x) => x && x.getClientRects().length);
+    return out;
+  }
+  function unionRect(list) {
+    const rs = list.map((x) => x.getBoundingClientRect());
+    const top = Math.min(...rs.map((r) => r.top)), left = Math.min(...rs.map((r) => r.left));
+    const bottom = Math.max(...rs.map((r) => r.bottom)), right = Math.max(...rs.map((r) => r.right));
+    return { top, left, bottom, right, width: right - left, height: bottom - top };
+  }
+  const narrow = () => window.innerWidth <= 900;
+  function openSide(on) { const s = document.querySelector('.side'); if (s && narrow()) s.classList.toggle('open', !!on); }
+
+  function waitFor(step, ms) {
+    return new Promise((res) => {
+      const t0 = Date.now();
+      const tick = () => {
+        if (!run) return res(null);
+        const got = resolveTarget(step);
+        if (got.length || !step.target || Date.now() - t0 > ms) return res(got);
+        setTimeout(tick, 80);
+      };
+      tick();
+    });
+  }
+  const curHash = () => location.hash.replace(/^#\/?/, '');
+  function routeOf(step) { return typeof step.route === 'function' ? step.route() : step.route; }
+
+  async function show(i, dir) {
+    if (!run) return;
+    const list = run.list;
+    if (i < 0) i = 0;
+    if (i >= list.length) return finish();
+    run.i = i;
+    const step = list[i];
+    const r = routeOf(step);
+    if (r && curHash() !== r && !(r === 'home/me' && curHash() === '')) {
+      location.hash = '#' + r;
+      await new Promise((res) => setTimeout(res, 60));
+    }
+    if (step.side) openSide(true); else { openSide(false); const sd = document.querySelector('.side'); if (sd) sd.scrollTop = 0; }
+    if (step.side && narrow()) await new Promise((res) => setTimeout(res, 220));
+    const got = step.target ? await waitFor(step, 2000) : [];
+    if (!run || run.i !== i) return;
+    if (step.target && !got.length && step.optional && run.list.length > 1) {
+      // nothing to point at for this viewer: move on in the same direction
+      const nx = i + (dir < 0 ? -1 : 1);
+      return nx < 0 ? show(i + 1, 1) : show(nx, dir);
+    }
+    if (got && got.length) {
+      const r0 = unionRect(got);
+      const vh = window.innerHeight;
+      const phone = window.innerWidth <= 600;
+      if (phone && !step.side && (r0.top < 70 || r0.top > vh * 0.4)) {
+        // the card sits at the bottom on a phone: bring the target to the top
+        got[0].scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy(0, -76);
+      } else if (r0.top < 70 || r0.bottom > vh - 20) {
+        got[0].scrollIntoView({ block: r0.height > vh * 0.6 ? 'start' : 'center', behavior: 'instant' });
+        if (narrow() && step.side) { /* the sidebar scrolls itself */ } else window.scrollBy(0, r0.height > vh * 0.6 ? -80 : 0);
+      }
+    }
+    drawCard(step, got);
+    progress.markSeen(step.id);
+  }
+
+  function drawCard(step, got) {
+    ensureCss();
+    if (!els) {
+      const block = document.createElement('div'); block.className = 'tour-block';
+      const spot = document.createElement('div'); spot.className = 'tour-spot';
+      const card = document.createElement('div'); card.className = 'tour-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'tour-h'); card.dataset.noI18n = '';
+      block.addEventListener('click', (e) => e.stopPropagation());
+      document.body.append(block, spot, card);
+      els = { block, spot, card };
+      window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+      document.addEventListener('keydown', onKey, true);
+    }
+    els.target = got && got.length ? got : null; els.step = step;
+    const list = run.list; const i = run.i; const single = run.mode === 'single';
+    const chName = (CHAPTERS.find((c) => c[0] === step.ch) || ['', ''])[1];
+    const extras = (step.extra || []).filter((x) => !x.when || x.when());
+    const last = i === list.length - 1;
+    const pct = Math.round(((i + 1) / list.length) * 100);
+    const allFull = stepsFor();
+    const continueIdx = allFull.findIndex((s) => s.id === step.id);
+    els.card.innerHTML =
+      `<button class="btn ghost icon sm tour-x" data-x aria-label="${esc(t('Close the tour'))}">×</button>` +
+      `<div class="tour-ch"><b>${esc(t(chName))}</b><span>${single ? esc(t('Replay')) : esc(tp('{n} of {m}', { n: i + 1, m: list.length }))}</span></div>` +
+      `<h2 id="tour-h">${esc(t(step.en.title))}</h2><p>${esc(t(step.en.body))}</p>` +
+      extras.map((x) => `<p class="tour-extra">${esc(t(x.en))}</p>`).join('') +
+      (single ? '' : `<div class="tour-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>`) +
+      `<div class="tour-foot">` +
+      (single
+        ? `${continueIdx >= 0 && continueIdx < allFull.length - 1 ? `<button class="btn link" data-cont>${esc(t('Continue the tour from here'))}</button>` : ''}<span class="sp"></span><button class="btn primary" data-done>${esc(t('Done'))}</button>`
+        : `${run.mode === 'full' && !last ? `<button class="btn link" data-skip>${esc(t('Skip tour'))}</button>` : ''}<span class="sp"></span>${i > 0 ? `<button class="btn" data-back>${esc(t('Back'))}</button>` : ''}<button class="btn primary" data-next>${esc(t(last ? (run.mode === 'full' ? 'Finish' : 'Done') : 'Next'))}</button>`) +
+      `</div>`;
+    const c = els.card;
+    const on = (sel, fn) => { const b = c.querySelector(sel); if (b) b.onclick = fn; };
+    on('[data-x]', () => stop(true));
+    on('[data-skip]', () => stop(true));
+    on('[data-back]', () => show(run.i - 1, -1));
+    on('[data-next]', () => show(run.i + 1, 1));
+    on('[data-done]', () => finish());
+    on('[data-cont]', () => { const ret = run.returnTo; run = { list: allFull, i: 0, mode: 'full', returnTo: ret }; show(continueIdx + 1, 1); });
+    els.block.classList.toggle('dim', !els.target);
+    els.spot.hidden = !els.target;
+    place();
+    const focus = c.querySelector('[data-next],[data-done]'); if (focus) focus.focus({ preventScroll: true });
+  }
+
+  function place() {
+    if (!els) return;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const card = els.card; const vw = window.innerWidth, vh = window.innerHeight; const pad = 6, gap = 14, m = 12;
+      const cw = card.offsetWidth, ch = card.offsetHeight;
+      if (!els.target) { card.style.left = Math.max(m, (vw - cw) / 2) + 'px'; card.style.top = Math.max(m, (vh - ch) / 2) + 'px'; return; }
+      let live = els.target.filter((x) => x.isConnected);
+      if (!live.length && els.step) { live = resolveTarget(els.step); if (live.length) els.target = live; }
+      if (!live.length) return;
+      const r = unionRect(live);
+      const s = { top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
+      Object.assign(els.spot.style, { top: s.top + 'px', left: s.left + 'px', width: s.width + 'px', height: s.height + 'px' });
+      if (vw <= 600) { const low = s.top + s.height / 2 > vh * 0.55; card.style.top = low ? m + 'px' : ''; card.style.bottom = low ? 'auto' : ''; return; }
+      const fits = { right: vw - (s.left + s.width) - gap - m >= cw, left: s.left - gap - m >= cw, below: vh - (s.top + s.height) - gap - m >= ch, above: s.top - gap - m >= ch };
+      let x, y;
+      const clampY = (v) => Math.min(Math.max(m, v), vh - ch - m), clampX = (v) => Math.min(Math.max(m, v), vw - cw - m);
+      if (fits.right) { x = s.left + s.width + gap; y = clampY(s.top); }
+      else if (fits.below) { y = s.top + s.height + gap; x = clampX(s.left); }
+      else if (fits.left) { x = s.left - gap - cw; y = clampY(s.top); }
+      else if (fits.above) { y = s.top - gap - ch; x = clampX(s.left); }
+      else { x = vw - cw - m - 8; y = vh - ch - m - 8; }
+      card.style.left = x + 'px'; card.style.top = y + 'px';
+    });
+  }
+
+  function onKey(e) {
+    if (!run) return;
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(true); }
+    else if (e.key === 'ArrowRight' && run.mode !== 'single') { e.preventDefault(); show(run.i + 1, 1); }
+    else if (e.key === 'ArrowLeft' && run.mode !== 'single' && run.i > 0) { e.preventDefault(); show(run.i - 1, -1); }
+    else if (e.key === 'Tab' && els) { // keep focus inside the card
+      const f = Array.from(els.card.querySelectorAll('button')); if (!f.length) return;
+      const a = f.indexOf(document.activeElement);
+      if (e.shiftKey && a <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  }
+
+  function teardown() {
+    if (els) { els.block.remove(); els.spot.remove(); els.card.remove(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); document.removeEventListener('keydown', onKey, true); }
+    els = null; openSide(false);
+  }
+  /** Closed early. The first time, say where to find the tour again. */
+  function stop(early) {
+    if (!run) return;
+    const r = run; run = null; teardown();
+    if (r.mode === 'full') {
+      const p = progress.get() || {};
+      progress.save({ closed: true });
+      if (early && !p.toldWhere) { progress.save({ toldWhere: true }); HHOS.ui.toast(t('You can pick up the tour any time in Settings, Walkthrough.')); }
+    }
+    if (r.returnTo != null) location.hash = '#' + r.returnTo;
+  }
+  function finish() {
+    if (!run) return;
+    const r = run; run = null; teardown();
+    if (r.mode === 'full') { progress.save({ done: true, closed: true }); HHOS.ui.toast(t('Tour finished')); }
+    if (r.returnTo != null) location.hash = '#' + r.returnTo;
+  }
+
+  function start(opts) {
+    opts = opts || {};
+    if (run) { run = null; teardown(); }
+    let list = stepsFor(); let mode = 'full';
+    if (opts.chapter) { list = chapterSteps(opts.chapter); mode = 'chapter'; }
+    if (opts.step) { list = stepsFor().filter((s) => s.id === opts.step); mode = 'single'; }
+    if (!list.length) return;
+    let from = 0;
+    if (opts.resume) { const seen = progress.seen(); const k = list.findIndex((s) => !seen.has(s.id)); from = k < 0 ? 0 : k; }
+    run = { list, i: from, mode, returnTo: opts.returnTo != null ? opts.returnTo : null };
+    if (mode === 'full') progress.save({ started: true, closed: false });
+    document.querySelector('.overlay') && document.querySelectorAll('.overlay').forEach((o) => o.remove());
+    show(from, 1);
+  }
+
+  /** First sign-in: start once, unless this person already saw or closed it. */
+  function autoStart() {
+    if (run || !document.querySelector('.shell')) return;
+    if (progress.get()) return;
+    setTimeout(() => { if (!run && !progress.get() && !document.querySelector('.overlay')) start({}); }, 500);
+  }
+
+  // ------------------------------------------------------------------ Settings > Walkthrough
+  const openChs = new Set();
+  function mountSettings(box) {
+    if (!box) return;
+    ensureCss();
+    const all = stepsFor(); const seen = progress.seen();
+    const n = all.filter((s) => seen.has(s.id)).length;
+    const p = progress.get() || {};
+    const partial = n > 0 && n < all.length && !p.done;
+    const chs = CHAPTERS.filter(([id]) => all.some((s) => s.ch === id));
+    box.className = 'card tour-set'; box.dataset.noI18n = '';
+    box.innerHTML = `<div class="card-head"><h2>${esc(t('Walkthrough'))}</h2></div>
+      <p class="small muted" style="margin-top:0">${esc(t('A guided tour of the real screens. It starts by itself on your first visit. Replay the whole tour, one chapter or a single step.'))}</p>
+      <div class="tour-top">
+        <span class="tour-meter"><span class="track"><i style="width:${Math.round((n / all.length) * 100)}%"></i></span>${esc(tp('{n} of {m} steps seen', { n, m: all.length }))}</span>
+        ${partial ? `<button class="btn primary" data-resume>${esc(t('Continue where you left off'))}</button><button class="btn" data-start>${esc(t('Start again'))}</button>` : `<button class="btn primary" data-start>${esc(t(n ? 'Start again' : 'Start the tour'))}</button>`}
+        ${n ? `<button class="btn ghost" data-reset>${esc(t('Reset progress'))}</button>` : ''}
+      </div>
+      ${chs.map(([id, en]) => { const st = all.filter((s) => s.ch === id); const k = st.filter((s) => seen.has(s.id)).length; return `<details data-chd="${esc(id)}"${openChs.has(id) ? ' open' : ''}>
+        <summary><span class="chev" aria-hidden="true">›</span><span class="n">${esc(t(en))}</span><span class="c">${esc(tp('{n}/{m} seen', { n: k, m: st.length }))}</span>${st.length > 1 ? `<button class="btn sm" data-ch="${esc(id)}">${esc(t('Play chapter'))}</button>` : ''}</summary>
+        <ol>${st.map((s) => `<li>${seen.has(s.id) ? `<span class="ok" title="${esc(t('Seen'))}">✓</span>` : `<span class="no" title="${esc(t('Not seen yet'))}"></span>`}<span class="s">${esc(t(s.en.title))}${s.admin ? ` <span class="pill adm">${esc(t('Admins only'))}</span>` : ''}</span><button class="btn sm ghost" data-step="${esc(s.id)}">${esc(t('Replay'))}</button></li>`).join('')}</ol>
+      </details>`; }).join('')}`;
+    box.querySelectorAll('details[data-chd]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) openChs.add(d.dataset.chd); else openChs.delete(d.dataset.chd); }));
+    const here = () => curHash() || 'settings';
+    box.querySelectorAll('[data-start]').forEach((b) => (b.onclick = () => start({ returnTo: null })));
+    const rs = box.querySelector('[data-resume]'); if (rs) rs.onclick = () => start({ resume: true });
+    const rr = box.querySelector('[data-reset]'); if (rr) rr.onclick = () => { progress.reset(); HHOS.ui.toast(t('Progress cleared. The tour starts again on your next visit.')); mountSettings(box); };
+    box.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); start({ chapter: b.dataset.ch, returnTo: here() }); }));
+    box.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => start({ step: b.dataset.step, returnTo: here() })));
+    const off = HHOS.store.on(COLL, () => { if (!box.isConnected) { off(); return; } if (!run) mountSettings(box); });
+  }
+
+  window.HHOS_TOUR = { start, autoStart, mountSettings, steps: stepsFor, chapters: CHAPTERS, progress, get running() { return !!run; } };
+  document.addEventListener('hhos:ready', autoStart);
+
+  // ------------------------------------------------------------------ sample requests and mentions for the demo
+  // So Inbox, the bell and "Waiting on you" have something real to show after "Reset and load sample data".
+  HHOS.register({
+    id: 'tour', label: 'Walkthrough', hidden: true, mount(el) { el.innerHTML = ''; start({}); },
+    sample({ today, addDays }) {
+      const T = today(); const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+      const ask = [
+        ['tr_jack', 'gscho', 'jack', 'Design the clinic welcome pack insert', 'prj_brand', 3],
+        ['tr_jwsong', 'gscho', 'jwsong', 'Review the January price list for Gangnam clinics', '', 5],
+        ['tr_gscho', 'jwsong', 'gscho', 'Sign off the Seolleung Forest supply terms', '', 2],
+        ['tr_cspark', 'jwsong', 'cspark', 'Shadow the Wonjin warehouse dispatch on Thursday', 'prj_onb', 7],
+        ['tr_sklee', 'gscho', 'sklee', 'Read the SIMS order SOP before your first week', 'prj_onb', 20],
+      ];
+      const tasks = ask.map(([id, from, to, title, projectId, d]) => ({ id, title, projectId, assignee: from, proposedAssignee: to, proposedBy: from, proposedAt: at(3), due: addDays(T, d), status: 'todo', priority: 'med', createdBy: from }));
+      const notifications = ask.map(([id, from, to, title], k) => ({ id: 'trn_' + id, to, from, type: 'proposal', text: HHOS.ui.personName(from, true) + ' asks you to take “' + title + '”', link: { coll: 'tasks', id, href: '' }, at: at(3 + k), read: false }));
+      const mention = [
+        ['jack', 'jwsong', 'Jungwoo mentioned you in #brand-and-website: @Jack can the Korean titles go on the back of the card?', 'chat'],
+        ['jwsong', 'gscho', 'Gwangsu mentioned you in #sales: @Jungwoo the Seolleung Forest visit moved to Wednesday.', 'chat'],
+        ['gscho', 'jwsong', 'Jungwoo mentioned you in #operations: @Gwangsu can you review the dispatch rules before Thursday?', 'chat'],
+        ['cspark', 'gscho', 'Gwangsu mentioned you in #operations: @Changsoo welcome aboard. Your laptop and SIMS account are on the way.', 'chat'],
+      ].map(([to, from, text, href], k) => ({ id: 'trm_' + to, to, from, type: 'mention', text, link: { coll: 'chat_messages', id: '', href }, at: at(1 + k), read: false }));
+      return { tasks, notifications: notifications.concat(mention) };
+    },
+  });
+})();

@@ -1045,6 +1045,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     store.on('*', (c) => { if (c === 'people') renderNav(); });
     window.addEventListener('hashchange', render);
     render();
+    document.dispatchEvent(new CustomEvent('hhos:ready'));
   }
 
   window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, teams, signOut, loadSample, clearAll, clearCollections, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };

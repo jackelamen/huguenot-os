@@ -39,6 +39,10 @@ To share data across the team and turn on accounts:
 - Every task event also goes to the company log (`activity`), shown on Home (Company and Project views) and at `#activity`.
 - The rules live twice and must match: `blockedReason()` in `app/core.js` and `records_guard()` in `supabase/schema.sql`. In demo mode the sidebar has an Access picker to try the member view.
 
+## Walkthrough for new members
+
+`modules/tour.js` runs a step-by-step tour of the real screens on each person's first visit. Progress is saved per person in `tour_progress` (row id = person id). Settings > Walkthrough replays the whole tour, one chapter or one step. Admin-only steps are shown to admins only. Steps anchor on existing selectors (sidebar `a[href="#id"]`, `.lens`, `#bell`, `#langsw`, `#newtask`, `.page-head`); if you rename one, update `STEPS` in tour.js. Tour text is English with Korean added to the shared i18n table.
+
 ## Layout
 
 ```
