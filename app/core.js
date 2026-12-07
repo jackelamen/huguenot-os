@@ -788,7 +788,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     if (i >= 0) modules[i] = def; else modules.push(def);
     if (booted) renderNav();
   }
-  const GROUP_ORDER = ['You', 'Work', 'Team', 'Sales & finance', 'Admin', 'Other'];
+  const GROUP_ORDER = ['You', 'Work', 'Resources', 'Sales & finance', 'Team', 'Admin', 'Other'];
   function sortedModules() {
     return modules.filter((m) => !m.hidden).slice().sort((a, b) => {
       const ga = GROUP_ORDER.indexOf(a.group || 'Other'), gb = GROUP_ORDER.indexOf(b.group || 'Other');

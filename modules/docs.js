@@ -72,7 +72,7 @@
   }
 
   HHOS.register({
-    id: 'docs', label: 'Docs & files', group: 'Team', order: 40, icon: 'folder',
+    id: 'docs', label: 'Docs & files', group: 'Resources', order: 20, icon: 'folder',
     mount(el, ctx) {
       css();
       const { ui, store } = ctx; const e = ui.esc;

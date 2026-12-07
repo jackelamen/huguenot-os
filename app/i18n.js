@@ -22,7 +22,7 @@
     'My team': '내 팀', 'Open work': '진행 중인 작업', 'Edit team': '팀 편집', 'Team objectives, average': '팀 목표 평균', 'Due in the next 7 days': '7일 안에 마감', 'Recent activity': '최근 활동',
     'Executive': '경영', 'Sales': '영업', 'Operations': '운영', 'Marketing': '마케팅',
     // shell and navigation
-    'You': '나', 'Work': '업무', 'Team': '팀', 'Sales & finance': '영업·재무', 'Admin': '관리',
+    'You': '나', 'Work': '업무', 'Team': '팀', 'Sales & finance': '영업·재무', 'Admin': '관리', 'Resources': '자료실',
     'Home': '홈', 'Inbox': '받은 알림', 'Tasks': '작업', 'Calendar': '캘린더', 'Goals': '목표', 'Projects': '프로젝트', 'Meetings': '회의',
     'Channels': '채널', 'Activity': '활동', 'Roles & duties': '역할과 책임', 'Docs & files': '문서·파일', 'CRM': 'CRM', 'Invoice checker': '계산서 점검', 'Settings': '설정',
     'New task': '새 작업', 'Notifications': '알림', 'Mark all read': '모두 읽음', 'Open inbox': '알림함 열기', 'Menu': '메뉴',

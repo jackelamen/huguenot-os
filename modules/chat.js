@@ -37,7 +37,7 @@
     document.head.appendChild(s);
   }
   HHOS.register({
-    id: 'chat', label: 'Channels', group: 'Team', order: 10, icon: 'chat',
+    id: 'chat', label: 'Channels', group: 'Work', order: 40, icon: 'chat',
     badge(ctx) {
       const s = seen(); const me = ctx.me;
       const n = ctx.store.list('chat_messages').filter((m) => m.author !== me && m.at > (s[m.channelId] || '') && s[m.channelId]).length;
