@@ -72,4 +72,6 @@ Rules: prefix collection names with the module (`crm_`, `inv_`), escape every va
 
 Shared collections: `tasks`, `projects`, `sprints`, `goals`, `meetings`, `docs`, `chat_channels`, `chat_messages`, `people`.
 
+The Calendar keeps time off in `cal_away` and company days in `cal_events`. Korean public holidays are a verified list at the top of `modules/calendar.js` (2026 and 2027); add each new year there. `window.HHOS_CAL` gives other modules `holidayOn(date)`, `awayOn(date, personId)` and `workingDays(from, to)`.
+
 Goals drive the rest: a task or a project points at the objective it moves with `goalId`. `window.HHOS_GOALS` exposes the shared maths (`goalPct`, `krPct`, `quarter`, `health`, `checkinDue`) so other modules show the same numbers as the Goals page.
