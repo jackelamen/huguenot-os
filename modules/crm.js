@@ -213,7 +213,7 @@
       const t = today();
       const open = accs.filter((a) => { const s = stageOf(a); return s && !s.won && !s.lost; });
       const won = accs.filter((a) => { const s = stageOf(a); return s && s.won; });
-      const late = accs.filter((a) => a.nextDue && a.nextDue < t && !(stageOf(a) || {}).lost);
+      const late = accs.filter((a) => nextState(a).late && !(stageOf(a) || {}).lost);
       const sum = (arr, k) => arr.reduce((x, a) => x + (num(a[k]) || 0), 0);
       const money = (v) => (v ? krw(v) : '–');
       const sw = document.createElement('div'); sw.className = 'row'; sw.style.alignItems = 'center';
@@ -237,12 +237,12 @@
         col.innerHTML = `<h4><span>${esc(s.label)} · ${items.length}</span><span>${total ? krw(total) : ''}</span></h4>`;
         items.sort((a, b) => (a.nextDue || '9') < (b.nextDue || '9') ? -1 : 1).forEach((a) => {
           const c = document.createElement('div'); c.className = 'crm-card'; c.draggable = true; c.dataset.id = a.id;
-          const lateC = a.nextDue && a.nextDue < t;
+          const lateC = nextState(a).late;
           c.innerHTML = `<div class="nm">${esc(a.name)}</div>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
             <div class="meta">${a.owner ? `<span>${esc(personName(a.owner))}</span>` : ''}${a.region ? `<span>${esc(a.region)}</span>` : ''}
             ${state.pipeline === 'opening' && a.openingDate ? `<span>Opens ${esc(a.openingDate)}</span>` : ''}
             ${num(s.won ? a.actualMonthly : a.expMonthly) ? `<span>${krw(s.won ? a.actualMonthly : a.expMonthly)}/mo</span>` : ''}</div>
-            ${a.nextAction ? `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>` : ''}
+            ${a.nextAction ? (nextState(a).done ? `<div class="nx" style="color:var(--muted)">✓ ${esc(a.nextAction)} <i>(done, set the next step)</i></div>` : `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>`) : ''}
             ${(() => { const PB = window.HHOS_PLAYBOOKS; const r = PB && PB.runsFor('account', a.id).find((x) => x.status === 'open'); return r ? `<div style="margin-top:6px">${PB.chip(r)}</div>` : ''; })()}`;
           c.onclick = () => openRecord(a.id);
           c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', a.id); };
@@ -257,6 +257,39 @@
       const n = document.createElement('p'); n.className = 'crm-note';
       n.textContent = 'Drag a card to change its stage. Stage changes are logged in the activity history. Click a card to open the account.';
       body.appendChild(n);
+    }
+    // Next action <-> Tasks: one linked task per account (a.nextTaskId), kept in sync on save.
+    function nextState(a) {
+      const t = a.nextTaskId ? store.get('tasks', a.nextTaskId) : null;
+      const done = !!(t && t.status === 'done');
+      return { task: t, done, late: !!(a.nextAction && !done && a.nextDue && a.nextDue < today()) };
+    }
+    function nxStatus(a, nx) {
+      if (!a.nextAction) return 'No next action yet.';
+      if (nx.done) return `<span class="pill ok">Done</span> “${esc(a.nextAction)}” was completed in Tasks. Add the next step above.`;
+      const who = a.owner ? personName(a.owner) : 'you';
+      if (nx.task && nx.task.proposedAssignee) return `✓ Saved. Sent to ${esc(personName(nx.task.proposedAssignee))} to accept in Tasks${a.nextDue ? `, due ${esc(a.nextDue)}` : ''}. <a data-opentask style="color:var(--accent);cursor:pointer;text-decoration:underline">Open task</a>`;
+      return `${nx.late ? '<span class="pill bad">Overdue</span> ' : '✓ '}In ${esc(who)}’s Tasks${a.nextDue ? `, due ${esc(a.nextDue)}` : ''}. ${nx.task ? '<a data-opentask style="color:var(--accent);cursor:pointer;text-decoration:underline">Open task</a>' : ''}`;
+    }
+    function saveNext(a0, text, due) {
+      if (ui.canEdit && !ui.canEdit(a0, 'crm_accounts')) { ui.toast && ui.toast(`Only ${ui.ownerText ? ui.ownerText(a0) : 'the owner'} or an admin can change this account's next action.`, 'bad'); return; }
+      const a = Object.assign({}, a0); // never mutate the cached row
+      const nx = nextState(a); const live = nx.task && !nx.done;
+      const prev = nx.done ? '' : a.nextAction;
+      if (!text) {
+        if (live) store.put('tasks', { id: nx.task.id, status: 'done', prevStatus: nx.task.status, doneAt: new Date().toISOString() });
+        a.nextAction = ''; a.nextDue = ''; a.nextTaskId = '';
+        store.put('crm_accounts', a); ui.toast && ui.toast('Next action cleared'); renderBody(); return;
+      }
+      const title = `${a.name}: ${text}`;
+      if (live) store.put('tasks', Object.assign({ id: nx.task.id, title, due: due || '' }, a.owner ? { assignee: a.owner } : {}));
+      else if (ui.addTask) { const t = ui.addTask(Object.assign({ title, due: due || '', link: { module: 'crm', id: a.id, label: 'CRM' } }, a.owner ? { assignee: a.owner } : {})); a.nextTaskId = t && t.id || ''; }
+      a.nextAction = text; a.nextDue = due || '';
+      store.put('crm_accounts', a);
+      if (text !== prev) logActivity({ accountId: a.id, type: 'note', by: a.owner || '', text: `Next action set: ${text}${due ? ' (due ' + due + ')' : ''}` });
+      const t2 = a.nextTaskId && store.get('tasks', a.nextTaskId);
+      ui.toast && ui.toast(t2 && t2.proposedAssignee ? `Saved. Sent to ${personName(t2.proposedAssignee)} to accept in Tasks.` : `Saved. It is now in ${a.owner ? personName(a.owner) + '’s' : 'your'} Tasks${due ? ', due ' + due : ''}.`);
+      renderBody();
     }
     function setStage(id, stage) {
       const a = store.get('crm_accounts', id); if (!a || a.stage === stage) return;
@@ -353,7 +386,7 @@
     function viewRecord(body, id) {
       const a = store.get('crm_accounts', id);
       if (!a) { body.innerHTML = '<div class="empty">This account no longer exists.</div>'; return; }
-      const p = PIPELINES[a.pipeline]; const s = stageOf(a);
+      const p = PIPELINES[a.pipeline]; const s = stageOf(a); const nx = nextState(a);
       const wrap = document.createElement('div'); wrap.className = 'crm-rec';
       const left = document.createElement('div'); left.className = 'card crm-sect';
       left.innerHTML = `<h3><span>${esc(a.name)} ${s ? `<span class="pill ${s.won ? 'ok' : s.lost ? 'bad' : ''}">${esc(s.label)}</span>` : ''}</span>
@@ -374,26 +407,21 @@
           ${a.notes ? `<div class="field full"><label>Notes</label><div style="white-space:pre-wrap">${esc(a.notes)}</div></div>` : ''}
         </div>
         <div class="card" style="background:var(--bg)"><div class="crm-sect">
-          <h3><span>Next action (다음 액션)</span>${a.nextAction && ui.addTask ? '<button class="btn ghost" data-task>Send to Tasks</button>' : ''}</h3>
+          <h3><span>Next action (다음 액션)</span></h3>
+          <div class="crm-note">The next step with this account. Saving it puts a dated task in the owner's Tasks and on their Home, and shows it on the pipeline card.</div>
           <div class="crm-form">
-            <div class="field full"><input data-na value="${esc(a.nextAction || '')}" placeholder="e.g. Visit 원장 to discuss supply terms"></div>
-            <div class="field"><input type="date" data-nd value="${esc(a.nextDue || '')}"></div>
-            <div class="field"><button class="btn" data-savena>Save next action</button></div>
+            <div class="field full"><input data-na value="${esc(nx.done ? '' : a.nextAction || '')}" placeholder="${nx.done ? 'What is the next step?' : 'e.g. Visit 원장 to discuss supply terms'}"></div>
+            <div class="field"><input type="date" data-nd value="${esc(nx.done ? '' : a.nextDue || '')}"></div>
+            <div class="field"><button class="btn primary" data-savena>${a.nextAction && !nx.done ? 'Update next action' : 'Save next action'}</button></div>
           </div>
-          ${a.nextDue && a.nextDue < today() ? '<div><span class="pill bad">Overdue</span></div>' : ''}
+          <div data-nastatus class="crm-note" style="font-size:13px">${nxStatus(a, nx)}</div>
         </div></div>
         <div class="crm-sect"><h3>Referrals (소개)</h3><div class="crm-tree" data-tree></div></div>`;
       left.querySelector('[data-edit]').onclick = () => editAccount(a.id);
       const st = left.querySelector('[data-stage]'); if (st) st.onchange = () => setStage(a.id, st.value);
-      left.querySelector('[data-savena]').onclick = () => {
-        const prev = a.nextAction;
-        a.nextAction = left.querySelector('[data-na]').value.trim(); a.nextDue = left.querySelector('[data-nd]').value;
-        store.put('crm_accounts', a);
-        if (a.nextAction && a.nextAction !== prev) logActivity({ accountId: a.id, type: 'note', by: a.owner || '', text: `Next action set: ${a.nextAction}${a.nextDue ? ' (due ' + a.nextDue + ')' : ''}` });
-        ui.toast && ui.toast('Next action saved');
-      };
-      const tb = left.querySelector('[data-task]');
-      if (tb) tb.onclick = () => { ui.addTask({ title: `${a.name}: ${a.nextAction}`, assignee: a.owner || '', due: a.nextDue || '', link: { module: 'crm', id: a.id } }); ui.toast && ui.toast('Added to Tasks'); };
+      left.querySelector('[data-savena]').onclick = () => saveNext(a, left.querySelector('[data-na]').value.trim(), left.querySelector('[data-nd]').value);
+      const ot = left.querySelector('[data-opentask]');
+      if (ot) ot.onclick = () => { const t = store.get('tasks', a.nextTaskId); if (t && ui.taskModal) ui.taskModal(t); else ui.go && ui.go('tasks'); };
       // referral tree
       const tree = left.querySelector('[data-tree]');
       const ref = a.referredBy && store.get('crm_accounts', a.referredBy);
