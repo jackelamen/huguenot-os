@@ -26,9 +26,12 @@
 .rl-bar input{max-width:340px}
 .rl-areas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .rl-areas button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
-.rl-areas button.on{border-color:var(--ink);color:var(--ink);background:var(--panel2)}
+.rl-areas button{display:inline-flex;align-items:center;gap:6px}
+.rl-areas button i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.rl-areas button.on{border-color:var(--ac,var(--ink));color:var(--ink);background:color-mix(in srgb,var(--ac,var(--panel2)) 12%,var(--panel));font-weight:600}
 .rl-sec{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
-.rl-sec>h2{font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+.rl-sec{border-top:3px solid var(--ac,var(--line))}
+.rl-sec>h2{font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline;background:color-mix(in srgb,var(--ac,var(--panel2)) 9%,var(--panel));color:color-mix(in srgb,var(--ac,var(--ink)) 70%,var(--ink))}
 .rl-sec>h2 span{color:var(--muted);font-weight:500;font-size:13px}
 .rl-head,.rl-row{display:grid;grid-template-columns:minmax(220px,1.6fr) minmax(110px,.8fr) minmax(130px,1fr) minmax(130px,1fr) minmax(110px,.9fr);gap:14px;padding:10px 16px}
 .rl-head{font-size:12px;color:var(--muted);font-weight:600;background:var(--panel2);border-bottom:1px solid var(--line);padding-top:7px;padding-bottom:7px}
@@ -38,23 +41,24 @@
 .rl-row .nt{font-size:13px;color:var(--muted);margin-top:2px;font-weight:400}
 .rl-row .cell{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
 .rl-row .cell .lb{display:none}
-.who{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.who .avatar{width:20px;height:20px;font-size:10px}
-.who.ext{color:var(--muted)}
-.who.ext::before{content:'';width:20px;height:20px;border-radius:50%;border:1px dashed var(--muted);box-sizing:border-box}
-.who.dim{color:var(--muted)}
-.who.dim .avatar{opacity:.55}
-.tag-guess{font-size:11px;font-weight:600;color:var(--warn);border:1px dashed var(--warn);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
-.tag-dec{font-size:11px;font-weight:600;color:var(--ok);margin-left:6px}
+.rl-who{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.rl-who .avatar{width:20px;height:20px;font-size:10px}
+.rl-who.ext{color:var(--muted)}
+.rl-who.ext::before{content:'';width:20px;height:20px;border-radius:50%;border:1px dashed var(--muted);box-sizing:border-box}
+.rl-who.dim{color:var(--muted)}
+.rl-who.dim .avatar{opacity:.55}
+.tag-guess{display:inline-block;white-space:nowrap;font-size:11px;line-height:16px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.tag-dec{display:inline-block;white-space:nowrap;font-size:11px;line-height:16px;font-weight:600;color:var(--ok);background:var(--ok-soft);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
 .rl-me{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .rl-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
 .rl-card h2{font-size:16px;margin-bottom:2px;display:flex;gap:8px;align-items:baseline}
 .rl-card h2 span{color:var(--muted);font-weight:500;font-size:13px}
 .rl-card .sub{font-size:13px;color:var(--muted);margin-bottom:10px}
 .rl-card ul{margin:0;padding:0;list-style:none}
-.rl-card li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;display:flex;gap:10px;align-items:baseline}
+.rl-card li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
 .rl-card li:first-child{border-top:0}
-.rl-card li small{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap;text-align:right}
+.rl-card li>span{flex:1 1 220px}
+.rl-card li small{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}
 .rl-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:16px}
 .rl-hero .avatar{width:52px;height:52px;font-size:20px}
 .rl-hero h2{font-size:22px}
@@ -62,8 +66,8 @@
 .rl-card.rl-hero li{display:list-item;border:0;padding:1px 0}
 .rl-legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:-6px 0 18px}
 .rl-legend b{color:var(--ink);font-weight:600}
-@media(max-width:1000px){.rl-head{display:none}.rl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rl-row>div:first-child{grid-column:1/-1}.rl-row .cell .lb{display:block;width:100%;font-size:11px;color:var(--muted)}.rl-me{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.rl-team{grid-template-columns:1fr 1fr}.rl-hero{grid-template-columns:auto minmax(0,1fr)}.rl-hero>div:last-child{grid-column:1/-1}}
+@media(max-width:1180px){.rl-head{display:none}.rl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rl-row>div:first-child{grid-column:1/-1}.rl-row .cell .lb{display:block;width:100%;font-size:11px;color:var(--muted)}.rl-me{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.rl-team{grid-template-columns:minmax(0,1fr)}.rl-hero{grid-template-columns:auto minmax(0,1fr)}.rl-hero>div:last-child{grid-column:1/-1}}
 `;
     document.head.appendChild(s);
   }
@@ -97,24 +101,25 @@
         const pById = (id) => ppl.find((p) => p.id === id) || { id, name: id };
         const first = (id) => (pById(id).name || id).split(' ')[0];
         const areas = Array.from(new Set(rows.map((r) => r.area)));
+        const ac = (a) => `--ac:var(--cat-${(areas.indexOf(a) % 7) + 1})`;
         const guesses = rows.filter((r) => r.basis === 'Guess');
         const count = (id, L) => rows.filter((r) => has((r.codes || {})[id], L)).length;
         const q = state.q.toLowerCase();
         const match = (r) => (!q || [r.area, r.activity, r.note, r.external].concat(ppl.filter((p) => (r.codes || {})[p.id]).map((p) => p.name + ' ' + (p.korean || ''))).join(' ').toLowerCase().includes(q)) && (!state.area || r.area === state.area);
 
-        const who = (id, dim) => `<span class="who${dim ? ' dim' : ''}">${ui.avatar(id)}${e(first(id))}</span>`;
+        const who = (id, dim) => `<span class="rl-who${dim ? ' dim' : ''}">${ui.avatar(id)}${e(first(id))}</span>`;
         const cell = (r, L, label) => {
           const ids = ppl.filter((p) => has((r.codes || {})[p.id], L)).map((p) => p.id);
           const ex = externals(r)[L];
-          const html = ids.map((id) => who(id, L === 'I')).join('') + ex.map((x) => `<span class="who ext">${e(x)}</span>`).join('');
-          return `<div class="cell"><span class="lb">${label}</span>${html || '<span class="muted" aria-label="Nobody">·</span>'}</div>`;
+          const html = ids.map((id) => who(id, L === 'I')).join('') + ex.map((x) => `<span class="rl-who ext">${e(x)}</span>`).join('');
+          return `<div class="cell"><span class="lb">${label}</span>${html}</div>`;
         };
         const basisTag = (r) => (r.basis === 'Guess' ? '<span class="tag-guess" title="Not confirmed yet">Guess</span>' : r.basis === 'Decided' ? '<span class="tag-dec">Decided</span>' : '');
         const row = (r) => `<div class="rl-row"><div><div class="act">${e(r.activity)}${basisTag(r)}</div>${r.note ? `<div class="nt">${e(r.note)}</div>` : ''}</div>${COLS.map(([L, label]) => cell(r, L, label)).join('')}</div>`;
         const head = `<div class="rl-head"><span>Activity</span>${COLS.map(([, l, t]) => `<span title="${e(t)}">${l}</span>`).join('')}</div>`;
         const sections = (list) => {
           const by = areas.map((a) => [a, list.filter((r) => r.area === a)]).filter(([, l]) => l.length);
-          return by.length ? by.map(([a, l]) => `<section class="rl-sec"><h2>${e(a)} <span>${l.length}</span></h2>${head}${l.map(row).join('')}</section>`).join('') : `<div class="empty">Nothing matches “${e(state.q)}”.</div>`;
+          return by.length ? by.map(([a, l]) => `<section class="rl-sec" style="${ac(a)}"><h2>${e(a)} <span>${l.length}</span></h2>${head}${l.map(row).join('')}</section>`).join('') : `<div class="empty">Nothing matches “${e(state.q)}”.</div>`;
         };
 
         const personView = (id) => {
@@ -138,7 +143,7 @@
             ${state.view !== 'person' ? `<input type="text" id="rq" placeholder="Who handles… try invoices, NIMS, delivery" value="${e(state.q)}" aria-label="Search activities">` : ''}
             ${state.view === 'confirm' && guesses.length ? '<button class="btn sm" id="copy">Copy list for review</button>' : ''}</div>
           ${state.view === 'area' ? `<div class="rl-legend">${COLS.map(([, l, t]) => `<span><b>${l}</b>: ${t}</span>`).join('')}<span><b>Dashed</b>: outside partner</span></div>
-            <div class="rl-areas"><button class="${state.area ? '' : 'on'}" data-area="">All areas</button>${areas.map((a) => `<button class="${state.area === a ? 'on' : ''}" data-area="${e(a)}">${e(a)}</button>`).join('')}</div>${sections(rows.filter(match))}` : ''}
+            <div class="rl-areas"><button class="${state.area ? '' : 'on'}" data-area="">All areas</button>${areas.map((a) => `<button class="${state.area === a ? 'on' : ''}" data-area="${e(a)}" style="${ac(a)}"><i></i>${e(a)}</button>`).join('')}</div>${sections(rows.filter(match))}` : ''}
           ${state.view === 'person' ? personView(state.who || (ppl.some((p) => p.id === ctx.me) ? ctx.me : ppl[0].id)) : ''}
           ${state.view === 'confirm' ? (guesses.length ? `<p class="muted small" style="margin:-4px 0 14px">These rows are best guesses from the strategy brief. Confirm or correct who signs off and who does the work, then mark them decided.</p>${sections(guesses.filter(match))}` : '<div class="empty">Every row is confirmed.</div>') : ''}`;
 

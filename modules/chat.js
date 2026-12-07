@@ -32,7 +32,7 @@
 .day{text-align:center;color:var(--muted);font-size:12px;margin:12px 0 6px}
 .composer{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:flex-end}
 .composer textarea{min-height:44px;max-height:160px;resize:none}
-@media(max-width:800px){.chat{grid-template-columns:minmax(0,1fr);height:calc(100vh - 130px)}.chans{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px}.chans a{white-space:nowrap}.chans .grp{display:none}}
+@media(max-width:800px){.chat{grid-template-columns:minmax(0,1fr);height:calc(100vh - 130px)}.chans{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px}.chans a{white-space:nowrap;flex:none}.chans .grp{display:none}}
 `;
     document.head.appendChild(s);
   }
