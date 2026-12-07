@@ -105,8 +105,7 @@
     if (document.getElementById('cal-css')) return;
     const s = document.createElement('style'); s.id = 'cal-css';
     s.textContent = `
-.cal-page,.cal-modal{--cal-hol:var(--cat-4,#9a3d6b);--cal-hol-soft:var(--cat-4-soft,#f6e6ee);--cal-close:var(--muted)}
-:root[data-theme='dark'] .cal-page,.cal-modal{--cal-hol:var(--cat-4,#e59bc0);--cal-hol-soft:var(--cat-4-soft,#3a2230)}
+.cal-page,.cal-modal{--cal-hol:var(--cat-7,#b0476f);--cal-hol-soft:color-mix(in srgb,var(--cal-hol) 9%,var(--panel))}
 .cal-page .cal-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .cal-page .cal-title{font:600 22px/1.1 var(--display);margin:0 8px 0 4px;min-width:170px;font-variant-numeric:tabular-nums}
 .cal-page .cal-filters{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
