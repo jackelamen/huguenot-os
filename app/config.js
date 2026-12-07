@@ -1,0 +1,9 @@
+/* Huguenot OS configuration.
+   Leave both values empty for demo mode (data stays in each browser).
+   To share data across the team, create a Supabase project, run supabase/schema.sql,
+   then paste the project URL and the anon (public) key here. The anon key is safe to
+   publish: row-level security only lets signed-in team members read or write. */
+window.HHOS_CONFIG = {
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+};

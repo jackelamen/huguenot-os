@@ -1,0 +1,517 @@
+/* Huguenot OS · CRM module
+   Accounts (clinics, suppliers, partners), contacts, two sales pipelines
+   (existing-clinic conversion and new-clinic opening), activity log, referrals.
+   Classic script. Registers with HHOS.register. Collections: crm_accounts, crm_contacts, crm_activities.
+   Items marked GUESS are first-version assumptions to confirm with Jack. */
+(function () {
+  'use strict';
+
+  // ---------- configuration (GUESS: stage names drafted from strategy brief Section 07) ----------
+  const PIPELINES = {
+    sales: {
+      label: 'Existing clinics', ko: '기존 의원 전환', defaultOwner: 'gscho',
+      stages: [
+        { id: 'target', label: 'Target' },
+        { id: 'contacted', label: 'Contacted' },
+        { id: 'negotiating', label: 'Negotiating terms' },
+        { id: 'trading', label: 'Trading', won: true },
+        { id: 'growing', label: 'Growing', won: true },
+        { id: 'lost', label: 'Lost', lost: true },
+      ],
+    },
+    opening: {
+      label: 'New clinic openings', ko: '신규 개원', defaultOwner: 'jwsong',
+      stages: [
+        { id: 'lead', label: 'Lead (info received)' },
+        { id: 'contacted', label: 'Contacted' },
+        { id: 'prep', label: 'Opening prep' },
+        { id: 'proposal', label: 'Supply proposal' },
+        { id: 'trading', label: 'Opened & trading', won: true },
+        { id: 'lost', label: 'Lost', lost: true },
+      ],
+    },
+  };
+  const TYPES = [
+    ['clinic', 'Clinic (의원)'], ['pharmacy', 'Pharmacy (약국)'], ['supplier', 'Pharma supplier (제약사/매입처)'],
+    ['wholesaler', 'Wholesaler (도매)'], ['warehouse', 'Warehouse / 3PL (창고)'], ['logistics', 'Delivery (배송)'],
+    ['cso', 'CSO'], ['partner', 'Partner'], ['other', 'Other'],
+  ];
+  const ACT_TYPES = [['call', 'Call'], ['visit', 'Visit'], ['meeting', 'Meeting'], ['email', 'Email'], ['note', 'Note'], ['order', 'Order'], ['stage', 'Stage change']];
+  const ACT_ICON = { call: '☎', visit: '⌂', meeting: '◎', email: '✉', note: '✎', order: '▣', stage: '→' };
+
+  // ---------- local helpers ----------
+  let ui, store, people;
+  const esc = (s) => (ui && ui.esc ? ui.esc(s) : String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const krw = (n) => (n == null || n === '' || isNaN(n) ? '' : ui && ui.krw ? ui.krw(Number(n)) : '₩' + Math.round(n).toLocaleString('ko-KR'));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[₩,\s]/g, '')); return isNaN(n) ? null : n; };
+  const personName = (id) => { const p = people.find((x) => x.id === id); return p ? (p.ko || p.name) : id || ''; };
+  const typeLabel = (t) => (TYPES.find((x) => x[0] === t) || [t, t])[1];
+  const stageOf = (a) => { const p = PIPELINES[a.pipeline]; return p && p.stages.find((s) => s.id === a.stage); };
+  const accName = (a) => (a ? a.name + (a.nameEn ? ` · ${a.nameEn}` : '') : '');
+
+  function injectCSS() {
+    if (document.getElementById('crm-css')) return;
+    const s = document.createElement('style'); s.id = 'crm-css';
+    s.textContent = `
+.crm{display:flex;flex-direction:column;gap:16px;min-height:100%}
+.crm-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.crm-top h2{margin:0;font-size:22px;margin-right:auto}
+.crm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.crm-tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;color:var(--muted);font:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
+.crm-tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.crm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.crm-kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.crm-kpi b{display:block;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums}
+.crm-kpi span{color:var(--muted);font-size:12px}
+.crm-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
+.crm-col{background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:var(--radius);padding:8px;min-height:180px;display:flex;flex-direction:column;gap:8px}
+.crm-col.drop{outline:2px dashed var(--accent);outline-offset:-2px}
+.crm-col h4{margin:2px 4px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between}
+.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--radius) - 2px);padding:10px;cursor:grab;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.crm-card:hover{border-color:var(--accent)}
+.crm-card .nm{font-weight:600;font-size:14px}
+.crm-card .meta{color:var(--muted);font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
+.crm-card .nx{font-size:12px}
+.crm-card .nx.late{color:var(--bad)}
+.crm-tbl-wrap{overflow-x:auto}
+.crm table.tbl tr.clk{cursor:pointer}
+.crm table.tbl tr.clk:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.crm-rec{display:grid;grid-template-columns:minmax(280px,1.1fr) minmax(280px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.crm-rec{grid-template-columns:1fr}}
+.crm-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.crm-form .full{grid-column:1/-1}
+.crm-form .field{display:flex;flex-direction:column;gap:4px}
+.crm-form label{font-size:12px;color:var(--muted)}
+.crm-form input,.crm-form select,.crm-form textarea,.crm-mini input,.crm-mini select,.crm-mini textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.crm-form textarea,.crm-mini textarea{min-height:64px;resize:vertical}
+.crm-tl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.crm-tl .it{display:grid;grid-template-columns:28px 1fr;gap:8px}
+.crm-tl .ic{width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);display:grid;place-items:center;font-size:13px}
+.crm-tl .tx{font-size:13px;white-space:pre-wrap}
+.crm-tl .sub{font-size:11px;color:var(--muted)}
+.crm-mini{display:grid;grid-template-columns:120px 1fr;gap:8px}
+.crm-mini textarea{grid-column:1/-1}
+.crm-sect{display:flex;flex-direction:column;gap:8px}
+.crm-sect h3{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.crm-note{font-size:12px;color:var(--muted)}
+.crm-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:90;display:grid;place-items:center;padding:16px}
+.crm-modal{background:var(--panel);color:var(--ink);border-radius:var(--radius);border:1px solid var(--line);width:min(640px,100%);max-height:90vh;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.crm-modal h3{margin:0}
+.crm-modal .acts{display:flex;justify-content:flex-end;gap:8px}
+.crm-tree{font-size:13px;display:flex;flex-direction:column;gap:4px}
+.crm-tree a{color:var(--accent);cursor:pointer;text-decoration:underline}
+`;
+    document.head.appendChild(s);
+  }
+
+  function modal(title, bodyHTML, onSave, { saveLabel = 'Save', extra } = {}) {
+    const bg = document.createElement('div'); bg.className = 'crm-modal-bg';
+    bg.innerHTML = `<form class="crm-modal"><h3>${esc(title)}</h3><div class="crm-form">${bodyHTML}</div>
+      <div class="acts">${extra ? '<button type="button" class="btn ghost" data-x style="margin-right:auto">' + esc(extra.label) + '</button>' : ''}<button type="button" class="btn ghost" data-c>Cancel</button><button class="btn primary">${esc(saveLabel)}</button></div></form>`;
+    const close = () => { bg.remove(); document.removeEventListener('keydown', k); };
+    const k = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', k);
+    bg.querySelector('[data-c]').onclick = close;
+    bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+    if (extra) bg.querySelector('[data-x]').onclick = () => { if (extra.onClick() !== false) close(); };
+    bg.querySelector('form').onsubmit = (e) => { e.preventDefault(); if (onSave(new FormData(e.target), e.target) !== false) close(); };
+    document.body.appendChild(bg);
+    const f = bg.querySelector('input,select,textarea'); f && f.focus();
+  }
+  const opt = (pairs, val) => pairs.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  const peopleOpts = (val, blank = true) => (blank ? '<option value="">—</option>' : '') + opt(people.map((p) => [p.id, (p.ko ? p.ko + ' · ' : '') + p.name]), val);
+  const fld = (label, name, val, type = 'text', cls = '') => `<div class="field ${cls}"><label>${esc(label)}</label><input name="${name}" type="${type}" value="${esc(val ?? '')}"></div>`;
+
+
+  const CRM_QUESTIONS = [
+    { id: 'stages', ko: '파이프라인 단계가 실제 영업 방식과 맞나요? 바꾸거나 추가할 단계가 있나요?', en: 'Do the pipeline stages match how you sell? Existing clinics: Target, Contacted, Negotiating terms, Trading, Growing, Lost. New openings: Lead, Contacted, Opening prep, Supply proposal, Opened & trading, Lost.' },
+    { id: 'fields', ko: '거래처마다 추가로 기록해야 할 정보가 있나요? (예: 처방 규모, 주요 품목, 경쟁 도매상, 원내조제 여부)', en: 'Is there other information to record per clinic? (e.g. volume, main products, current wholesaler, in-clinic dispensing)' },
+    { id: 'revenue', ko: '각 거래처의 예상 월매출과 실제 월매출을 거래처 화면에 입력해 주실 수 있나요? 누가 업데이트하나요?', en: 'Can expected and actual monthly revenue be entered on each account, and who keeps it updated?' },
+  ];
+
+  // ---------- review questions for 광수 / 정우 (answers saved in the OS) ----------
+  function reviewCard(coll, title, qs) {
+    const doc = store.get(coll, 'review') || { id: 'review', answers: {} };
+    const open = qs.filter((q) => !String((doc.answers || {})[q.id] || '').trim()).length;
+    const el = document.createElement('details'); el.className = 'card'; el.open = open > 0; el.style.marginBottom = '14px';
+    el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${open} 미답변 · unanswered</span>` : '<span class="pill ok">답변 완료 · answered</span>'}</summary>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다. · The first version uses guesses. Answer below and we will update it.</p>
+      ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(q.ko)}</b></div><div style="font-size:12px;color:var(--muted)">${esc(q.en)}</div>
+        <textarea data-q="${esc(q.id)}" style="font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:54px;resize:vertical">${esc((doc.answers || {})[q.id] || '')}</textarea></div>`).join('')}
+      <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">답변자 · Answered by</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
+        <button class="btn primary" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
+    el.querySelector('[data-save]').onclick = () => {
+      doc.answers = Object.assign({}, doc.answers); el.querySelectorAll('[data-q]').forEach((t) => (doc.answers[t.dataset.q] = t.value.trim()));
+      doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast('저장되었습니다 · Answers saved');
+    };
+    return el;
+  }
+
+  // ---------- data ----------
+  const L = {
+    accounts: () => store.list('crm_accounts'),
+    contacts: () => store.list('crm_contacts'),
+    acts: () => store.list('crm_activities'),
+  };
+  function logActivity(a) {
+    return store.put('crm_activities', Object.assign({ date: today(), by: '', type: 'note', text: '' }, a));
+  }
+
+  // ---------- module ----------
+  function mount(el, ctx) {
+    ui = ctx.ui || {}; store = ctx.store; people = ctx.people || [];
+    injectCSS();
+    const state = { tab: 'pipeline', pipeline: 'sales', q: '', type: '', owner: '', record: null };
+    const root = document.createElement('div'); root.className = 'crm'; el.appendChild(root);
+
+    // deep link: ctx.params?.id or hash like #crm/<id>
+    const initId = (ctx.params && ctx.params.id) || (location.hash.match(/^#crm\/([\w-]+)/) || [])[1];
+    if (initId && store.get('crm_accounts', initId)) { state.record = initId; state.tab = 'record'; }
+
+    const render = () => {
+      root.innerHTML = '';
+      const top = document.createElement('div'); top.className = 'crm-top';
+      top.innerHTML = `<h2>CRM</h2><input class="crm-q" placeholder="Search accounts, contacts…" value="${esc(state.q)}" style="padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:220px">
+        <button class="btn" data-a="contact">+ Contact</button><button class="btn primary" data-a="account">+ Account</button>`;
+      root.appendChild(top);
+      const qi = top.querySelector('.crm-q');
+      qi.oninput = () => { state.q = qi.value; if (state.tab === 'record' || state.tab === 'pipeline') state.tab = 'accounts'; renderBody(); };
+      top.querySelector('[data-a=account]').onclick = () => editAccount(null);
+      top.querySelector('[data-a=contact]').onclick = () => editContact(null, state.record);
+
+      const tabs = document.createElement('div'); tabs.className = 'crm-tabs';
+      [['pipeline', 'Pipeline'], ['accounts', 'Accounts'], ['contacts', 'Contacts'], ['activity', 'Activity']].forEach(([id, l]) => {
+        const b = document.createElement('button'); b.textContent = l; if (state.tab === id) b.className = 'on';
+        b.onclick = () => { state.tab = id; state.record = null; render(); }; tabs.appendChild(b);
+      });
+      if (state.tab === 'record') { const b = document.createElement('button'); b.className = 'on'; const a = store.get('crm_accounts', state.record); b.textContent = a ? a.name : 'Record'; tabs.appendChild(b); }
+      root.appendChild(tabs);
+      const body = document.createElement('div'); body.className = 'crm-body'; root.appendChild(body);
+      renderBody();
+    };
+    const renderBody = () => {
+      const body = root.querySelector('.crm-body'); if (!body) return; body.innerHTML = '';
+      root.querySelectorAll('.crm-tabs button').forEach((b, i) => b.classList.toggle('on', ['pipeline', 'accounts', 'contacts', 'activity', 'record'][i] === state.tab));
+      if (state.tab === 'pipeline') viewPipeline(body);
+      else if (state.tab === 'accounts') viewAccounts(body);
+      else if (state.tab === 'contacts') viewContacts(body);
+      else if (state.tab === 'activity') viewActivity(body);
+      else if (state.tab === 'record') viewRecord(body, state.record);
+    };
+    const openRecord = (id) => { state.tab = 'record'; state.record = id; render(); };
+
+    // ----- Pipeline -----
+    function viewPipeline(body) {
+      body.appendChild(reviewCard('crm_review', '검토 질문 · Questions for 광수 and 정우', CRM_QUESTIONS));
+      const p = PIPELINES[state.pipeline];
+      const accs = L.accounts().filter((a) => a.pipeline === state.pipeline);
+      const t = today();
+      const open = accs.filter((a) => { const s = stageOf(a); return s && !s.won && !s.lost; });
+      const won = accs.filter((a) => { const s = stageOf(a); return s && s.won; });
+      const late = accs.filter((a) => a.nextDue && a.nextDue < t && !(stageOf(a) || {}).lost);
+      const sum = (arr, k) => arr.reduce((x, a) => x + (num(a[k]) || 0), 0);
+      const money = (v) => (v ? krw(v) : '—');
+      const sw = document.createElement('div'); sw.className = 'row'; sw.style.alignItems = 'center';
+      sw.innerHTML = Object.entries(PIPELINES).map(([id, pp]) => `<button class="btn ${id === state.pipeline ? 'primary' : 'ghost'}" data-p="${id}">${esc(pp.label)} <span style="opacity:.7">${esc(pp.ko)}</span></button>`).join('')
+        + `<label class="crm-note" style="margin-left:auto">Owner <select data-own style="padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">${peopleOpts(state.owner)}</select></label>`;
+      sw.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { state.pipeline = b.dataset.p; renderBody(); }));
+      sw.querySelector('[data-own]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
+      body.appendChild(sw);
+      const k = document.createElement('div'); k.className = 'crm-kpis'; k.style.margin = '12px 0';
+      k.innerHTML = `<div class="crm-kpi"><span>Open opportunities</span><b>${open.length}</b></div>
+        <div class="crm-kpi"><span>Expected monthly (open)</span><b>${money(sum(open, 'expMonthly'))}</b></div>
+        <div class="crm-kpi"><span>Trading accounts</span><b>${won.length}</b></div>
+        <div class="crm-kpi"><span>Actual monthly (trading)</span><b>${money(sum(won, 'actualMonthly'))}</b></div>
+        <div class="crm-kpi"><span>Overdue next actions</span><b style="color:${late.length ? 'var(--bad)' : 'inherit'}">${late.length}</b></div>`;
+      body.appendChild(k);
+      const board = document.createElement('div'); board.className = 'crm-board';
+      p.stages.forEach((s) => {
+        const items = accs.filter((a) => a.stage === s.id && (!state.owner || a.owner === state.owner));
+        const col = document.createElement('div'); col.className = 'crm-col'; col.dataset.stage = s.id;
+        const total = sum(items, s.won ? 'actualMonthly' : 'expMonthly');
+        col.innerHTML = `<h4><span>${esc(s.label)} · ${items.length}</span><span>${total ? krw(total) : ''}</span></h4>`;
+        items.sort((a, b) => (a.nextDue || '9') < (b.nextDue || '9') ? -1 : 1).forEach((a) => {
+          const c = document.createElement('div'); c.className = 'crm-card'; c.draggable = true; c.dataset.id = a.id;
+          const lateC = a.nextDue && a.nextDue < t;
+          c.innerHTML = `<div class="nm">${esc(a.name)}</div>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
+            <div class="meta">${a.owner ? `<span>${esc(personName(a.owner))}</span>` : ''}${a.region ? `<span>${esc(a.region)}</span>` : ''}
+            ${state.pipeline === 'opening' && a.openingDate ? `<span>Opens ${esc(a.openingDate)}</span>` : ''}
+            ${num(s.won ? a.actualMonthly : a.expMonthly) ? `<span>${krw(s.won ? a.actualMonthly : a.expMonthly)}/mo</span>` : ''}</div>
+            ${a.nextAction ? `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>` : ''}`;
+          c.onclick = () => openRecord(a.id);
+          c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', a.id); };
+          col.appendChild(c);
+        });
+        col.ondragover = (e) => { e.preventDefault(); col.classList.add('drop'); };
+        col.ondragleave = () => col.classList.remove('drop');
+        col.ondrop = (e) => { e.preventDefault(); col.classList.remove('drop'); setStage(e.dataTransfer.getData('text/plain'), s.id); };
+        board.appendChild(col);
+      });
+      body.appendChild(board);
+      const n = document.createElement('p'); n.className = 'crm-note';
+      n.textContent = 'Drag a card to change its stage. Stage changes are logged in the activity history. Click a card to open the account.';
+      body.appendChild(n);
+    }
+    function setStage(id, stage) {
+      const a = store.get('crm_accounts', id); if (!a || a.stage === stage) return;
+      const from = stageOf(a); const p = PIPELINES[a.pipeline];
+      const to = p && p.stages.find((s) => s.id === stage);
+      a.stage = stage;
+      if (to && to.won && !a.tradeStart) a.tradeStart = today();
+      store.put('crm_accounts', a);
+      logActivity({ accountId: id, type: 'stage', by: a.owner || '', text: `Stage: ${from ? from.label : '—'} → ${to ? to.label : stage}` });
+      ui.toast && ui.toast(`${a.name} moved to ${to ? to.label : stage}`);
+    }
+
+    // ----- Accounts table -----
+    function filterAccounts() {
+      const q = state.q.trim().toLowerCase();
+      const cs = L.contacts();
+      return L.accounts().filter((a) => {
+        if (state.type && a.type !== state.type) return false;
+        if (state.owner && a.owner !== state.owner) return false;
+        if (!q) return true;
+        const hay = [a.name, a.nameEn, a.region, a.notes, a.nextAction, a.tags, a.hiraNo, a.bizNo].join(' ').toLowerCase();
+        if (hay.includes(q)) return true;
+        return cs.some((c) => c.accountId === a.id && [c.name, c.title, c.phone, c.email].join(' ').toLowerCase().includes(q));
+      });
+    }
+    function viewAccounts(body) {
+      const f = document.createElement('div'); f.className = 'row'; f.style.marginBottom = '10px';
+      f.innerHTML = `<select data-t style="padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><option value="">All types</option>${opt(TYPES, state.type)}</select>
+        <select data-o style="padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><option value="">All owners</option>${opt(people.map((p) => [p.id, p.ko || p.name]), state.owner)}</select>
+        <button class="btn ghost" data-csv style="margin-left:auto">Export CSV</button>`;
+      f.querySelector('[data-t]').onchange = (e) => { state.type = e.target.value; renderBody(); };
+      f.querySelector('[data-o]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
+      f.querySelector('[data-csv]').onclick = exportCSV;
+      body.appendChild(f);
+      const rows = filterAccounts().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      if (!rows.length) { body.insertAdjacentHTML('beforeend', `<div class="empty">No accounts yet. Add one with “+ Account”, or load sample data from the menu.</div>`); return; }
+      const t = today();
+      const w = document.createElement('div'); w.className = 'crm-tbl-wrap';
+      w.innerHTML = `<table class="tbl"><thead><tr><th>Account</th><th>Type</th><th>Pipeline · stage</th><th>Owner</th><th>Exp. / actual monthly</th><th>Next action</th><th>Referred by</th></tr></thead><tbody>
+        ${rows.map((a) => { const s = stageOf(a); const ref = a.referredBy && store.get('crm_accounts', a.referredBy);
+          return `<tr class="clk" data-id="${esc(a.id)}"><td><b>${esc(a.name)}</b>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}</td>
+          <td>${esc(typeLabel(a.type))}</td>
+          <td>${PIPELINES[a.pipeline] ? `${esc(PIPELINES[a.pipeline].label)} · <span class="pill ${s && s.won ? 'ok' : s && s.lost ? 'bad' : ''}">${esc(s ? s.label : a.stage)}</span>` : '—'}</td>
+          <td>${esc(personName(a.owner))}</td>
+          <td style="font-variant-numeric:tabular-nums">${krw(a.expMonthly) || '—'} / ${krw(a.actualMonthly) || '—'}</td>
+          <td>${a.nextAction ? `<span style="${a.nextDue && a.nextDue < t ? 'color:var(--bad)' : ''}">${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</span>` : '—'}</td>
+          <td>${ref ? esc(ref.name) : esc(a.referralNote || '')}</td></tr>`; }).join('')}
+      </tbody></table>`;
+      w.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => openRecord(tr.dataset.id)));
+      body.appendChild(w);
+    }
+    function exportCSV() {
+      const cols = ['name', 'nameEn', 'type', 'pipeline', 'stage', 'owner', 'region', 'openingDate', 'expMonthly', 'actualMonthly', 'tradeStart', 'referredBy', 'referralNote', 'nextAction', 'nextDue', 'hiraNo', 'bizNo', 'tags', 'notes'];
+      const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const rows = filterAccounts().map((a) => cols.map((c) => q(c === 'owner' ? personName(a.owner) : c === 'referredBy' ? (store.get('crm_accounts', a.referredBy) || {}).name : a[c])).join(','));
+      const blob = new Blob(['﻿' + [cols.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+      const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = `huguenot-crm-accounts-${today()}.csv`; l.click();
+    }
+
+    // ----- Contacts -----
+    function viewContacts(body) {
+      const q = state.q.trim().toLowerCase();
+      const rows = L.contacts().filter((c) => { if (!q) return true; const a = store.get('crm_accounts', c.accountId);
+        return [c.name, c.title, c.phone, c.email, c.notes, a && a.name].join(' ').toLowerCase().includes(q); })
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+      if (!rows.length) { body.innerHTML = `<div class="empty">No contacts yet.</div>`; return; }
+      const w = document.createElement('div'); w.className = 'crm-tbl-wrap';
+      w.innerHTML = `<table class="tbl"><thead><tr><th>Name</th><th>Title</th><th>Account</th><th>Phone</th><th>Email</th><th>Last activity</th></tr></thead><tbody>
+        ${rows.map((c) => { const a = store.get('crm_accounts', c.accountId); const last = L.acts().filter((x) => x.contactId === c.id).sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0];
+          return `<tr class="clk" data-id="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(c.title || '')}</td><td>${a ? esc(a.name) : '—'}</td><td>${esc(c.phone || '')}</td><td>${esc(c.email || '')}</td><td>${last ? esc(last.date) : '—'}</td></tr>`; }).join('')}
+      </tbody></table>`;
+      w.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => editContact(tr.dataset.id)));
+      body.appendChild(w);
+    }
+
+    // ----- Activity feed -----
+    function viewActivity(body) {
+      const q = state.q.trim().toLowerCase();
+      const acts = L.acts().filter((x) => !q || (x.text || '').toLowerCase().includes(q))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 200);
+      if (!acts.length) { body.innerHTML = `<div class="empty">No activity logged yet. Open an account to log a call, visit or note.</div>`; return; }
+      const tl = document.createElement('div'); tl.className = 'crm-tl';
+      tl.innerHTML = acts.map((x) => { const a = store.get('crm_accounts', x.accountId); const c = x.contactId && store.get('crm_contacts', x.contactId);
+        return `<div class="it"><div class="ic">${ACT_ICON[x.type] || '•'}</div><div><div class="tx">${a ? `<a data-id="${esc(a.id)}" style="color:var(--accent);cursor:pointer;font-weight:600">${esc(a.name)}</a> · ` : ''}${esc(x.text)}</div>
+          <div class="sub">${esc(x.date)} · ${esc((ACT_TYPES.find((t) => t[0] === x.type) || ['', x.type])[1])}${x.by ? ' · ' + esc(personName(x.by)) : ''}${c ? ' · with ' + esc(c.name) : ''}</div></div></div>`; }).join('');
+      tl.querySelectorAll('a[data-id]').forEach((l) => (l.onclick = () => openRecord(l.dataset.id)));
+      body.appendChild(tl);
+    }
+
+    // ----- Record page -----
+    function viewRecord(body, id) {
+      const a = store.get('crm_accounts', id);
+      if (!a) { body.innerHTML = '<div class="empty">This account no longer exists.</div>'; return; }
+      const p = PIPELINES[a.pipeline]; const s = stageOf(a);
+      const wrap = document.createElement('div'); wrap.className = 'crm-rec';
+      const left = document.createElement('div'); left.className = 'card crm-sect';
+      left.innerHTML = `<h3><span>${esc(a.name)} ${s ? `<span class="pill ${s.won ? 'ok' : s.lost ? 'bad' : ''}">${esc(s.label)}</span>` : ''}</span>
+          <span class="row"><button class="btn ghost" data-edit>Edit all fields</button></span></h3>
+        ${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
+        <div class="crm-form">
+          <div class="field"><label>Type</label><div>${esc(typeLabel(a.type))}</div></div>
+          <div class="field"><label>Owner</label><div>${esc(personName(a.owner)) || '—'}</div></div>
+          ${p ? `<div class="field"><label>Pipeline</label><div>${esc(p.label)} (${esc(p.ko)})</div></div>
+          <div class="field"><label>Stage</label><select data-stage>${opt(p.stages.map((x) => [x.id, x.label]), a.stage)}</select></div>` : ''}
+          <div class="field"><label>Region</label><div>${esc(a.region || '—')}</div></div>
+          ${a.pipeline === 'opening' || a.openingDate ? `<div class="field"><label>Expected opening (개원예정일)</label><div>${esc(a.openingDate || '—')}</div></div>` : ''}
+          <div class="field"><label>Expected monthly (예상 월매출)</label><div>${krw(a.expMonthly) || '—'}</div></div>
+          <div class="field"><label>Actual monthly (실제 매출)</label><div>${krw(a.actualMonthly) || '—'}</div></div>
+          <div class="field"><label>Trade start (거래 개시일)</label><div>${esc(a.tradeStart || '—')}</div></div>
+          <div class="field"><label>요양기관번호 / 사업자번호</label><div>${esc(a.hiraNo || '—')} / ${esc(a.bizNo || '—')}</div></div>
+          ${a.tags ? `<div class="field full"><label>Tags</label><div>${esc(a.tags)}</div></div>` : ''}
+          ${a.notes ? `<div class="field full"><label>Notes</label><div style="white-space:pre-wrap">${esc(a.notes)}</div></div>` : ''}
+        </div>
+        <div class="card" style="background:var(--bg)"><div class="crm-sect">
+          <h3><span>Next action (다음 액션)</span>${a.nextAction && ui.addTask ? '<button class="btn ghost" data-task>Send to Tasks</button>' : ''}</h3>
+          <div class="crm-form">
+            <div class="field full"><input data-na value="${esc(a.nextAction || '')}" placeholder="e.g. Visit 원장 to discuss supply terms"></div>
+            <div class="field"><input type="date" data-nd value="${esc(a.nextDue || '')}"></div>
+            <div class="field"><button class="btn" data-savena>Save next action</button></div>
+          </div>
+          ${a.nextDue && a.nextDue < today() ? '<div><span class="pill bad">Overdue</span></div>' : ''}
+        </div></div>
+        <div class="crm-sect"><h3>Referrals (소개)</h3><div class="crm-tree" data-tree></div></div>`;
+      left.querySelector('[data-edit]').onclick = () => editAccount(a.id);
+      const st = left.querySelector('[data-stage]'); if (st) st.onchange = () => setStage(a.id, st.value);
+      left.querySelector('[data-savena]').onclick = () => {
+        const prev = a.nextAction;
+        a.nextAction = left.querySelector('[data-na]').value.trim(); a.nextDue = left.querySelector('[data-nd]').value;
+        store.put('crm_accounts', a);
+        if (a.nextAction && a.nextAction !== prev) logActivity({ accountId: a.id, type: 'note', by: a.owner || '', text: `Next action set: ${a.nextAction}${a.nextDue ? ' (due ' + a.nextDue + ')' : ''}` });
+        ui.toast && ui.toast('Next action saved');
+      };
+      const tb = left.querySelector('[data-task]');
+      if (tb) tb.onclick = () => { ui.addTask({ title: `${a.name}: ${a.nextAction}`, assignee: a.owner || '', due: a.nextDue || '', link: { module: 'crm', id: a.id } }); ui.toast && ui.toast('Added to Tasks'); };
+      // referral tree
+      const tree = left.querySelector('[data-tree]');
+      const ref = a.referredBy && store.get('crm_accounts', a.referredBy);
+      const kids = L.accounts().filter((x) => x.referredBy === a.id);
+      tree.innerHTML = `<div>Referred by: ${ref ? `<a data-id="${esc(ref.id)}">${esc(ref.name)}</a>` : esc(a.referralNote || '—')}</div>
+        <div>Has referred: ${kids.length ? kids.map((k) => `<a data-id="${esc(k.id)}">${esc(k.name)}</a> <span class="crm-note">(${esc((stageOf(k) || {}).label || '')})</span>`).join(', ') : '—'}</div>`;
+      tree.querySelectorAll('a[data-id]').forEach((l) => (l.onclick = () => openRecord(l.dataset.id)));
+
+      const right = document.createElement('div'); right.style.display = 'flex'; right.style.flexDirection = 'column'; right.style.gap = '16px';
+      const cs = L.contacts().filter((c) => c.accountId === a.id);
+      const cc = document.createElement('div'); cc.className = 'card crm-sect';
+      cc.innerHTML = `<h3><span>Contacts · ${cs.length}</span><button class="btn ghost" data-addc>+ Contact</button></h3>
+        ${cs.length ? cs.map((c) => `<div class="row" style="justify-content:space-between;cursor:pointer" data-c="${esc(c.id)}"><span><b>${esc(c.name)}</b> <span class="crm-note">${esc(c.title || '')}</span></span><span class="crm-note">${esc(c.phone || c.email || '')}</span></div>`).join('') : '<div class="crm-note">No contacts yet.</div>'}`;
+      cc.querySelector('[data-addc]').onclick = () => editContact(null, a.id);
+      cc.querySelectorAll('[data-c]').forEach((r) => (r.onclick = () => editContact(r.dataset.c)));
+      right.appendChild(cc);
+
+      const ac = document.createElement('div'); ac.className = 'card crm-sect';
+      ac.innerHTML = `<h3>Activity</h3>
+        <form class="crm-mini"><select name="type">${opt(ACT_TYPES.filter((t) => t[0] !== 'stage'), 'call')}</select>
+          <select name="contactId"><option value="">No contact</option>${opt(cs.map((c) => [c.id, c.name]), '')}</select>
+          <input type="date" name="date" value="${today()}"><select name="by">${peopleOpts(a.owner)}</select>
+          <textarea name="text" placeholder="What happened? (e.g. 원장 visit, discussed delivery schedule)"></textarea>
+          <button class="btn primary" style="grid-column:1/-1">Log activity</button></form>
+        <div class="crm-tl"></div>`;
+      ac.querySelector('form').onsubmit = (e) => {
+        e.preventDefault(); const fd = new FormData(e.target); const text = String(fd.get('text') || '').trim();
+        if (!text) { ui.toast && ui.toast('Write a short note first'); return; }
+        logActivity({ accountId: a.id, contactId: fd.get('contactId') || '', type: fd.get('type'), date: fd.get('date') || today(), by: fd.get('by') || '', text });
+      };
+      const acts = L.acts().filter((x) => x.accountId === a.id).sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.createdAt || '').localeCompare(x.createdAt || ''));
+      ac.querySelector('.crm-tl').innerHTML = acts.length ? acts.map((x) => { const c = x.contactId && store.get('crm_contacts', x.contactId);
+        return `<div class="it"><div class="ic">${ACT_ICON[x.type] || '•'}</div><div><div class="tx">${esc(x.text)}</div><div class="sub">${esc(x.date)}${x.by ? ' · ' + esc(personName(x.by)) : ''}${c ? ' · with ' + esc(c.name) : ''} <a data-del="${esc(x.id)}" style="cursor:pointer;margin-left:6px">delete</a></div></div></div>`; }).join('') : '<div class="crm-note">Nothing logged yet.</div>';
+      ac.querySelectorAll('[data-del]').forEach((d) => (d.onclick = () => { if (confirm('Delete this activity?')) store.remove('crm_activities', d.dataset.del); }));
+      right.appendChild(ac);
+      wrap.appendChild(left); wrap.appendChild(right); body.appendChild(wrap);
+    }
+
+    // ----- Edit forms -----
+    function editAccount(id) {
+      const a = id ? store.get('crm_accounts', id) : { type: 'clinic', pipeline: 'sales', stage: 'target', owner: PIPELINES.sales.defaultOwner };
+      const others = L.accounts().filter((x) => x.id !== id).sort((x, y) => x.name.localeCompare(y.name, 'ko'));
+      const stageOpts = (pl, val) => (PIPELINES[pl] ? opt(PIPELINES[pl].stages.map((s) => [s.id, s.label]), val) : '<option value="">—</option>');
+      modal(id ? 'Edit account' : 'New account', `
+        ${fld('Name (Korean)', 'name', a.name, 'text', '')}${fld('Name (English)', 'nameEn', a.nameEn)}
+        <div class="field"><label>Type</label><select name="type">${opt(TYPES, a.type)}</select></div>
+        <div class="field"><label>Owner</label><select name="owner">${peopleOpts(a.owner)}</select></div>
+        <div class="field"><label>Pipeline</label><select name="pipeline"><option value="">Not in a pipeline</option>${opt(Object.entries(PIPELINES).map(([k, v]) => [k, v.label]), a.pipeline)}</select></div>
+        <div class="field"><label>Stage</label><select name="stage">${stageOpts(a.pipeline, a.stage)}</select></div>
+        ${fld('Region', 'region', a.region)}${fld('Expected opening date', 'openingDate', a.openingDate, 'date')}
+        ${fld('Expected monthly revenue (₩)', 'expMonthly', a.expMonthly ?? '', 'text')}${fld('Actual monthly revenue (₩)', 'actualMonthly', a.actualMonthly ?? '', 'text')}
+        ${fld('Trade start date', 'tradeStart', a.tradeStart, 'date')}
+        <div class="field"><label>Referred by (account)</label><select name="referredBy"><option value="">—</option>${opt(others.map((x) => [x.id, x.name]), a.referredBy)}</select></div>
+        ${fld('Referral source (free text)', 'referralNote', a.referralNote, 'text', 'full')}
+        ${fld('요양기관번호', 'hiraNo', a.hiraNo)}${fld('사업자등록번호', 'bizNo', a.bizNo)}
+        ${fld('Tags (comma separated)', 'tags', a.tags, 'text', 'full')}
+        <div class="field full"><label>Notes</label><textarea name="notes">${esc(a.notes || '')}</textarea></div>`,
+      (fd) => {
+        const name = String(fd.get('name') || '').trim(); if (!name) { ui.toast && ui.toast('Name is required'); return false; }
+        const prevStage = a.stage, prevPipe = a.pipeline;
+        ['name', 'nameEn', 'type', 'owner', 'pipeline', 'stage', 'region', 'openingDate', 'tradeStart', 'referredBy', 'referralNote', 'hiraNo', 'bizNo', 'tags', 'notes'].forEach((k) => (a[k] = String(fd.get(k) ?? '').trim()));
+        a.name = name; a.expMonthly = num(fd.get('expMonthly')); a.actualMonthly = num(fd.get('actualMonthly'));
+        if (a.pipeline && PIPELINES[a.pipeline] && !PIPELINES[a.pipeline].stages.some((s) => s.id === a.stage)) a.stage = PIPELINES[a.pipeline].stages[0].id;
+        if (!a.pipeline) a.stage = '';
+        const saved = store.put('crm_accounts', a);
+        if (!id) logActivity({ accountId: saved.id, type: 'note', by: a.owner, text: 'Account created' });
+        else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '—'} → ${(stageOf(a) || {}).label || a.stage || '—'}` });
+        if (!id) openRecord(saved.id);
+      }, id ? { extra: { label: 'Delete account', onClick: () => {
+        if (!confirm(`Delete ${a.name}? Its contacts and activity stay but lose the link.`)) return false;
+        store.remove('crm_accounts', id); state.tab = 'accounts'; state.record = null; render();
+      } } } : {});
+      // keep stage list in sync with pipeline choice
+      const f = document.querySelector('.crm-modal');
+      f.querySelector('[name=pipeline]').onchange = (e) => { f.querySelector('[name=stage]').innerHTML = stageOpts(e.target.value, ''); if (PIPELINES[e.target.value] && !f.querySelector('[name=owner]').value) f.querySelector('[name=owner]').value = PIPELINES[e.target.value].defaultOwner; };
+    }
+    function editContact(id, accountId) {
+      const c = id ? store.get('crm_contacts', id) : { accountId: accountId || '' };
+      const accs = L.accounts().sort((x, y) => x.name.localeCompare(y.name, 'ko'));
+      modal(id ? 'Edit contact' : 'New contact', `
+        ${fld('Name', 'name', c.name)}${fld('Title (e.g. 원장, 실장, 담당자)', 'title', c.title)}
+        <div class="field full"><label>Account</label><select name="accountId"><option value="">—</option>${opt(accs.map((x) => [x.id, x.name]), c.accountId)}</select></div>
+        ${fld('Phone', 'phone', c.phone, 'tel')}${fld('Email', 'email', c.email, 'email')}
+        <div class="field full"><label>Notes</label><textarea name="notes">${esc(c.notes || '')}</textarea></div>`,
+      (fd) => {
+        const name = String(fd.get('name') || '').trim(); if (!name) { ui.toast && ui.toast('Name is required'); return false; }
+        ['name', 'title', 'accountId', 'phone', 'email', 'notes'].forEach((k) => (c[k] = String(fd.get(k) ?? '').trim()));
+        store.put('crm_contacts', c);
+      }, id ? { extra: { label: 'Delete contact', onClick: () => { if (!confirm(`Delete ${c.name}?`)) return false; store.remove('crm_contacts', id); } } } : {});
+    }
+
+    const unsubs = ['crm_accounts', 'crm_contacts', 'crm_activities', 'crm_review'].map((coll) => store.on(coll, () => {
+      if (document.activeElement && root.contains(document.activeElement) && document.activeElement.matches('input,textarea') && document.activeElement.value) return; // don't clobber typing
+      renderBody();
+    }));
+    render();
+    return () => { unsubs.forEach((u) => u && u()); root.remove(); };
+  }
+
+  // ---------- sample data (GUESS: accounts from strategy brief Section 08; revenue figures intentionally blank) ----------
+  const S = (id, o) => Object.assign({ id, type: 'clinic' }, o);
+  const sample = {
+    crm_accounts: [
+      S('acc_yonsei_our', { name: '연세아우어정신건강의학과', nameEn: 'Yonsei Our Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', notes: 'Current customer (strategy brief, Dec 2026).' }),
+      S('acc_maeum', { name: '연세마음똑똑정신건강의학과', nameEn: 'Yonsei Maeum Ttokttok Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', tags: 'Equity Partners marketing client', notes: 'Current customer. Huguenot Equity Partners also runs their advertising: keep supply terms independent of marketing services.' }),
+      S('acc_malgeun', { name: '맑은마음정신건강의학과', nameEn: 'Malgeun Maeum Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', notes: 'Current customer.' }),
+      S('acc_songjung', { name: '송정스카이의원', nameEn: 'Songjung Sky Clinic', pipeline: 'opening', stage: 'proposal', owner: 'jwsong', notes: 'Planned account. GUESS: linked to 송정은 원장 opening support; confirm.' }),
+      S('acc_yeouido', { name: '여의도 친근한 의원', nameEn: 'Yeouido Friendly Clinic', pipeline: 'sales', stage: 'negotiating', owner: 'gscho', region: '여의도', notes: 'Planned account (not yet contracted).' }),
+      S('acc_seolleung', { name: '선릉숲정신건강의학과', nameEn: 'Seolleung Forest Psychiatry', pipeline: 'sales', stage: 'negotiating', owner: 'gscho', region: '선릉', notes: 'Planned account (not yet contracted).' }),
+      S('acc_chae', { name: '채정호정신건강의학과', nameEn: 'Chae Jeongho Psychiatry', pipeline: 'sales', stage: 'negotiating', owner: 'gscho', notes: 'Planned account (not yet contracted).' }),
+      S('acc_oh', { name: '오강섭정신건강의학과', nameEn: 'Oh Kangseop Psychiatry', pipeline: 'sales', stage: 'negotiating', owner: 'gscho', notes: 'Planned account (not yet contracted).' }),
+      S('acc_lee_open', { name: '이충헌 원장 개원 (예정)', nameEn: 'Dr. Lee Chungheon opening', pipeline: 'opening', stage: 'lead', owner: 'jwsong', referredBy: 'acc_songjung', notes: 'Referred by 송정은 원장. A referral is not a confirmed deal.' }),
+      S('acc_ahn_open', { name: '안재은 원장 개원 (예정)', nameEn: 'Dr. Ahn Jaeeun opening', pipeline: 'opening', stage: 'lead', owner: 'jwsong', referredBy: 'acc_songjung', notes: 'Referred by 송정은 원장. A referral is not a confirmed deal.' }),
+      S('acc_wonjin', { name: '원진메디팜', nameEn: 'Wonjin Medipharm', type: 'warehouse', pipeline: '', stage: '', owner: 'sklee', notes: 'Outsourced warehouse (3PL). Monthly storage fee invoices.' }),
+      S('acc_yongma', { name: '용마', nameEn: 'Yongma Logistics', type: 'logistics', pipeline: '', stage: '', owner: 'sklee', notes: 'Delivery and return pickups.' }),
+    ],
+    crm_contacts: [
+      { id: 'con_song', name: '송정은', title: '원장', accountId: 'acc_songjung', notes: 'Referred 이충헌, 안재은 원장.' },
+      { id: 'con_lee', name: '이충헌', title: '원장 (개원 예정)', accountId: 'acc_lee_open' },
+      { id: 'con_ahn', name: '안재은', title: '원장 (개원 예정)', accountId: 'acc_ahn_open' },
+    ],
+    crm_activities: [
+      { id: 'act_s1', accountId: 'acc_lee_open', type: 'note', date: '2026-12-01', by: 'jwsong', text: 'Referral received from 송정은 원장 (sample entry).' },
+      { id: 'act_s2', accountId: 'acc_ahn_open', type: 'note', date: '2026-12-01', by: 'jwsong', text: 'Referral received from 송정은 원장 (sample entry).' },
+    ],
+  };
+
+  window.HHOS && window.HHOS.register({ id: 'crm', label: 'CRM', group: 'Sales', order: 10, mount, sample, PIPELINES });
+})();

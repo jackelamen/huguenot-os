@@ -1,0 +1,310 @@
+/* Huguenot OS · Projects: project list, kanban board, sprints (agile), list and overview.
+   Collections: projects, sprints, tasks (shared with every module). */
+(function () {
+  'use strict';
+  const COMPANIES = [['healthcare', 'Huguenot Healthcare'], ['equity', 'Huguenot Equity Partners'], ['both', 'Both companies']];
+  const PSTATUS = [['active', 'Active', 'ok'], ['planned', 'Planned', 'info'], ['paused', 'Paused', 'warn'], ['done', 'Done', '']];
+  const COLS = [['todo', 'To do'], ['doing', 'In progress'], ['review', 'Review'], ['done', 'Done']];
+
+  function css() {
+    if (document.getElementById('prj-css')) return;
+    const s = document.createElement('style'); s.id = 'prj-css';
+    s.textContent = `
+.prj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.prj-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit}
+.prj-card:hover{border-color:var(--muted)}
+.prj-card .k{font-size:12px;color:var(--muted)}
+.prj-sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.col{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:200px;display:flex;flex-direction:column;gap:8px}
+.col.over{outline:2px dashed var(--accent);outline-offset:-4px}
+.col-h{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;padding:2px 4px}
+.col-h .n{color:var(--muted);font-weight:500;margin-left:auto;font-size:12px}
+.kc{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;cursor:grab;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
+.kc:hover{border-color:var(--muted)}
+.kc.dragging{opacity:.45}
+.kc .ft{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kc .ft .avatar{margin-left:auto}
+.pts{font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+.qa{display:flex;gap:6px}.qa input{min-height:34px;font-size:14px;padding:6px 8px}
+.sprint{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);margin-bottom:14px}
+.sprint>.h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+.sprint>.h h3{margin-right:auto}
+.sprint .tasklist{padding:0 8px 6px}
+.sprint .goal{padding:8px 14px 0;color:var(--muted);font-size:14px}
+.statbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.statbar i{display:block;height:100%}
+`;
+    document.head.appendChild(s);
+  }
+
+  function projectModal(ctx, p) {
+    const { ui, store } = ctx; const e = ui.esc;
+    p = p || { status: 'active', company: 'healthcare', owner: ctx.me, color: '#c8371e' };
+    ui.modal({
+      title: p.id ? 'Edit project' : 'New project', wide: true,
+      body: `<div class="form">
+        <div class="field full"><label>Project name</label><input name="name" required value="${e(p.name || '')}"></div>
+        <div class="field"><label>Short key</label><input name="key" maxlength="6" placeholder="WEB" value="${e(p.key || '')}"></div>
+        <div class="field"><label>Owner</label><select name="owner">${ui.personOptions(p.owner)}</select></div>
+        <div class="field"><label>Company</label><select name="company">${COMPANIES.map(([v, l]) => `<option value="${v}"${p.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Status</label><select name="status">${PSTATUS.map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
+        <div class="field"><label>Target date</label><input type="date" name="due" value="${e(p.due || '')}"></div>
+        <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#c8371e')}" style="min-height:40px;padding:2px"></div>
+        <div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>
+        <div class="field full"><label>Description and definition of done</label><textarea name="description">${e(p.description || '')}</textarea></div>
+      </div>`,
+      onSave(f) { const d = ui.formData(f); if (!d.name) return false; const saved = store.put('projects', Object.assign({}, p, d)); ui.toast('Project saved'); if (!p.id) ui.go('projects/' + saved.id); },
+      onDelete: p.id ? () => { store.list('tasks').filter((t) => t.projectId === p.id).forEach((t) => store.put('tasks', { id: t.id, projectId: '', sprintId: '' })); store.list('sprints').filter((s) => s.projectId === p.id).forEach((s) => store.remove('sprints', s.id)); store.remove('projects', p.id); ui.go('projects'); } : null,
+    });
+  }
+
+  function sprintModal(ctx, project, s) {
+    const { ui, store } = ctx; const e = ui.esc;
+    const n = store.list('sprints').filter((x) => x.projectId === project.id).length + 1;
+    const last = store.list('sprints').filter((x) => x.projectId === project.id).sort((a, b) => (b.end || '').localeCompare(a.end || ''))[0];
+    const start = last && last.end ? ui.addDays(last.end, 1) : ui.today();
+    s = s || { projectId: project.id, name: 'Sprint ' + n, start, end: ui.addDays(start, (project.sprintDays || 14) - 1), status: 'planned' };
+    ui.modal({
+      title: s.id ? 'Edit sprint' : 'New sprint',
+      body: `<div class="form">
+        <div class="field"><label>Name</label><input name="name" required value="${e(s.name)}"></div>
+        <div class="field"><label>Status</label><select name="status">${[['planned', 'Planned'], ['active', 'Active'], ['done', 'Completed']].map(([v, l]) => `<option value="${v}"${s.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Start</label><input type="date" name="start" value="${e(s.start || '')}"></div>
+        <div class="field"><label>End</label><input type="date" name="end" value="${e(s.end || '')}"></div>
+        <div class="field full"><label>Sprint goal</label><input name="goal" value="${e(s.goal || '')}" placeholder="What will be true at the end of this sprint?"></div>
+      </div>`,
+      onSave(f) { store.put('sprints', Object.assign({}, s, ui.formData(f))); },
+      onDelete: s.id ? () => { store.list('tasks').filter((t) => t.sprintId === s.id).forEach((t) => store.put('tasks', { id: t.id, sprintId: '' })); store.remove('sprints', s.id); } : null,
+    });
+  }
+
+  function progress(tasks) {
+    const pts = (t) => (t.points == null || t.points === '' ? 1 : Number(t.points));
+    const total = tasks.reduce((a, t) => a + pts(t), 0); const done = tasks.filter((t) => t.status === 'done').reduce((a, t) => a + pts(t), 0);
+    return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+  }
+
+  // ------------------------------------------------------------- list of projects
+  function viewList(el, ctx) {
+    const { ui, store } = ctx; const e = ui.esc;
+    const state = { filter: 'open', company: '' };
+    const draw = () => {
+      let ps = store.list('projects').slice();
+      if (state.filter === 'open') ps = ps.filter((p) => p.status !== 'done');
+      if (state.company) ps = ps.filter((p) => p.company === state.company || p.company === 'both');
+      ps.sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (a.due || '9').localeCompare(b.due || '9'));
+      el.innerHTML = `<div class="page-head"><div><h1>Projects</h1><p>Boards, sprints and every piece of work, by project.</p></div>
+        <select id="pf" style="width:auto"><option value="open">Open projects</option><option value="all"${state.filter === 'all' ? ' selected' : ''}>All projects</option></select>
+        <select id="pc" style="width:auto"><option value="">Both companies</option>${COMPANIES.slice(0, 2).map(([v, l]) => `<option value="${v}"${state.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <button class="btn primary" id="np">${ui.icon('plus', 16)} New project</button></div>
+        ${ps.length ? '<div class="prj-cards">' + ps.map((p) => {
+          const ts = store.list('tasks').filter((t) => t.projectId === p.id);
+          const pr = progress(ts); const sp = store.list('sprints').find((s) => s.projectId === p.id && s.status === 'active');
+          const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
+          const open = ts.filter((t) => t.status !== 'done').length;
+          return `<a class="prj-card" href="#projects/${e(p.id)}"><div class="row"><span class="prj-sw" style="background:${e(p.color || '#c8371e')}"></span><h3 style="flex:1">${e(p.name)}</h3>${ui.avatar(p.owner)}</div>
+            <div class="row small"><span class="pill ${st[2]}">${st[1]}</span><span class="muted">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}</span></div>
+            <div><div class="row small" style="justify-content:space-between"><span class="muted">${open} open · ${ts.length - open} done</span><b>${pr.pct}%</b></div><div class="bar ok" style="margin-top:4px"><i style="width:${pr.pct}%"></i></div></div>
+            <div class="small muted">${sp ? 'Sprint: ' + e(sp.name) + ' · ends ' + e(ui.fmtDate(sp.end)) : 'No active sprint'}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</div></a>`;
+        }).join('') + '</div>' : '<div class="empty">No projects yet. Create one to start a board.</div>'}`;
+      el.querySelector('#np').onclick = () => projectModal(ctx, null);
+      el.querySelector('#pf').onchange = (ev) => { state.filter = ev.target.value; draw(); };
+      el.querySelector('#pc').onchange = (ev) => { state.company = ev.target.value; draw(); };
+    };
+    return ui.live(el, ['projects', 'tasks', 'sprints', 'people'], draw);
+  }
+
+  // ------------------------------------------------------------- one project
+  function viewProject(el, ctx, id) {
+    const { ui, store } = ctx; const e = ui.esc;
+    const state = { tab: ctx.params.sub || 'board', sprint: null, assignee: '' };
+    let dragId = null;
+
+    function draw() {
+      const p = store.get('projects', id);
+      if (!p) { el.innerHTML = '<div class="empty">Project not found. <a href="#projects">Back to projects</a></div>'; return; }
+      const sprints = store.list('sprints').filter((s) => s.projectId === id).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+      const active = sprints.find((s) => s.status === 'active');
+      if (state.sprint === null) state.sprint = active ? active.id : 'all';
+      const all = store.list('tasks').filter((t) => t.projectId === id);
+      const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
+      el.innerHTML = `<div class="page-head"><div><div class="small muted"><a href="#projects">Projects</a> /</div><h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#c8371e')};width:14px;height:14px"></span>${e(p.name)}</h1>
+        <p class="row small" style="margin-top:6px"><span class="pill ${st[2]}">${st[1]}</span>${ui.avatar(p.owner)} ${e(ui.personName(p.owner))}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</p></div>
+        <button class="btn" id="ep">Edit project</button><button class="btn primary" id="nt">${ui.icon('plus', 16)} Add task</button></div>
+        <div class="tabs">${[['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List'], ['overview', 'Overview']].map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div id="pb"></div>`;
+      el.querySelector('#ep').onclick = () => projectModal(ctx, p);
+      el.querySelector('#nt').onclick = () => ui.taskModal(null, { projectId: id, sprintId: state.sprint && state.sprint !== 'all' ? state.sprint : '' });
+      el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; history.replaceState(null, '', '#projects/' + id + '/' + state.tab); draw(); }));
+      const pb = el.querySelector('#pb');
+      if (state.tab === 'board') board(pb, p, sprints, all);
+      else if (state.tab === 'sprints') sprintsView(pb, p, sprints, all);
+      else if (state.tab === 'list') listView(pb, all);
+      else overview(pb, p, all, sprints);
+    }
+
+    function board(pb, p, sprints, all) {
+      let tasks = state.sprint === 'all' ? all : all.filter((t) => t.sprintId === state.sprint);
+      if (state.assignee) tasks = tasks.filter((t) => t.assignee === state.assignee);
+      const cols = state.sprint === 'all' ? [['backlog', 'Backlog']].concat(COLS) : COLS;
+      const sp = sprints.find((s) => s.id === state.sprint);
+      const pr = progress(tasks);
+      pb.innerHTML = `<div class="row" style="margin-bottom:12px">
+        <select id="ss" style="width:auto">${sprints.filter((s) => s.status !== 'done').map((s) => `<option value="${e(s.id)}"${s.id === state.sprint ? ' selected' : ''}>${e(s.name)}${s.status === 'active' ? ' (active)' : ''}</option>`).join('')}<option value="all"${state.sprint === 'all' ? ' selected' : ''}>All tasks</option></select>
+        <select id="sa" style="width:auto"><option value="">Everyone</option>${ctx.people.map((x) => `<option value="${e(x.id)}"${state.assignee === x.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>
+        ${sp ? `<span class="small muted">${e(ui.fmtDate(sp.start))} to ${e(ui.fmtDate(sp.end))} · ${Math.max(0, ui.daysBetween(ui.today(), sp.end))} days left · ${pr.done}/${pr.total} pts</span><div class="bar ok" style="width:140px"><i style="width:${pr.pct}%"></i></div>` : ''}
+        ${sp && sp.goal ? `<span class="small" style="flex-basis:100%"><b>Sprint goal:</b> ${e(sp.goal)}</span>` : ''}</div>
+        <div class="board" style="--cols:${cols.length}">${cols.map(([s, l]) => {
+          const ts = tasks.filter((t) => (t.status || 'todo') === s).sort((a, b) => (a.order || 0) - (b.order || 0));
+          return `<div class="col" data-col="${s}"><div class="col-h">${ui.statusPill(s).replace(/>[^<]+</, '>' + l + '<')}<span class="n">${ts.length}</span></div>
+            ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
+            ${s === 'todo' || s === 'backlog' ? `<form class="qa" data-qa="${s}"><input placeholder="+ Add a task" aria-label="Quick add task"></form>` : ''}</div>`;
+        }).join('')}</div>`;
+      pb.querySelector('#ss').onchange = (ev) => { state.sprint = ev.target.value; draw(); };
+      pb.querySelector('#sa').onchange = (ev) => { state.assignee = ev.target.value; draw(); };
+      pb.querySelectorAll('.kc').forEach((c) => {
+        c.onclick = () => ui.taskModal(store.get('tasks', c.dataset.id));
+        c.ondragstart = (ev) => { dragId = c.dataset.id; c.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', dragId); };
+        c.ondragend = () => c.classList.remove('dragging');
+      });
+      pb.querySelectorAll('.col').forEach((col) => {
+        col.ondragover = (ev) => { ev.preventDefault(); col.classList.add('over'); };
+        col.ondragleave = () => col.classList.remove('over');
+        col.ondrop = (ev) => {
+          ev.preventDefault(); col.classList.remove('over');
+          const tid = ev.dataTransfer.getData('text/plain') || dragId; const t = store.get('tasks', tid); if (!t) return;
+          const s = col.dataset.col; const cards = Array.from(col.querySelectorAll('.kc')).filter((k) => k.dataset.id !== tid);
+          const after = cards.find((k) => ev.clientY < k.getBoundingClientRect().top + k.offsetHeight / 2);
+          const orderOf = (k) => (store.get('tasks', k.dataset.id) || {}).order || 0;
+          let order;
+          if (after) { const i = cards.indexOf(after); const prev = cards[i - 1]; order = prev ? (orderOf(prev) + orderOf(after)) / 2 : orderOf(after) - 1; } else order = cards.length ? orderOf(cards[cards.length - 1]) + 1 : 0;
+          const patch = { id: tid, status: s, order };
+          if (s === 'done' && t.status !== 'done') patch.doneAt = new Date().toISOString();
+          store.put('tasks', patch);
+        };
+      });
+      pb.querySelectorAll('[data-qa]').forEach((f) => (f.onsubmit = (ev) => {
+        ev.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return;
+        ui.addTask({ title: v, projectId: id, status: f.dataset.qa, sprintId: state.sprint !== 'all' ? state.sprint : '', assignee: '' });
+        setTimeout(() => { const i = el.querySelector(`[data-qa="${f.dataset.qa}"] input`); if (i) i.focus(); }, 30);
+      }));
+    }
+
+    function sprintsView(pb, p, sprints, all) {
+      const backlog = all.filter((t) => !t.sprintId && t.status !== 'done');
+      const opts = (cur) => `<option value="">Backlog</option>` + sprints.filter((s) => s.status !== 'done').map((s) => `<option value="${e(s.id)}"${s.id === cur ? ' selected' : ''}>${e(s.name)}</option>`).join('');
+      const block = (s) => {
+        const ts = all.filter((t) => t.sprintId === s.id); const pr = progress(ts);
+        const label = s.status === 'active' ? '<span class="pill warn">Active</span>' : s.status === 'done' ? '<span class="pill ok">Completed</span>' : '<span class="pill info">Planned</span>';
+        return `<div class="sprint"><div class="h"><h3>${e(s.name)}</h3>${label}<span class="small muted">${e(ui.fmtDate(s.start))} to ${e(ui.fmtDate(s.end))} · ${pr.done}/${pr.total} pts</span>
+          ${s.status === 'planned' ? `<button class="btn sm" data-start="${e(s.id)}">Start sprint</button>` : ''}${s.status === 'active' ? `<button class="btn sm primary" data-complete="${e(s.id)}">Complete sprint</button>` : ''}<button class="btn sm ghost" data-edit="${e(s.id)}">Edit</button></div>
+          ${s.goal ? `<div class="goal">Goal: ${e(s.goal)}</div>` : ''}
+          <div class="tasklist">${ts.length ? ts.map((t) => moveRow(t)).join('') : '<div class="muted small" style="padding:12px 6px">No tasks. Move some in from the backlog.</div>'}</div></div>`;
+      };
+      const moveRow = (t) => `<div class="row" style="border-bottom:1px solid var(--line)"><div style="flex:1">${ui.taskRow(t, { noProject: true, status: true })}</div><select data-move="${e(t.id)}" style="width:auto;min-height:32px;font-size:13px" aria-label="Move to sprint">${opts(t.sprintId)}</select></div>`;
+      const shown = sprints.filter((s) => s.status !== 'done');
+      const done = sprints.filter((s) => s.status === 'done');
+      pb.innerHTML = `<div class="row" style="margin-bottom:12px"><span class="muted small" style="margin-right:auto">Plan sprints of ${e(p.sprintDays || 14)} days. Only one sprint runs at a time; unfinished work returns to the backlog when you complete it.</span><button class="btn" id="nsp">${ui.icon('plus', 16)} New sprint</button></div>
+        ${shown.map(block).join('')}
+        <div class="sprint"><div class="h"><h3>Backlog</h3><span class="small muted">${backlog.length} tasks</span></div><div class="tasklist">${backlog.length ? backlog.map(moveRow).join('') : '<div class="muted small" style="padding:12px 6px">Backlog is empty.</div>'}</div>
+          <form class="qa" id="bqa" style="padding:8px 14px 12px"><input placeholder="+ Add to backlog"></form></div>
+        ${done.length ? `<details><summary class="muted" style="cursor:pointer;margin:8px 0">Completed sprints (${done.length})</summary>${done.slice().reverse().map(block).join('')}</details>` : ''}`;
+      ui.bindTaskRows(pb);
+      pb.querySelector('#nsp').onclick = () => sprintModal(ctx, p, null);
+      pb.querySelector('#bqa').onsubmit = (ev) => { ev.preventDefault(); const v = ev.target.querySelector('input').value.trim(); if (v) ui.addTask({ title: v, projectId: id, status: 'backlog', sprintId: '', assignee: '' }); };
+      pb.querySelectorAll('[data-move]').forEach((s) => (s.onchange = () => { const t = store.get('tasks', s.dataset.move); store.put('tasks', { id: t.id, sprintId: s.value, status: s.value && t.status === 'backlog' ? 'todo' : !s.value && t.status === 'todo' ? 'backlog' : t.status }); }));
+      pb.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => sprintModal(ctx, p, store.get('sprints', b.dataset.edit))));
+      pb.querySelectorAll('[data-start]').forEach((b) => (b.onclick = () => {
+        if (sprints.some((s) => s.status === 'active')) return ui.toast('Complete the active sprint first', 'bad');
+        store.put('sprints', { id: b.dataset.start, status: 'active', start: ui.today(), end: ui.addDays(ui.today(), (p.sprintDays || 14) - 1) });
+        state.sprint = b.dataset.start; ui.toast('Sprint started');
+      }));
+      pb.querySelectorAll('[data-complete]').forEach((b) => ui.confirmBtn(b, () => {
+        const sid = b.dataset.complete; const next = sprints.find((s) => s.status === 'planned');
+        const open = all.filter((t) => t.sprintId === sid && t.status !== 'done');
+        open.forEach((t) => store.put('tasks', { id: t.id, sprintId: next ? next.id : '', status: next ? t.status : 'backlog' }));
+        const ts = all.filter((t) => t.sprintId === sid); const pr = progress(ts.filter((t) => t.status === 'done'));
+        store.put('sprints', { id: sid, status: 'done', completedAt: ui.today(), velocity: pr.done });
+        state.sprint = null;
+        ui.toast('Sprint completed. ' + open.length + ' unfinished task' + (open.length === 1 ? '' : 's') + ' moved to ' + (next ? next.name : 'the backlog') + '.');
+      }, 'Click again: complete sprint'));
+    }
+
+    function listView(pb, all) {
+      const rows = all.slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9').localeCompare(b.due || '9'));
+      pb.innerHTML = rows.length ? `<div class="card scroll" style="padding:0"><table class="tbl"><thead><tr><th>Task</th><th>Status</th><th>Assignee</th><th>Due</th><th>Sprint</th><th class="num">Points</th></tr></thead><tbody>${rows.map((t) => { const s = store.get('sprints', t.sprintId); return `<tr class="click" data-open="${e(t.id)}"><td><span class="prio ${e(t.priority || 'low')}" style="display:inline-block;margin-right:6px"></span>${e(t.title)}</td><td>${ui.statusPill(t.status)}</td><td><span class="row" style="flex-wrap:nowrap">${ui.avatar(t.assignee)} ${e(ui.personName(t.assignee, true))}</span></td><td>${ui.dueHtml(t)}</td><td class="small muted">${e(s ? s.name : 'Backlog')}</td><td class="num">${e(t.points == null ? '' : t.points)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No tasks in this project yet.</div>';
+      pb.querySelectorAll('[data-open]').forEach((r) => (r.onclick = () => ui.taskModal(store.get('tasks', r.dataset.open))));
+    }
+
+    function overview(pb, p, all, sprints) {
+      const by = ui.STATUSES.map(([s, l]) => [l, all.filter((t) => t.status === s).length, s]);
+      const colors = { backlog: 'var(--line)', todo: 'var(--info)', doing: 'var(--warn)', review: 'var(--accent)', done: 'var(--ok)' };
+      const people = ctx.people.map((x) => [x, all.filter((t) => t.assignee === x.id && t.status !== 'done').length]).filter((x) => x[1]);
+      const vel = sprints.filter((s) => s.status === 'done' && s.velocity != null);
+      pb.innerHTML = `<div class="grid2"><div class="card"><h3>About</h3><div>${p.description ? ui.md(p.description) : '<span class="muted">No description yet.</span>'}</div>
+        <div class="small muted" style="margin-top:10px">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}${p.start ? ' · started ' + e(ui.fmtDate(p.start)) : ''}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</div></div>
+        <div class="card"><h3>Status of ${all.length} tasks</h3><div class="statbar">${by.map(([l, n, s]) => (n ? `<i title="${e(l)}: ${n}" style="width:${(n / all.length) * 100}%;background:${colors[s]}"></i>` : '')).join('')}</div>
+          <div class="row small" style="margin-top:8px">${by.map(([l, n, s]) => `<span class="row" style="gap:4px"><span class="prj-sw" style="background:${colors[s]}"></span>${e(l)} ${n}</span>`).join('')}</div>
+          <h3 style="margin-top:16px">Open work by person</h3>${people.length ? people.map(([x, n]) => `<div class="row" style="margin-top:6px">${ui.avatar(x.id)}<span style="flex:1">${e(x.name)}</span><b>${n}</b></div>`).join('') : '<div class="muted small">Nothing open.</div>'}
+          ${vel.length ? `<h3 style="margin-top:16px">Velocity</h3><div class="small">${vel.map((s) => e(s.name) + ': ' + e(s.velocity) + ' pts').join(' · ')}</div>` : ''}</div></div>`;
+    }
+
+    return ctx.ui.live(el, ['projects', 'sprints', 'tasks', 'people'], draw);
+  }
+
+  HHOS.register({
+    id: 'projects', label: 'Projects', group: 'Workspace', order: 30, icon: 'board',
+    mount(el, ctx) {
+      css();
+      if (ctx.params.id) return viewProject(el, ctx, ctx.params.id);
+      return viewList(el, ctx);
+    },
+    sample({ today, addDays }) {
+      const T = today(); const d = (n) => addDays(T, n);
+      const projects = [
+        { id: 'prj_brand', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#c8371e', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
+        { id: 'prj_web', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#2b5c9e', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
+        { id: 'prj_ops', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f7d4f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
+        { id: 'prj_onb', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#8a5a00', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
+        { id: 'prj_miso', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6b3fa0', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
+        { id: 'prj_dx', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#0f7c86', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
+      ];
+      const sprints = [
+        { id: 'sp_brd1', projectId: 'prj_brand', name: 'Sprint 1', start: d(-14), end: d(-1), status: 'done', goal: 'Logo direction approved', velocity: 8 },
+        { id: 'sp_brd2', projectId: 'prj_brand', name: 'Sprint 2', start: d(0), end: d(13), status: 'active', goal: 'Business cards sent to print' },
+        { id: 'sp_web1', projectId: 'prj_web', name: 'Sprint 1', start: d(-3), end: d(10), status: 'active', goal: 'Sitemap and homepage design approved' },
+        { id: 'sp_web2', projectId: 'prj_web', name: 'Sprint 2', start: d(11), end: d(24), status: 'planned', goal: 'Build and publish v1' },
+        { id: 'sp_ops1', projectId: 'prj_ops', name: 'Sprint 3', start: d(-6), end: d(7), status: 'active', goal: 'Order-to-delivery SOP drafted and tested with Wonjin warehouse' },
+        { id: 'sp_onb1', projectId: 'prj_onb', name: 'Sprint 1', start: d(-5), end: d(8), status: 'active', goal: 'Changsoo Park productive in week one' },
+      ];
+      const t = (id, title, projectId, sprintId, status, assignee, due, priority, points, extra) => Object.assign({ id, title, projectId, sprintId, status, assignee, due: due == null ? '' : d(due), priority, points }, extra || {});
+      const tasks = [
+        t('t1', 'Final logo files (KR/EN lockups)', 'prj_brand', 'sp_brd1', 'done', 'jack', -3, 'high', 3),
+        t('t2', 'Collect name, title and phone for each card', 'prj_brand', 'sp_brd2', 'doing', 'jack', 1, 'urgent', 1),
+        t('t3', 'Business card layout, front and back', 'prj_brand', 'sp_brd2', 'review', 'jack', 2, 'urgent', 3, { goalId: 'g4' }),
+        t('t4', 'CEO approval of card design', 'prj_brand', 'sp_brd2', 'todo', 'gscho', 4, 'high', 1),
+        t('t5', 'Get quotes from two print shops', 'prj_brand', 'sp_brd2', 'todo', 'cspark', 6, 'med', 1),
+        t('t6', 'Confirm official English company name', 'prj_brand', 'sp_brd2', 'todo', 'gscho', 3, 'high', 1),
+        t('t7', 'Word and PowerPoint templates', 'prj_brand', '', 'backlog', 'jack', null, 'low', 3),
+        t('t8', 'Sitemap and page list', 'prj_web', 'sp_web1', 'doing', 'jack', 3, 'high', 2),
+        t('t9', 'Decide what the site may say publicly', 'prj_web', 'sp_web1', 'todo', 'jwsong', 5, 'high', 1, { description: 'Licensed scope and verified capabilities only. No client list, supply terms or competitor data.' }),
+        t('t10', 'Point huguenot.co.kr DNS to Vercel', 'prj_web', 'sp_web2', 'todo', 'jack', 12, 'med', 1),
+        t('t11', 'Homepage copy in Korean and English', 'prj_web', 'sp_web1', 'todo', 'jack', 8, 'med', 3),
+        t('t12', 'Order intake SOP (phone, fax, KakaoTalk)', 'prj_ops', 'sp_ops1', 'doing', 'jwsong', 2, 'high', 3, { goalId: 'g2' }),
+        t('t13', 'Agree dispatch cut-off times with Wonjin warehouse', 'prj_ops', 'sp_ops1', 'todo', 'jwsong', 4, 'high', 2),
+        t('t14', 'Cold-chain and psychotropic dispatch rules (no Friday cold-chain)', 'prj_ops', 'sp_ops1', 'review', 'jwsong', 1, 'urgent', 2),
+        t('t15', 'Month-end close checklist', 'prj_ops', '', 'backlog', 'jwsong', null, 'med', 3),
+        t('t16', 'RACI sign-off for payments and price approvals', 'prj_ops', 'sp_ops1', 'todo', 'gscho', 6, 'high', 2),
+        t('t17', 'KPIS / NIMS reporting owner and backup', 'prj_ops', '', 'backlog', 'gscho', null, 'high', 1),
+        t('t18', 'Laptop, email and SIMS account for Changsoo', 'prj_onb', 'sp_onb1', 'todo', 'gscho', 2, 'urgent', 1),
+        t('t19', 'Week-one plan: warehouse visit, slips scanning', 'prj_onb', 'sp_onb1', 'doing', 'jwsong', 2, 'high', 2),
+        t('t20', 'Handover doc for Sunkyung Lee (14 functions)', 'prj_onb', '', 'backlog', 'jack', null, 'med', 5),
+        t('t21', 'Misomall listing terms review', 'prj_miso', '', 'backlog', 'gscho', null, 'low', 2),
+        t('t22', 'Digital check-up scorecard template', 'prj_dx', '', 'backlog', 'jack', null, 'low', 3),
+      ];
+      return { projects, sprints, tasks };
+    },
+  });
+})();
