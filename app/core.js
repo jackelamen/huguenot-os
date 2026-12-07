@@ -60,26 +60,40 @@
       return cache.get(coll);
     },
     get(coll, id) { if (!id) return null; return store.list(coll).find((r) => r.id === id) || null; },
-    put(coll, row) {
+    /** Save a row. opts.raw skips permission hooks, ownership stamps and notifications (restore, sample data). */
+    put(coll, row, opts) {
+      opts = opts || {};
       if (account && account.role === 'viewer') { toast('Your account is read-only', 'bad'); return Object.assign({}, row); }
       const rows = store.list(coll);
       const now = new Date().toISOString();
       const existing = row.id ? rows.find((r) => r.id === row.id) : null;
+      if (!opts.raw) {
+        row = Object.assign({}, row);
+        if (!existing && row.createdBy == null && !NO_STAMP.includes(coll)) row.createdBy = me();
+        row = proposeIfNeeded(coll, existing, row);
+        const why = blockedReason(coll, existing, row);
+        if (why) { toastOnce(why); return existing ? Object.assign({}, existing) : Object.assign({}, row); }
+      }
       const saved = Object.assign({}, existing || { createdAt: now }, row, { id: row.id || uid(), updatedAt: now });
       cache.set(coll, existing ? rows.map((r) => (r.id === saved.id ? saved : r)) : rows.concat([saved]));
       emit(coll);
+      const undo = () => { const cur = store.list(coll); cache.set(coll, existing ? cur.map((r) => (r.id === saved.id ? existing : r)) : cur.filter((r) => r.id !== saved.id)); emit(coll); };
       if (sb) {
         const { id, ...data } = saved;
-        sb.from('records').upsert({ coll, id, data, updated_at: now }).then(({ error }) => error && fail(error.message));
+        sb.from('records').upsert({ coll, id, data, updated_at: now }).then(({ error }) => { if (error) { undo(); fail(friendlyError(error.message)); } });
       } else lsWrite(coll);
+      if (!opts.raw && !opts.quiet) { try { afterSave(coll, existing, saved); } catch (e) { console.error(e); } }
       return saved;
     },
-    remove(coll, id) {
+    remove(coll, id, opts) {
       if (account && account.role === 'viewer') { toast('Your account is read-only', 'bad'); return; }
+      const old = store.get(coll, id);
+      if (!(opts && opts.raw) && old && !canChange(coll, old)) { toastOnce('Only ' + ownerText(old) + ' or an admin can delete this.'); return; }
       cache.set(coll, store.list(coll).filter((r) => r.id !== id));
       emit(coll);
-      if (sb) sb.from('records').delete().eq('coll', coll).eq('id', id).then(({ error }) => error && fail(error.message));
+      if (sb) sb.from('records').delete().eq('coll', coll).eq('id', id).then(({ error }) => { if (error) { if (old) { cache.set(coll, store.list(coll).concat([old])); emit(coll); } fail(friendlyError(error.message)); } });
       else lsWrite(coll);
+      if (old && !(opts && opts.raw)) { try { afterRemove(coll, old); } catch (e) { console.error(e); } }
     },
     /** Subscribe to changes in one collection ('*' = any). Returns an unsubscribe function. */
     on(coll, fn) {
@@ -164,7 +178,7 @@
     if (account) return account.person_id;
     try { return localStorage.getItem(LS + 'me') || 'jack'; } catch { return 'jack'; }
   }
-  function setMe(id) { try { localStorage.setItem(LS + 'me', id); } catch {} render(); }
+  function setMe(id) { try { localStorage.setItem(LS + 'me', id); } catch {} render(); bell(); }
   function personOptions(sel, allowNone) {
     return (allowNone ? '<option value="">Unassigned</option>' : '') + people().map((p) => '<option value="' + esc(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name + (p.ko ? ' ' + p.ko : '')) + '</option>').join('');
   }
@@ -193,6 +207,9 @@
     roles: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
     pulse: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
     dot: '<circle cx="12" cy="12" r="4"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    activity: '<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>',
   };
   const icon = (name, size) => '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.dot) + '</svg>';
 
@@ -265,14 +282,14 @@
     opts = opts || {};
     const proj = t.projectId ? store.get('projects', t.projectId) : null;
     return '<div class="trow' + (t.status === 'done' ? ' done' : '') + '" data-task="' + esc(t.id) + '"><input type="checkbox" data-done ' + (t.status === 'done' ? 'checked' : '') + ' aria-label="Mark done"><span class="prio ' + esc(t.priority || 'low') + '" title="' + esc(t.priority || '') + ' priority"></span><span class="t">' + esc(t.title) + '</span><span class="meta">' +
-      (proj && !opts.noProject ? '<span class="pill">' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</span>' : '') + (t.link && t.link.module ? '<span class="pill info">' + esc(t.link.label || t.link.module) + '</span>' : '') + (opts.status ? statusPill(t.status) : '') + dueHtml(t) + (opts.noAvatar ? '' : avatar(t.assignee)) + '</span></div>';
+      (proj && !opts.noProject ? '<span class="pill">' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</span>' : '') + (t.link && t.link.module ? '<span class="pill info">' + esc(t.link.label || t.link.module) + '</span>' : '') + (t.proposedAssignee ? '<span class="pill warn" title="Waiting for them to accept">' + (t.proposedAssignee === me() ? 'Asked to you' : 'Asked: ' + esc(personName(t.proposedAssignee, true))) + '</span>' : '') + (opts.status ? statusPill(t.status) : '') + dueHtml(t) + (opts.noAvatar ? '' : avatar(t.assignee)) + '</span></div>';
   }
   /** Wire clicks on task rows inside el. */
   function bindTaskRows(el) {
     el.querySelectorAll('[data-task]').forEach((row) => {
       const id = row.getAttribute('data-task');
       const cb = row.querySelector('[data-done]');
-      if (cb) { cb.onclick = (e) => { e.stopPropagation(); const t = store.get('tasks', id); if (t) store.put('tasks', { id, status: cb.checked ? 'done' : (t.prevStatus || 'todo'), prevStatus: t.status, doneAt: cb.checked ? new Date().toISOString() : null }); }; }
+      if (cb) { cb.onclick = (e) => { e.stopPropagation(); const t = store.get('tasks', id); if (t && !canEdit(t)) { cb.checked = t.status === 'done'; toastOnce('This task belongs to ' + ownerText(t) + '. Only they or an admin can change it.'); return; } if (t) store.put('tasks', { id, status: cb.checked ? 'done' : (t.prevStatus || 'todo'), prevStatus: t.status, doneAt: cb.checked ? new Date().toISOString() : null }); }; }
       row.addEventListener('click', (e) => { if (e.target.closest('[data-done]')) return; taskModal(store.get('tasks', id)); });
     });
   }
@@ -282,9 +299,15 @@
     const sprints = store.list('sprints').filter((s) => !t.projectId || s.projectId === t.projectId);
     const goals = store.list('goals');
     const comments = (t.comments || []).map((c) => '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row small">' + avatar(c.by) + '<b>' + esc(personName(c.by, true)) + '</b><span class="muted">' + esc(timeAgo(c.at)) + '</span></div><div style="white-space:pre-wrap;margin-top:4px">' + esc(c.text) + '</div></div>').join('');
-    const body = '<div class="form">' +
+    const editable = !t.id || canEdit(t);
+    const askedMe = t.id && t.proposedAssignee === me();
+    const note = askedMe
+      ? '<div class="tnote"><span><b>' + esc(personName(t.proposedBy, true)) + '</b> asks you to take this task.</span><button type="button" class="btn sm primary" data-acc>Accept</button><button type="button" class="btn sm" data-dec>Decline</button></div>'
+      : t.proposedAssignee ? '<div class="tnote info"><span>Waiting for <b>' + esc(personName(t.proposedAssignee, true)) + '</b> to accept. It stays with ' + esc(t.assignee ? personName(t.assignee, true) : 'nobody') + ' until then.</span></div>'
+      : !editable ? '<div class="tnote info"><span>This task belongs to ' + esc(ownerText(t)) + '. You can comment; only they or an admin can change it.</span></div>' : '';
+    const body = note + '<div class="form"><fieldset style="display:contents"' + (editable ? '' : ' disabled') + '>' +
       '<div class="field full"><label>Task</label><input name="title" required value="' + esc(t.title || '') + '" placeholder="What needs to be done?"></div>' +
-      '<div class="field"><label>Assignee</label><select name="assignee">' + personOptions(t.assignee, true) + '</select></div>' +
+      '<div class="field"><label>Assignee</label><select name="assignee">' + personOptions(t.proposedAssignee && t.proposedBy === me() ? t.proposedAssignee : t.assignee, true) + '</select><small class="muted" data-hint></small></div>' +
       '<div class="field"><label>Due date</label><input type="date" name="due" value="' + esc(t.due || '') + '"></div>' +
       '<div class="field"><label>Status</label><select name="status">' + STATUSES.map(([v, l]) => '<option value="' + v + '"' + (t.status === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
       '<div class="field"><label>Priority</label><select name="priority">' + PRIOS.map(([v, l]) => '<option value="' + v + '"' + (t.priority === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
@@ -292,7 +315,7 @@
       '<div class="field"><label>Sprint</label><select name="sprintId"><option value="">Backlog (no sprint)</option>' + sprints.filter((s) => s.status !== 'done' || s.id === t.sprintId).map((s) => '<option value="' + esc(s.id) + '"' + (s.id === t.sprintId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></div>' +
       (POINTS ? '<div class="field"><label>Story points</label><input type="number" min="0" step="1" name="points" value="' + esc(t.points == null ? '' : t.points) + '"></div>' : '') +
       '<div class="field"><label>Supports goal</label><select name="goalId"><option value="">None</option>' + goals.map((g) => '<option value="' + esc(g.id) + '"' + (g.id === t.goalId ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></div>' +
-      '<div class="field full"><label>Details</label><textarea name="description" placeholder="Notes, links, acceptance criteria">' + esc(t.description || '') + '</textarea></div>' +
+      '<div class="field full"><label>Details</label><textarea name="description" placeholder="Notes, links, acceptance criteria">' + esc(t.description || '') + '</textarea></div></fieldset>' +
       (t.id ? '<div class="field full"><label>Comments</label>' + (comments || '<div class="muted small">No comments yet.</div>') + '<textarea name="_comment" placeholder="Add a comment" style="min-height:60px;margin-top:6px"></textarea></div>' : '') +
       (t.link && t.link.module ? '<div class="field full"><span>Linked to</span><a href="#' + esc(t.link.module) + '/' + esc(t.link.id || '') + '" class="btn sm" data-x style="align-self:flex-start">' + esc(t.link.label || t.link.module) + '</a></div>' : '') +
       '</div>';
@@ -300,22 +323,304 @@
       title: t.id ? 'Edit task' : 'New task', body, wide: true,
       onSave(form) {
         const d = formData(form); const c = d._comment; delete d._comment;
+        if (!editable) {
+          if (c) { store.put('tasks', { id: t.id, comments: (t.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: c }]) }); toast('Comment added'); }
+          return;
+        }
         if (!d.title) return false;
+        // Re-picking the person already asked keeps the request as it is.
+        if (t.proposedAssignee && d.assignee === t.proposedAssignee) d.assignee = t.assignee || '';
         const row = Object.assign({}, t, d);
         if (c) row.comments = (t.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: c }]);
         if (d.status === 'done' && t.status !== 'done') row.doneAt = new Date().toISOString();
         if (!t.id) row.createdBy = me();
-        store.put('tasks', row);
-        toast(t.id ? 'Task saved' : 'Task added');
+        const saved = store.put('tasks', row);
+        if (saved.proposedAssignee && saved.proposedAssignee !== t.proposedAssignee) toast('Sent to ' + personName(saved.proposedAssignee, true) + ' to accept');
+        else toast(t.id ? 'Task saved' : 'Task added');
       },
-      onDelete: t.id ? () => { store.remove('tasks', t.id); toast('Task deleted'); } : null,
-      onOpen(form) {
+      saveLabel: editable ? 'Save' : 'Add comment',
+      onDelete: t.id && editable ? () => { store.remove('tasks', t.id); toast('Task deleted'); } : null,
+      onOpen(form, close) {
+        const acc = form.querySelector('[data-acc]'), dec = form.querySelector('[data-dec]');
+        if (acc) acc.onclick = () => { notifs.respond(store.get('tasks', t.id), true); close(); };
+        if (dec) dec.onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
+        const as = form.querySelector('[name=assignee]'), hint = form.querySelector('[data-hint]');
+        const showHint = () => { hint.textContent = !isAdmin() && as.value && as.value !== me() && as.value !== (t.assignee || '') ? personName(as.value, true) + ' will be asked to accept. Until then it stays with ' + (t.id && t.assignee ? personName(t.assignee, true) : 'you') + '.' : ''; };
+        as.addEventListener('change', showHint); showHint();
         const ps = form.querySelector('[name=projectId]'), ss = form.querySelector('[name=sprintId]');
         ps.onchange = () => { const list = store.list('sprints').filter((s) => s.projectId === ps.value && s.status !== 'done'); ss.innerHTML = '<option value="">Backlog (no sprint)</option>' + list.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join(''); };
         form.querySelectorAll('a[data-x]').forEach((a) => a.addEventListener('click', () => setTimeout(() => document.querySelector('.overlay')?.remove(), 0)));
       },
     });
   }
+
+  // ---------------------------------------------------------------- permissions
+  // Who may change what. Mirrors records_guard() in supabase/schema.sql: change both together.
+  //   Admins change anything. Everyone else changes rows they own (their id is in one of
+  //   OWNER_KEYS or in attendees) and rows nobody owns. Anyone may add a comment.
+  //   Giving a task to someone else becomes a proposal they accept or decline.
+  const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
+  const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
+  const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
+  const NO_STAMP = ['notifications', 'activity', 'people'];
+  function isAdmin() {
+    if (account) return account.role === 'admin';
+    try { return localStorage.getItem(LS + '_demorole') !== 'member'; } catch { return true; }
+  }
+  function ownersOf(row) {
+    const s = new Set();
+    if (!row) return [];
+    OWNER_KEYS.forEach((k) => { if (typeof row[k] === 'string' && row[k]) s.add(row[k]); });
+    if (Array.isArray(row.attendees)) row.attendees.forEach((v) => { if (typeof v === 'string' && v) s.add(v); });
+    return Array.from(s);
+  }
+  /** People to tell when an item changes: its owner or assignee, else its creator. */
+  function primaryOwners(row) {
+    const s = new Set();
+    PRIMARY_KEYS.forEach((k) => { if (typeof row[k] === 'string' && row[k]) s.add(row[k]); });
+    if (!s.size && row.createdBy) s.add(row.createdBy);
+    return Array.from(s);
+  }
+  function canEdit(row) { if (isAdmin() || !row) return true; const o = ownersOf(row); return !o.length || o.includes(me()); }
+  function canChange(coll, row) {
+    if (isAdmin()) return true;
+    if (account && account.role === 'viewer') return false;
+    if (coll === 'notifications') return row.to === me() || row.from === me();
+    if (coll === 'activity') return false;
+    if (coll === 'people') return row.id === me();
+    return canEdit(row);
+  }
+  function ownerText(row) {
+    const o = primaryOwners(row).map((p) => personName(p, true));
+    return o.length ? o.join(' or ') : 'its owner';
+  }
+  function changedKeys(a, b) {
+    const ks = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
+    return Array.from(ks).filter((k) => k !== 'updatedAt' && JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k]));
+  }
+  function blockedReason(coll, old, row) {
+    if (isAdmin()) return '';
+    const next = Object.assign({}, old || {}, row);
+    if (coll === 'notifications') return (old ? old.to === me() || old.from === me() : next.from === me()) ? '' : 'That notification is not yours.';
+    if (coll === 'activity') return !old && next.by === me() ? '' : 'The activity log cannot be edited.';
+    if (coll === 'people') return old && old.id === me() ? '' : 'Only admins change the team list.';
+    if (!old) return next.assignee && next.assignee !== me() ? 'Giving work to someone else needs their acceptance.' : '';
+    const ch = changedKeys(old, next);
+    if (!ch.length) return '';
+    if (canEdit(old)) {
+      if (ch.includes('createdBy')) return 'Who created an item cannot be changed.';
+      if (ch.includes('assignee') && next.assignee && next.assignee !== me()) return 'Giving work to someone else needs their acceptance.';
+      return '';
+    }
+    if (ch.every((k) => k === 'comments')) return '';
+    if (old.proposedAssignee === me() && ch.every((k) => PROPOSAL_KEYS.includes(k)) && [me(), old.assignee || ''].includes(next.assignee || '') && !next.proposedAssignee) return '';
+    return 'This belongs to ' + ownerText(old) + '. Only they or an admin can change it.';
+  }
+  /** A member who gives a task to someone else makes a proposal instead. */
+  function proposeIfNeeded(coll, old, row) {
+    if (coll !== 'tasks' || isAdmin() || !('assignee' in row)) return row;
+    const to = row.assignee || '';
+    if (!to || to === me() || (old && to === (old.assignee || ''))) return row;
+    if (old && (!canEdit(old) || old.proposedAssignee === me())) return row;
+    return Object.assign({}, row, { assignee: old ? old.assignee || '' : '', proposedAssignee: to, proposedBy: me(), proposedAt: new Date().toISOString() });
+  }
+  let lastToast = { msg: '', at: 0 };
+  function toastOnce(msg) { const n = Date.now(); if (lastToast.msg === msg && n - lastToast.at < 4000) return; lastToast = { msg, at: n }; toast(msg, 'bad'); }
+  function friendlyError(msg) { return /row-level security/i.test(msg || '') ? 'You do not have permission to change this.' : msg; }
+
+  // ---------------------------------------------------------------- notifications + activity
+  // notifications { to, from, type, text, link:{coll,id,href}, at, read, answer }  private to `to` and `from`
+  // activity      { at, by, verb, coll, rid, title, projectId, target, status }  the company log, readable by all
+  const q = (s) => '“' + s + '”';
+  const STATUS_LABEL = (s) => (STATUSES.find((x) => x[0] === s) || [s, s])[1];
+  const ACTIVITY_COLLS = { tasks: 'task', projects: 'project', goals: 'goal', meetings: 'meeting', docs: 'doc' };
+  const QUIET_KEYS = ['prevStatus', 'doneAt', 'order', 'createdAt'];
+  function rowLabel(coll, s) { return String(s.title || s.name || s.number || (s.text || '').slice(0, 60) || coll); }
+  function linkFor(coll, s) {
+    const map = { projects: 'projects/' + s.id, sprints: 'projects/' + (s.projectId || ''), goals: 'goals/' + s.id, meetings: 'meetings/' + s.id, docs: 'docs/' + s.id, chat_messages: 'chat/' + (s.channelId || ''), inv_invoices: 'invoices/' + s.id };
+    let href = map[coll];
+    if (!href) href = /^crm_/.test(coll) ? 'crm/' + (s.accountId || s.id) : /^cal_/.test(coll) ? 'calendar' : /^roles_/.test(coll) ? 'roles' : /^inv_/.test(coll) ? 'invoices' : coll === 'tasks' ? '' : coll;
+    return { coll, id: s.id, href };
+  }
+  function openLink(link) {
+    if (!link) return;
+    if (link.coll === 'tasks') { const t = store.get('tasks', link.id); if (t) taskModal(t); else toast('That task was deleted'); return; }
+    if (link.href) go(link.href);
+  }
+  function notify(to, n) {
+    if (!to || to === me() || !person(to)) return;
+    store.put('notifications', Object.assign({ to, from: me(), at: new Date().toISOString(), read: false }, n), { quiet: true });
+  }
+  /** Edits are batched: one unread "edited" note per item per half hour. */
+  function notifyEdit(to, link, text) {
+    const since = new Date(Date.now() - 30 * 60e3).toISOString();
+    if (store.list('notifications').some((n) => n.to === to && n.from === me() && n.type === 'edit' && !n.read && n.link && n.link.id === link.id && n.at > since)) return;
+    notify(to, { type: 'edit', text, link });
+  }
+  function logActivity(verb, coll, s, extra) {
+    store.put('activity', Object.assign({ at: new Date().toISOString(), by: me(), verb, coll, rid: s.id, title: rowLabel(coll, s), projectId: coll === 'projects' ? s.id : s.projectId || '' }, extra || {}), { quiet: true });
+  }
+  function afterSave(coll, old, s) {
+    if (NO_STAMP.includes(coll)) return;
+    const who = personName(me(), true); const label = rowLabel(coll, s); const link = linkFor(coll, s);
+    if (!old) {
+      if (ACTIVITY_COLLS[coll]) logActivity('created', coll, s);
+      if (coll === 'tasks') {
+        if (s.assignee && s.assignee !== me()) { notify(s.assignee, { type: 'assigned', text: who + ' assigned you ' + q(label), link }); logActivity('assigned', coll, s, { target: s.assignee }); }
+        if (s.proposedAssignee) { notify(s.proposedAssignee, { type: 'proposal', text: who + ' asks you to take ' + q(label), link }); logActivity('proposed', coll, s, { target: s.proposedAssignee }); }
+      }
+      return;
+    }
+    const ch = changedKeys(old, s).filter((k) => !QUIET_KEYS.includes(k));
+    if (!ch.length) return;
+    let rest = ch;
+    if (coll === 'tasks') {
+      rest = ch.filter((k) => !PROPOSAL_KEYS.includes(k) && k !== 'comments' && k !== 'status');
+      if (old.proposedAssignee && !s.proposedAssignee && old.proposedAssignee === me()) {
+        const yes = s.assignee === me();
+        notify(old.proposedBy, { type: yes ? 'accepted' : 'declined', text: who + (yes ? ' accepted ' : ' declined ') + q(label), link });
+        logActivity(yes ? 'accepted' : 'declined', coll, s);
+        return;
+      }
+      if (ch.includes('proposedAssignee') && s.proposedAssignee) { notify(s.proposedAssignee, { type: 'proposal', text: who + ' asks you to take ' + q(label), link }); logActivity('proposed', coll, s, { target: s.proposedAssignee }); }
+      if (ch.includes('assignee') && s.assignee && s.assignee !== me()) {
+        notify(s.assignee, { type: 'assigned', text: who + ' assigned you ' + q(label), link });
+        if (old.assignee && old.assignee !== me()) notify(old.assignee, { type: 'edit', text: who + ' gave ' + q(label) + ' to ' + personName(s.assignee, true), link });
+        logActivity('assigned', coll, s, { target: s.assignee });
+      }
+      if (ch.includes('status')) {
+        logActivity(s.status === 'done' ? 'completed' : 'moved', coll, s, { status: s.status });
+        primaryOwners(old).filter((p) => p !== me()).forEach((p) => notifyEdit(p, link, who + (s.status === 'done' ? ' completed ' + q(label) : ' moved ' + q(label) + ' to ' + STATUS_LABEL(s.status))));
+      }
+      if (ch.includes('comments')) {
+        const c = (s.comments || []).slice(-1)[0];
+        if (c && c.by === me()) ownersOf(s).filter((p) => p !== me()).forEach((p) => notify(p, { type: 'comment', text: who + ' commented on ' + q(label) + ': ' + String(c.text).slice(0, 120), link }));
+      }
+    }
+    if (rest.length) {
+      const what = rest.includes('due') ? ' changed the due date of ' : ' edited ';
+      primaryOwners(old).filter((p) => p !== me()).forEach((p) => notifyEdit(p, link, who + what + q(label)));
+    }
+  }
+  function afterRemove(coll, old) {
+    if (NO_STAMP.includes(coll)) return;
+    const who = personName(me(), true);
+    if (coll === 'tasks') logActivity('deleted', coll, old);
+    primaryOwners(old).filter((p) => p !== me()).forEach((p) => notify(p, { type: 'edit', text: who + ' deleted ' + q(rowLabel(coll, old)), link: { coll, id: old.id, href: '' } }));
+  }
+
+  const notifs = {
+    mine() { return store.list('notifications').filter((n) => n.to === me()).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))); },
+    unread() { return notifs.mine().filter((n) => !n.read).length; },
+    read(n) { if (!n.read) store.put('notifications', { id: n.id, read: true }, { quiet: true }); },
+    readAll() { notifs.mine().filter((n) => !n.read).forEach(notifs.read); },
+    open(n) { notifs.read(n); openLink(n.link); },
+    pending(n) { if (n.type !== 'proposal' || n.answer || !n.link) return null; const t = store.get('tasks', n.link.id); return t && t.proposedAssignee === me() ? t : null; },
+    /** Accept or decline a task someone proposed to me. */
+    respond(t, yes) {
+      if (!t || t.proposedAssignee !== me()) { toast('This request was already answered or withdrawn'); return; }
+      const from = t.proposedBy;
+      store.put('tasks', { id: t.id, assignee: yes ? me() : t.assignee || '', proposedAssignee: '', proposedBy: '', proposedAt: '' });
+      store.list('notifications').filter((n) => n.to === me() && n.type === 'proposal' && !n.answer && n.link && n.link.id === t.id).forEach((n) => store.put('notifications', { id: n.id, read: true, answer: yes ? 'accepted' : 'declined' }, { quiet: true }));
+      toast(yes ? 'The task is yours now' : 'Declined. ' + personName(from, true) + ' will be told.');
+    },
+    item(n) {
+      const t = notifs.pending(n);
+      return '<div class="nitem' + (n.read ? '' : ' unread') + '" data-n="' + esc(n.id) + '" role="button" tabindex="0">' + avatar(n.from) + '<div class="nb"><div class="nt">' + esc(n.text) + '</div><div class="nm">' + esc(timeAgo(n.at)) + (n.answer ? ' · ' + esc(n.answer === 'accepted' ? 'You accepted' : 'You declined') : '') + '</div>' +
+        (t ? '<div class="row" style="margin-top:6px"><button type="button" class="btn sm primary" data-acc>Accept</button><button type="button" class="btn sm" data-dec>Decline</button></div>' : '') + '</div>' + (n.read ? '' : '<span class="ndot" aria-label="Unread"></span>') + '</div>';
+    },
+    bind(el, after) {
+      el.querySelectorAll('[data-n]').forEach((row) => {
+        const n = store.get('notifications', row.dataset.n); if (!n) return;
+        const acc = row.querySelector('[data-acc]'), dec = row.querySelector('[data-dec]');
+        if (acc) acc.onclick = (e) => { e.stopPropagation(); notifs.respond(notifs.pending(n), true); };
+        if (dec) dec.onclick = (e) => { e.stopPropagation(); notifs.respond(notifs.pending(n), false); };
+        const open = () => { notifs.open(n); if (after) after(); };
+        row.onclick = open; row.onkeydown = (e) => { if (e.key === 'Enter') open(); };
+      });
+    },
+  };
+
+  const VERB = {
+    created: (a) => 'created',
+    assigned: (a) => 'assigned ' + personName(a.target, true) + ' to',
+    proposed: (a) => 'asked ' + personName(a.target, true) + ' to take',
+    accepted: () => 'accepted',
+    declined: () => 'declined',
+    completed: () => 'completed',
+    moved: (a) => 'moved to ' + STATUS_LABEL(a.status) + ':',
+    deleted: () => 'deleted',
+  };
+  /** Company activity feed. opts: { limit, filters (show person/project pickers), person, project } */
+  function activityFeed(el, opts) {
+    opts = opts || {};
+    const state = opts.state || {};
+    if (state.person == null) state.person = opts.person || '';
+    if (state.project == null) state.project = opts.project || '';
+    if (state.limit == null) state.limit = opts.limit || 30;
+    const draw = () => {
+      const projects = store.list('projects');
+      let rows = store.list('activity').slice();
+      if (state.person) rows = rows.filter((a) => a.by === state.person || a.target === state.person);
+      if (state.project) rows = rows.filter((a) => a.projectId === state.project);
+      rows.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+      const more = rows.length > state.limit; rows = rows.slice(0, state.limit);
+      let day = '';
+      const list = rows.map((a) => {
+        const d = a.at ? ymd(new Date(a.at)) : ''; let h = '';
+        if (d !== day) { day = d; h += '<div class="aday">' + esc(d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : fmtDate(d)) + '</div>'; }
+        const proj = a.projectId && a.coll !== 'projects' ? store.get('projects', a.projectId) : null;
+        const kind = ACTIVITY_COLLS[a.coll] || '';
+        const gone = a.verb === 'deleted' || !store.get(a.coll, a.rid);
+        return h + '<div class="aitem">' + avatar(a.by) + '<div class="ab"><b>' + esc(personName(a.by, true)) + '</b> ' + esc((VERB[a.verb] || (() => a.verb))(a)) + ' ' + (kind && kind !== 'task' ? esc(kind) + ' ' : '') +
+          (gone ? '<span class="at">' + esc(a.title) + '</span>' : '<a href="#" class="at" data-coll="' + esc(a.coll) + '" data-rid="' + esc(a.rid) + '">' + esc(a.title) + '</a>') +
+          (proj ? ' <span class="pill">' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</span>' : '') + '</div><span class="aw" title="' + esc(a.at || '') + '">' + esc(timeAgo(a.at)) + '</span></div>';
+      }).join('');
+      el.innerHTML = (opts.filters ? '<div class="row afilt"><select data-f="person" aria-label="Person"><option value="">Everyone</option>' + people().map((p) => '<option value="' + esc(p.id) + '"' + (p.id === state.person ? ' selected' : '') + '>' + esc(personName(p.id)) + '</option>').join('') + '</select><select data-f="project" aria-label="Project"><option value="">All projects</option>' + projects.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === state.project ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' : '') +
+        '<div class="afeed">' + (list || '<div class="empty">Nothing yet. Task changes across the company show up here as they happen.</div>') + '</div>' +
+        (more ? '<button type="button" class="btn sm ghost" data-more>Show more</button>' : '');
+      el.querySelectorAll('[data-f]').forEach((s) => (s.onchange = () => { state[s.dataset.f] = s.value; draw(); }));
+      el.querySelectorAll('a[data-rid]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const r = store.get(a.dataset.coll, a.dataset.rid); if (r) openLink(linkFor(a.dataset.coll, r)); }));
+      const m = el.querySelector('[data-more]'); if (m) m.onclick = () => { state.limit += 30; draw(); };
+    };
+    return live(el, ['activity', 'projects', 'people'], draw);
+  }
+
+  // Styles for the bell, notifications and the activity feed (kept here so core.css stays the design system's).
+  (function () {
+    const s = document.createElement('style'); s.id = 'notif-css';
+    s.textContent = `
+.bellw{position:relative}
+.bell{position:relative}
+.bell .nbadge{position:absolute;top:2px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center}
+.npanel{position:absolute;right:0;top:calc(100% + 6px);width:min(380px,calc(100vw - 24px));max-height:min(520px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);z-index:60}
+.npanel header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.npanel header b{flex:1}
+.npanel footer{padding:8px 12px;border-top:1px solid var(--line);text-align:center}
+.nitem{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.nitem:last-child{border-bottom:0}
+.nitem:hover,.nitem:focus-visible{background:var(--panel2)}
+.nitem .nb{flex:1;min-width:0}
+.nitem .nt{overflow-wrap:anywhere}
+.nitem.unread .nt{font-weight:600}
+.nitem .nm{color:var(--muted);font-size:12px;margin-top:2px}
+.nitem .ndot{width:8px;height:8px;border-radius:50%;background:var(--sky);margin-top:6px;flex:none}
+.afilt{margin-bottom:8px}.afilt select{width:auto;min-width:140px}
+.aday{color:var(--muted);font-size:12px;font-weight:600;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.aday:first-child{margin-top:0}
+.aitem{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.aitem .ab{flex:1;min-width:0;overflow-wrap:anywhere}
+.aitem .at{color:var(--ink);font-weight:500}
+.aitem a.at{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.aitem a.at:hover{text-decoration-color:var(--sky)}
+.aitem .aw{color:var(--muted);font-size:12px;white-space:nowrap}
+.tnote{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);margin-bottom:12px;flex-wrap:wrap}
+.tnote.info{background:var(--sky-soft)}
+.tnote span{flex:1;min-width:200px}
+fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{background:var(--panel2);color:var(--muted);cursor:not-allowed}
+`;
+    document.head.appendChild(s);
+  })();
 
   // ---------------------------------------------------------------- helpers for modules
   /** Render fn into el now and whenever any of colls change. Returns unmount. */
@@ -353,7 +658,9 @@
     a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
-  const ui = { points: POINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go };
+  const ui = { points: POINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
+    /** canEdit(row[, coll]): may the signed-in person change this row? */
+    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink };
 
   // ---------------------------------------------------------------- router + shell
   function go(hash) { location.hash = '#' + String(hash).replace(/^#\/?/, ''); }
@@ -463,12 +770,12 @@
   }
   function loadSample() {
     const all = sampleCollections();
-    Object.keys(all).forEach((c) => { if (!store.list(c).length) all[c].forEach((r) => store.put(c, r)); });
+    Object.keys(all).forEach((c) => { if (!store.list(c).length) all[c].forEach((r) => store.put(c, r, { raw: true })); });
     try { localStorage.setItem(LS + '_sample', '1'); } catch {}
     toast('Sample data loaded');
   }
   function clearAll() {
-    store.collections().forEach((c) => store.list(c).slice().forEach((r) => store.remove(c, r.id)));
+    store.collections().forEach((c) => store.list(c).slice().forEach((r) => store.remove(c, r.id, { raw: true })));
     try { localStorage.removeItem(LS + '_sample'); } catch {}
     toast('All data cleared');
   }
@@ -480,14 +787,42 @@
       '<div class="shell"><aside class="side"><div class="brand"><span class="mark">' + '<svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>' + '</span><div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
       '<div class="side-foot">' + (account
         ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:8px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button></div>'
-        : '<label for="me">Viewing as</label><select id="me"></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
-      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
+        : '<label for="me">Viewing as</label><select id="me"></select><label for="drole" style="margin-top:6px">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
+      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
     const meSel = document.querySelector('#me'); if (meSel) meSel.onchange = (e) => setMe(e.target.value);
     const so = document.querySelector('#signout'); if (so) so.onclick = signOut;
+    const dr = document.querySelector('#drole'); if (dr) dr.onchange = () => { try { localStorage.setItem(LS + '_demorole', dr.value); } catch {} render(); bell(); };
     bindSearch();
+    bindBell();
+  }
+  function bell() {
+    const b = document.querySelector('#bell'); if (!b) return;
+    const n = notifs.unread(); const badge = b.querySelector('.nbadge');
+    badge.hidden = !n; badge.textContent = n > 99 ? '99+' : String(n);
+    b.setAttribute('aria-label', n ? n + ' unread notifications' : 'Notifications');
+    const p = document.querySelector('.npanel'); if (p && !p.hidden) drawPanel();
+  }
+  function drawPanel() {
+    const p = document.querySelector('.npanel');
+    const list = notifs.mine().slice(0, 15);
+    p.innerHTML = '<header><b>Notifications</b>' + (notifs.unread() ? '<button type="button" class="btn sm ghost" data-all>Mark all read</button>' : '') + '</header>' +
+      (list.length ? list.map(notifs.item).join('') : '<div class="empty" style="border:0">Nothing new. When someone assigns, asks, comments on or changes your work, it shows up here.</div>') +
+      '<footer><a href="#inbox" data-inbox>Open inbox</a></footer>';
+    const all = p.querySelector('[data-all]'); if (all) all.onclick = (e) => { e.stopPropagation(); notifs.readAll(); };
+    p.querySelector('[data-inbox]').onclick = () => closePanel();
+    notifs.bind(p, closePanel);
+  }
+  function closePanel() { const p = document.querySelector('.npanel'); if (p) p.hidden = true; const b = document.querySelector('#bell'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  function bindBell() {
+    const b = document.querySelector('#bell'); const p = document.querySelector('.npanel');
+    b.onclick = (e) => { e.stopPropagation(); if (p.hidden) { p.hidden = false; b.setAttribute('aria-expanded', 'true'); drawPanel(); } else closePanel(); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('.bellw') && !e.target.closest('.overlay')) closePanel(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+    store.on('notifications', bell); store.on('tasks', () => { if (!p.hidden) drawPanel(); });
+    bell();
   }
   function banner() {
     const b = document.querySelector('#banner'); if (!b) return;
@@ -586,6 +921,6 @@
     render();
   }
 
-  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin: () => !account || account.role === 'admin', signOut, loadSample, clearAll, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
+  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, signOut, loadSample, clearAll, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();

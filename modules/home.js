@@ -70,6 +70,7 @@
       const { ui, store } = ctx; const e = ui.esc;
       const lens = lensFrom(ctx);
       const G = window.HHOS_GOALS;
+      let feedOff = null; const feedState = {};
       const draw = () => {
         const T = ui.today(); const me = ctx.me;
         const qNow = G ? G.currentPeriod() : '';
@@ -95,6 +96,10 @@
         ui.bindTaskRows(el);
         const qa = el.querySelector('#qa'); if (qa) qa.onsubmit = (ev) => { ev.preventDefault(); const v = ev.target.title.value.trim(); if (v) ui.addTask({ title: v, assignee: me, due: T }); };
         const ps = el.querySelector('#pick'); if (ps) ps.onchange = () => ui.go('home/project/' + ps.value);
+        // Activity feed: mounted after each redraw; keeps its own filters across redraws.
+        if (feedOff) { feedOff(); feedOff = null; }
+        const fe = el.querySelector('[data-feed]');
+        if (fe) feedOff = fe.dataset.feed ? ui.activityFeed(fe, { project: fe.dataset.feed, limit: 8 }) : ui.activityFeed(fe, { filters: true, limit: 12, state: feedState });
 
         // ------------------------------------------------ Me
         function meLens() {
@@ -163,6 +168,7 @@
             </div><div class="stack">
               <div class="card"><div class="card-head"><h2>Who is on it</h2></div>${people.length ? people.map((pid) => { const n = ts.filter((t) => open(t) && t.assignee === pid).length; return `<a class="prow" href="#tasks/${e(pid)}"><span class="row" style="flex-wrap:nowrap">${ui.avatar(pid)}<b>${e(ui.personName(pid, true))}</b></span><span class="small muted">${n} open</span><span class="small ${ts.some((t) => late(t) && t.assignee === pid) ? 'tone-bad' : 'muted'}" style="text-align:right">${ts.filter((t) => late(t) && t.assignee === pid).length} late</span></a>`; }).join('') : '<div class="empty">Nobody has open work here.</div>'}</div>
               ${p.description ? `<div class="card"><div class="card-head"><h2>Definition of done</h2></div><div class="small">${ui.md(p.description)}</div></div>` : ''}
+              <div class="card"><div class="card-head"><h2>Recent activity</h2><a class="btn sm ghost" href="#activity/project/${e(p.id)}">All</a></div><div data-feed="${e(p.id)}"></div></div>
             </div></div>`;
         }
 
@@ -209,13 +215,15 @@
             </div>
             <div class="card" style="margin-bottom:16px"><div class="card-head"><h2>Objectives</h2><a class="btn sm ghost" href="#goals">Goals</a></div>
               ${tops.length ? tops.map((g) => `<a class="cobj" href="#goals/${e(g.id)}"><div><b>${e(g.title)}</b><div class="small muted">${e(ui.personName(g.owner))}${kidsOf(g).length ? ' · ' + kidsOf(g).length + ' supporting' : ''}</div></div><div class="${hBar(g)}"><i style="width:${gp(g)}%"></i></div><div class="n">${gp(g)}%</div><div style="text-align:right">${hTag(g)}</div></a>`).join('') : '<div class="empty">No objectives this quarter. <a href="#goals">Set them in Goals</a>.</div>'}</div>
+            <div class="card" style="margin-bottom:16px"><div class="card-head"><h2>What’s happening</h2><a class="btn sm ghost" href="#activity">All activity</a></div><div data-feed=""></div></div>
             <div class="home-grid"><div class="card"><div class="card-head"><h2>Active projects</h2><a class="btn sm ghost" href="#projects">Projects</a></div>
               ${projects.length ? projects.map((p) => { const ts = tasks.filter((t) => t.projectId === p.id); const pct = ts.length ? Math.round((ts.filter((t) => t.status === 'done').length / ts.length) * 100) : 0; const lt = ts.filter(late).length; const g = p.goalId ? store.get('goals', p.goalId) : null; return `<a class="sp-row" href="#home/project/${e(p.id)}"><div><b>${e(p.name)}</b><div class="small ${g ? 'muted' : 'tone-warn'}">${g ? e(g.title) : 'Not linked to an objective'}${lt ? ` · <span class="tone-bad">${lt} late</span>` : ''}</div></div><div class="bar"><i style="width:${pct}%"></i></div><b class="small" style="text-align:right">${pct}%</b></a>`; }).join('') : '<div class="empty">No active projects.</div>'}</div>
               <div class="card"><div class="card-head"><h2>Needs a decision</h2><a class="btn sm ghost" href="#goals">Goals</a></div>
                 ${(() => { const list = G ? goals.map((g) => [g, G.health(g)]).filter(([g, h]) => h.key === 'off' || h.key === 'risk' || G.checkinDue(g)) : []; return list.length ? list.map(([g, h]) => `<a class="prow" href="#goals/${e(g.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${e(g.title)}</b><span class="small muted" style="display:block">${e(ui.personName(g.owner, true))}${G.checkinDue(g) ? ' · check-in due' : ''}</span></span>${h.key === 'off' || h.key === 'risk' ? hTag(g) : '<span></span>'}</a>`).join('') : '<div class="empty">Every objective is on track and checked in.</div>'; })()}</div></div></div>`;
         }
       };
-      return ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people'], draw);
+      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people'], draw);
+      return () => { off(); if (feedOff) feedOff(); };
     },
   });
 })();

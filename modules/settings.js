@@ -12,10 +12,10 @@
         let theme = ''; try { theme = localStorage.getItem('hhos._theme') || ''; } catch {}
         el.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
           <div class="stack">
-          <div class="card"><div class="card-head"><h2>Team</h2><button class="btn sm" id="addp">${ui.icon('plus', 14)} Person</button></div>
-            <p class="small muted" style="margin-top:0">Everyone who can be assigned work. Ids are used in every task and record, so keep them stable.</p>
+          <div class="card"><div class="card-head"><h2>Team</h2>${HHOS.isAdmin() ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
+            <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${HHOS.isAdmin() ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
             <div class="scroll"><table class="tbl"><thead><tr><th></th><th>Name</th><th>Korean</th><th>Role</th><th>Id</th></tr></thead><tbody>${ppl.map((p) => `<tr class="click" data-p="${e(p.id)}"><td>${ui.avatar(p.id)}</td><td>${e(p.name)}</td><td>${e(p.ko || '')}</td><td class="small">${e(p.role || '')}${p.note ? '<br><span class="muted">' + e(p.note) + '</span>' : ''}</td><td class="small muted">${e(p.id)}</td></tr>`).join('')}</tbody></table></div></div>
-          ${store.mode === 'supabase' ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2>${HHOS.isAdmin() ? `<button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button>` : ''}</div><p class="small muted" style="margin-top:0">People sign in with a code sent to their email. Only addresses listed here get in. Admins manage this list; viewers can read but not change anything.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
+          ${store.mode === 'supabase' ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2>${HHOS.isAdmin() ? `<button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button>` : ''}</div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
           <div class="card"><h2>Data</h2>
             <p>${store.mode === 'supabase' ? '<span class="pill ok">Shared</span> Connected to Supabase. Everyone signed in sees the same data, live.' : '<span class="pill warn">Demo mode</span> Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).'}</p>
             <p class="small muted">${total} records in ${colls.length} collections${colls.length ? ': ' + colls.map((c) => e(c) + ' ' + store.list(c).length).join(', ') : ''}.</p>
@@ -25,19 +25,44 @@
           <div class="card"><h2>Modules</h2><p class="small muted" style="margin-top:0">Each module is one file in <code>/modules</code>, listed in index.html.</p><div class="row">${ctx.modules.map((m) => `<span class="pill">${e(m.label)}</span>`).join('')}</div></div>
           </div>`;
         if (store.mode === 'supabase') drawMembers();
-        if (store.mode === 'supabase' && !HHOS.isAdmin()) el.querySelectorAll('#sample,#clear,#import,#addp').forEach((b) => (b.closest('label') || b).remove());
-        el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => personModal(ppl.find((p) => p.id === r.dataset.p))));
-        el.querySelector('#addp').onclick = () => personModal(null);
+        if (!HHOS.isAdmin()) el.querySelectorAll('#sample,#clear,#import').forEach((b) => (b.closest('label') || b).remove());
+        el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (HHOS.isAdmin() || p.id === ctx.me) personModal(p); else ui.toast('Only admins edit the team list', 'bad'); }));
+        const am = el.querySelector('#addm'); if (am) am.onclick = () => addMember();
         el.querySelector('#sample').onclick = () => { HHOS.loadSample(); HHOS.refreshBanner(); };
         el.querySelector('#export').onclick = () => ui.download('huguenot-os-backup-' + ui.today() + '.json', JSON.stringify(store.exportAll(), null, 1));
         el.querySelector('#import').onchange = (ev) => {
           const f = ev.target.files[0]; if (!f) return;
-          f.text().then((t) => { const data = JSON.parse(t); let n = 0; Object.keys(data).forEach((c) => (data[c] || []).forEach((r) => { if (r && r.id) { store.put(c, r); n++; } })); ui.toast(n + ' records restored'); }).catch((err) => ui.toast('Could not read backup: ' + err.message, 'bad'));
+          f.text().then((t) => { const data = JSON.parse(t); let n = 0; Object.keys(data).forEach((c) => (data[c] || []).forEach((r) => { if (r && r.id) { store.put(c, r, { raw: true }); n++; } })); ui.toast(n + ' records restored'); }).catch((err) => ui.toast('Could not read backup: ' + err.message, 'bad'));
         };
         ui.confirmBtn(el.querySelector('#clear'), () => { HHOS.clearAll(); HHOS.refreshBanner(); }, 'Click again to delete everything');
         el.querySelectorAll('[name=th]').forEach((r) => (r.onchange = () => { try { localStorage.setItem('hhos._theme', r.value); } catch {} if (r.value) document.documentElement.dataset.theme = r.value; else delete document.documentElement.dataset.theme; }));
       };
-      const ROLES = [['admin', 'Admin: everything, plus manages access'], ['member', 'Member: reads and edits all work'], ['viewer', 'Viewer: read-only']];
+      const ROLES = [['member', 'Member: changes their own work, asks before giving work to others'], ['admin', 'Admin: changes anything and manages access'], ['viewer', 'Viewer: read-only']];
+      const seedPeople = () => { if (!store.list('people').length) HHOS.people().forEach((x, i) => store.put('people', Object.assign({ order: i }, x), { raw: true })); };
+      /** One step: the person (so they can be assigned work) and, with an email, their sign-in access. */
+      function addMember() {
+        const shared = store.mode === 'supabase';
+        ui.modal({
+          title: 'Add a member',
+          body: `<div class="form"><div class="field"><label>Name</label><input name="name" required placeholder="e.g. Minji Kim"></div><div class="field"><label>Korean name</label><input name="ko" placeholder="e.g. 김민지"></div>
+            <div class="field full"><label>Job title</label><input name="role" placeholder="e.g. Sales Associate"></div>
+            ${shared ? `<div class="field full"><label>Work email they sign in with</label><input type="email" name="email" placeholder="Leave empty to add them without sign-in for now"></div>
+            <div class="field full"><label>Access</label><select name="access">${ROLES.map(([v, l]) => `<option value="${v}">${e(l)}</option>`).join('')}</select></div>` : '<p class="small muted field full" style="margin:0">Demo mode: sign-in access is set up once Supabase is connected.</p>'}
+            <div class="field full"><label>Note</label><input name="note" placeholder="e.g. Joins 2 Feb 2027"></div></div>`,
+          saveLabel: 'Add member',
+          onSave(f) {
+            const d = ui.formData(f); if (!d.name) return false;
+            let id = d.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'p' + ui.uid().slice(0, 6);
+            seedPeople();
+            let n = 2; const base = id; while (store.get('people', id)) id = base + n++;
+            const email = (d.email || '').trim().toLowerCase();
+            if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { ui.toast('That email does not look right', 'bad'); return false; }
+            store.put('people', { id, name: d.name, ko: d.ko, role: d.role, note: d.note, company: 'Huguenot Healthcare', order: store.list('people').length });
+            if (shared && email) HHOS.members.save({ email, person_id: id, role: d.access || 'member', active: true }).then(() => { ui.toast(d.name + ' added. They can sign in now with ' + email); drawMembers(); }).catch((err) => ui.toast('Person added, but access failed: ' + err.message, 'bad'));
+            else ui.toast(d.name + ' added');
+          },
+        });
+      }
       async function drawMembers() {
         const box = el.querySelector('#mlist'); if (!box) return;
         let list;
@@ -57,7 +82,7 @@
             <div class="field"><label>Who they are</label><select name="person_id">${ui.personOptions(m.person_id)}</select></div>
             <div class="field"><label>Role</label><select name="role" ${self ? 'disabled' : ''}>${ROLES.map(([v, l]) => `<option value="${v}"${m.role === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             <div class="field full"><label class="row" style="color:var(--ink)"><input type="checkbox" name="active" ${m.active !== false ? 'checked' : ''} ${self ? 'disabled' : ''}> Access on</label></div>
-            <p class="small muted field full" style="margin:0">Not in the list of people? Add them under Team first. They can sign in right away at this site's address.</p></div>`,
+            <p class="small muted field full" style="margin:0">Someone new? Use Add member under Team instead: it creates the person and their access together.</p></div>`,
           onSave(f) {
             const d = ui.formData(f); if (self) { d.role = m.role; d.active = true; }
             HHOS.members.save(Object.assign({}, m, d)).then(() => { ui.toast('Access saved'); drawMembers(); }).catch((err) => ui.toast(err.message, 'bad'));
@@ -77,11 +102,11 @@
             const d = ui.formData(f); if (!d.name) return false;
             d.id = (d.id || d.name).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || ui.uid();
             // First edit copies the default team into the store so it becomes editable.
-            if (!store.list('people').length) HHOS.people().forEach((x, i) => store.put('people', Object.assign({ order: i }, x)));
+            seedPeople();
             if (isNew && store.get('people', d.id)) { ui.toast('That id is taken', 'bad'); return false; }
             store.put('people', Object.assign({ order: store.list('people').length }, store.get('people', d.id) || {}, d));
           },
-          onDelete: isNew ? null : () => { if (!store.list('people').length) HHOS.people().forEach((x, i) => store.put('people', Object.assign({ order: i }, x))); store.remove('people', p.id); },
+          onDelete: isNew || !HHOS.isAdmin() ? null : () => { seedPeople(); store.remove('people', p.id); },
         });
       }
       return ui.live(el, ['people'], draw);

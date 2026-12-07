@@ -101,7 +101,12 @@
       el.querySelector('#nc').onclick = () => chanModal(null);
       const send = () => {
         const v = tx.value.trim(); if (!v || !cur) return;
-        store.put('chat_messages', { channelId: cur, author: ctx.me, text: v, at: new Date().toISOString() });
+        const saved = store.put('chat_messages', { channelId: cur, author: ctx.me, text: v, at: new Date().toISOString() });
+        const ch = store.get('chat_channels', cur);
+        people.forEach((p) => {
+          const names = [p.name.split(' ')[0]].concat(p.ko ? [p.ko] : []).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+          if (new RegExp('@(' + names.join('|') + ')(?![\\w])', 'i').test(v)) ui.notify(p.id, { type: 'mention', text: ui.personName(ctx.me, true) + ' mentioned you in #' + (ch ? ch.name : 'chat') + ': ' + v.slice(0, 120), link: { coll: 'chat_messages', id: saved.id, href: 'chat/' + cur } });
+        });
         tx.value = ''; tx.style.height = ''; drawRoom(true);
       };
       el.querySelector('.composer').onsubmit = (ev) => { ev.preventDefault(); send(); };

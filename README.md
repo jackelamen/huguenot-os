@@ -30,6 +30,15 @@ To share data across the team and turn on accounts:
 - Admins add, change or switch off access in Settings > Sign-in access. Each email is linked to a person in Team, so tasks and records show the right name.
 - Every record stores who last changed it (`updated_by`).
 
+## Who can change what
+
+- **Admins** change anything and manage the team in Settings (Add member creates the person and their sign-in access in one step).
+- **Members** change their own items: anything where they are the owner, assignee, creator, author or an attendee, plus items nobody owns. Anyone can comment.
+- Giving a task to someone else is a **request**: it stays with you until they accept it in their Inbox or the bell. Admins assign directly.
+- Whoever is affected gets a notification (bell and `#inbox`): assignments, requests and answers, comments, changes and deletions by others, and @mentions in Channels.
+- Every task event also goes to the company log (`activity`), shown on Home (Company and Project views) and at `#activity`.
+- The rules live twice and must match: `blockedReason()` in `app/core.js` and `records_guard()` in `supabase/schema.sql`. In demo mode the sidebar has an Access picker to try the member view.
+
 ## Layout
 
 ```

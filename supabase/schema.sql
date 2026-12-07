@@ -29,6 +29,12 @@ create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$ select public.my_role() = 'admin' $$;
 revoke all on function public.my_role(), public.is_member(), public.can_write(), public.is_admin() from public, anon;
 grant execute on function public.my_role(), public.is_member(), public.can_write(), public.is_admin() to authenticated;
+create or replace function public.my_person() returns text
+language sql stable security definer set search_path = public as $$
+  select person_id from public.members where email = lower(coalesce(auth.jwt() ->> 'email', '')) and active
+$$;
+revoke all on function public.my_person() from public, anon;
+grant execute on function public.my_person() to authenticated;
 
 alter table public.members enable row level security;
 drop policy if exists "members read" on public.members;
@@ -62,10 +68,94 @@ drop policy if exists "team write"  on public.records;
 drop policy if exists "team insert" on public.records;
 drop policy if exists "team update" on public.records;
 drop policy if exists "team delete" on public.records;
-create policy "team read"   on public.records for select to authenticated using (public.is_member());
+-- Notifications are private to the person they are for (and whoever sent them).
+create policy "team read"   on public.records for select to authenticated using (
+  public.is_member() and (coll <> 'notifications' or data->>'to' = public.my_person() or data->>'from' = public.my_person()));
 create policy "team insert" on public.records for insert to authenticated with check (public.can_write());
 create policy "team update" on public.records for update to authenticated using (public.can_write()) with check (public.can_write());
 create policy "team delete" on public.records for delete to authenticated using (public.can_write());
+
+-- ---------------------------------------------------------------- who may change what
+-- Mirrors blockedReason() in app/core.js: change both together.
+--   Admins change anything. Members change rows they own (their person id is in owner,
+--   assignee, createdBy, author, by, person, personId or attendees) and rows nobody owns.
+--   Anyone may add comments. Giving a task to someone else is a proposal (proposedAssignee)
+--   that only the person asked can accept or decline. Only admins change the team list.
+
+create or replace function public.row_owners(d jsonb) returns text[]
+language sql immutable as $$
+  select coalesce(array_agg(distinct v) filter (where v is not null and v <> ''), '{}'::text[]) from (
+    select d ->> k as v from unnest(array['owner','assignee','createdBy','author','by','person','personId']) as k
+    union all
+    select jsonb_array_elements_text(case when jsonb_typeof(d -> 'attendees') = 'array' then d -> 'attendees' else '[]'::jsonb end)
+  ) s
+$$;
+
+create or replace function public.changed_keys(a jsonb, b jsonb) returns text[]
+language sql immutable as $$
+  select coalesce(array_agg(k), '{}'::text[]) from (select jsonb_object_keys(a) as k union select jsonb_object_keys(b)) s
+  where (a -> k) is distinct from (b -> k) and k <> 'updatedAt'
+$$;
+
+create or replace function public.records_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  me  text := public.my_person();
+  c   text := coalesce(new.coll, old.coll);
+  o   text[];
+  ch  text[];
+begin
+  if auth.uid() is null or public.is_admin() then return coalesce(new, old); end if;
+  -- An upsert of an existing row fires the insert trigger first; let the update check decide.
+  if tg_op = 'INSERT' and exists (select 1 from public.records r where r.coll = new.coll and r.id = new.id) then return new; end if;
+
+  if c = 'notifications' then
+    if tg_op = 'INSERT' and new.data ->> 'from' = me then return new; end if;
+    if tg_op <> 'INSERT' and (old.data ->> 'to' = me or old.data ->> 'from' = me) then return coalesce(new, old); end if;
+    raise exception 'That notification is not yours.' using errcode = '42501';
+  end if;
+  if c = 'activity' then
+    if tg_op = 'INSERT' and new.data ->> 'by' = me then return new; end if;
+    raise exception 'The activity log cannot be edited.' using errcode = '42501';
+  end if;
+  if c = 'people' then
+    if tg_op = 'UPDATE' and old.id = me and new.id = me then return new; end if;
+    raise exception 'Only admins change the team list.' using errcode = '42501';
+  end if;
+
+  if tg_op = 'INSERT' then
+    if coalesce(new.data ->> 'assignee', '') not in ('', me) then
+      raise exception 'Giving work to someone else needs their acceptance.' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  o := public.row_owners(old.data);
+  if tg_op = 'DELETE' then
+    if cardinality(o) = 0 or me = any(o) then return old; end if;
+    raise exception 'Only the owner or an admin can delete this.' using errcode = '42501';
+  end if;
+
+  ch := public.changed_keys(old.data, new.data);
+  if cardinality(ch) = 0 then return new; end if;
+  if cardinality(o) = 0 or me = any(o) then
+    if 'createdBy' = any(ch) then raise exception 'Who created an item cannot be changed.' using errcode = '42501'; end if;
+    if 'assignee' = any(ch) and coalesce(new.data ->> 'assignee', '') not in ('', me) then
+      raise exception 'Giving work to someone else needs their acceptance.' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if ch <@ array['comments'] then return new; end if;
+  if old.data ->> 'proposedAssignee' = me
+     and ch <@ array['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt']
+     and coalesce(new.data ->> 'assignee', '') in (me, coalesce(old.data ->> 'assignee', ''))
+     and coalesce(new.data ->> 'proposedAssignee', '') = '' then
+    return new;
+  end if;
+  raise exception 'This belongs to someone else. Only they or an admin can change it.' using errcode = '42501';
+end $$;
+drop trigger if exists records_guard on public.records;
+create trigger records_guard before insert or update or delete on public.records for each row execute function public.records_guard();
 
 -- Live updates for every open browser (realtime respects the read policy).
 do $$ begin
