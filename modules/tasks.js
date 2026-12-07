@@ -1,9 +1,9 @@
-/* Huguenot OS · My work: every task assigned in the company, grouped by due date.
+/* Huguenot OS · Tasks: every task assigned in the company, grouped by due date.
    Collection: tasks (shared). Other modules create tasks with ctx.ui.addTask(). */
 (function () {
   'use strict';
   HHOS.register({
-    id: 'tasks', label: 'My work', group: 'Workspace', order: 20, icon: 'check',
+    id: 'tasks', label: 'Tasks', group: 'Workspace', order: 20, icon: 'check',
     badge(ctx) {
       const n = ctx.store.list('tasks').filter((t) => t.assignee === ctx.me && t.status !== 'done' && t.due && t.due <= ctx.ui.today()).length;
       return n || null;
@@ -30,7 +30,7 @@
           ['No date', open.filter((t) => !t.due)],
         ];
         const whoName = state.who === 'all' ? 'Everyone' : state.who === 'unassigned' ? 'Unassigned' : ui.personName(state.who);
-        el.innerHTML = `<div class="page-head"><div><h1>${state.who === ctx.me ? 'My work' : e(whoName)}</h1><p>${open.length} open task${open.length === 1 ? '' : 's'}${groups[0][1].length ? ' · <b style="color:var(--bad)">' + groups[0][1].length + ' overdue</b>' : ''}</p></div></div>
+        el.innerHTML = `<div class="page-head"><div><h1>${state.who === ctx.me ? 'My tasks' : e(whoName)}</h1><p>${open.length} open task${open.length === 1 ? '' : 's'}${groups[0][1].length ? ' · <b style="color:var(--bad)">' + groups[0][1].length + ' overdue</b>' : ''}</p></div></div>
           <div class="row" style="margin-bottom:14px">
             <select id="who" style="width:auto"><option value="${e(ctx.me)}">Me</option>${ctx.people.filter((p) => p.id !== ctx.me).map((p) => `<option value="${e(p.id)}"${state.who === p.id ? ' selected' : ''}>${e(p.name)}</option>`).join('')}<option value="unassigned"${state.who === 'unassigned' ? ' selected' : ''}>Unassigned</option><option value="all"${state.who === 'all' ? ' selected' : ''}>Everyone</option></select>
             <select id="prj" style="width:auto"><option value="">All projects</option><option value="none"${state.project === 'none' ? ' selected' : ''}>No project</option>${store.list('projects').map((p) => `<option value="${e(p.id)}"${state.project === p.id ? ' selected' : ''}>${e(p.name)}</option>`).join('')}</select>
@@ -38,12 +38,12 @@
             <span style="flex:1"></span>
             <div class="tabs" style="margin:0;border:0">${[['open', 'Open'], ['done', 'Completed']].map(([v, l]) => `<button data-show="${v}" class="${state.show === v ? 'on' : ''}">${l}</button>`).join('')}</div>
           </div>
-          <form id="qa" class="card row" style="padding:8px 10px;margin-bottom:16px"><input name="title" type="text" placeholder="Add a task for ${e(whoName === 'Everyone' || whoName === 'Unassigned' ? 'me' : ui.personName(state.who, true))}… (press Enter)" style="flex:1;border:0;min-height:36px"><input name="due" type="date" style="width:auto" aria-label="Due date"><button class="btn primary sm">Add</button></form>
+          <form id="qa" class="card row" style="padding:8px 10px;margin-bottom:16px"><input name="title" type="text" placeholder="Add a task for ${e(whoName === 'Everyone' || whoName === 'Unassigned' ? 'me' : ui.personName(state.who, true))}… (press Enter)" style="flex:1;border:0;min-height:36px"><input name="due" type="date" style="width:auto" aria-label="Due date"><button class="btn sm">Add</button></form>
           <div id="lists"></div>`;
         const lists = el.querySelector('#lists');
         const showAv = state.who === 'all' || state.who === 'unassigned';
         if (state.show === 'done') lists.innerHTML = done.length ? '<div class="card" style="padding:6px 10px"><div class="tasklist">' + done.slice(0, 100).map((t) => ui.taskRow(t, { noAvatar: !showAv })).join('') + '</div></div>' : '<div class="empty">Nothing completed yet.</div>';
-        else lists.innerHTML = open.length ? groups.filter((g) => g[1].length).map(([l, arr]) => `<div class="card" style="padding:12px 10px 6px;margin-bottom:14px"><h3 style="padding:0 6px 6px;${l === 'Overdue' ? 'color:var(--bad)' : ''}">${l} <span class="muted small">${arr.length}</span></h3><div class="tasklist">${arr.sort(sort).map((t) => ui.taskRow(t, { noAvatar: !showAv, status: true })).join('')}</div></div>`).join('') : '<div class="empty">All clear. Nothing open here.</div>';
+        else lists.innerHTML = open.length ? groups.filter((g) => g[1].length).map(([l, arr]) => `<div class="card" style="padding:12px 10px 6px;margin-bottom:14px"><h3 style="padding:0 6px 6px;${l === 'Overdue' ? 'color:var(--bad)' : ''}">${l} <span class="muted small">${arr.length}</span></h3><div class="tasklist">${arr.sort(sort).map((t) => ui.taskRow(t, { noAvatar: !showAv, status: true })).join('')}</div></div>`).join('') : '<div class="empty">Nothing open.</div>';
         ui.bindTaskRows(lists);
         el.querySelector('#who').onchange = (ev) => { state.who = ev.target.value; draw(); };
         el.querySelector('#prj').onchange = (ev) => { state.project = ev.target.value; draw(); };

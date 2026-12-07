@@ -21,7 +21,7 @@
 
   let ui, store, people;
   const esc = (s) => (ui && ui.esc ? ui.esc(s) : String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  const krw = (n) => (n == null || n === '' || isNaN(n) ? '—' : '₩' + Math.round(Number(n)).toLocaleString('ko-KR'));
+  const krw = (n) => (n == null || n === '' || isNaN(n) ? '–' : '₩' + Math.round(Number(n)).toLocaleString('ko-KR'));
   const today = () => new Date().toISOString().slice(0, 10);
   const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[₩,\s원]/g, '')); return isNaN(n) ? null : n; };
   const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -42,13 +42,13 @@
   function reviewCard(coll, title, qs) {
     const doc = store.get(coll, 'review') || { id: 'review', answers: {} };
     const open = qs.filter((q) => !String((doc.answers || {})[q.id] || '').trim()).length;
-    const el = document.createElement('details'); el.className = 'card'; el.open = open > 0; el.style.marginBottom = '14px';
+    const el = document.createElement('details'); el.className = 'card'; el.open = false; el.style.marginBottom = '14px';
     el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${open} 미답변 · unanswered</span>` : '<span class="pill ok">답변 완료 · answered</span>'}</summary>
       <p style="font-size:12px;color:var(--muted);margin:8px 0 0">첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다. · The first version uses guesses. Answer below and we will update it.</p>
       ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(q.ko)}</b></div><div style="font-size:12px;color:var(--muted)">${esc(q.en)}</div>
-        <textarea data-q="${esc(q.id)}" style="font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:54px;resize:vertical">${esc((doc.answers || {})[q.id] || '')}</textarea></div>`).join('')}
+        <textarea data-q="${esc(q.id)}" style="font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);min-height:54px;resize:vertical">${esc((doc.answers || {})[q.id] || '')}</textarea></div>`).join('')}
       <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">답변자 · Answered by</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
-        <button class="btn primary" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
+        <button class="btn" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
     el.querySelector('[data-save]').onclick = () => {
       doc.answers = Object.assign({}, doc.answers); el.querySelectorAll('[data-q]').forEach((t) => (doc.answers[t.dataset.q] = t.value.trim()));
       doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast('저장되었습니다 · Answers saved');
@@ -154,13 +154,16 @@
     const s = document.createElement('style'); s.id = 'inv-css';
     s.textContent = `
 .inv{display:flex;flex-direction:column;gap:16px}
-.inv-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.inv-top h2{margin:0;font-size:22px;margin-right:auto}
+.inv-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.inv-top h2{margin:0;font:600 30px/1.1 var(--display);margin-right:auto}
 .inv-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .inv-tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;color:var(--muted);font:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
 .inv-tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
-.inv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.inv-kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
-.inv-kpi b{display:block;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums}.inv-kpi span{color:var(--muted);font-size:12px}
+.inv-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.inv-kpi{padding:12px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.inv-kpi:first-child{border-left:0}
+.inv-kpi b{display:block;font:600 24px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.inv-kpi span{color:var(--muted);font-size:12px}.inv-kpi b span{font-size:inherit}
+@media(max-width:900px){.inv-kpis{grid-auto-flow:row;grid-template-columns:1fr 1fr}.inv-kpi{border-left:0;border-top:1px solid var(--line)}}
 .inv-flag{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
 .inv-flag.bad{border-left:4px solid var(--bad)}.inv-flag.warn{border-left:4px solid var(--warn)}.inv-flag.info{border-left:4px solid var(--line)}
 .inv-flag .t{font-size:13px}.inv-flag .s{font-size:12px;color:var(--muted)}
@@ -334,7 +337,7 @@
       b.querySelector('[data-t]').innerHTML = `<table class="tbl"><thead><tr><th>Type</th><th>Party</th><th>No.</th><th>Issued</th><th>Due</th><th class="n">Total</th><th class="n">Open</th><th>Status</th><th>Flags</th></tr></thead><tbody>
         ${rows.map((i) => { const [sl, sc] = status(i, s, t); const fl = (flags.get(i.id) || []).filter((f) => !f.dismissed && f.sev !== 'info');
           return `<tr class="clk" data-id="${esc(i.id)}"><td>${i.dir === 'ap' ? '매입' : '매출'}</td><td>${esc(partyName(i))}</td><td>${esc(i.number || '')}</td><td>${esc(i.issueDate || '')}</td>
-          <td>${esc(dueOf(i, s))}${i.dueDate ? '' : ' <span class="inv-note">(est.)</span>'}</td><td class="n">${krw(i.total)}</td><td class="n">${balance(i) > 0 ? krw(balance(i)) : '—'}</td>
+          <td>${esc(dueOf(i, s))}${i.dueDate ? '' : ' <span class="inv-note">(est.)</span>'}</td><td class="n">${krw(i.total)}</td><td class="n">${balance(i) > 0 ? krw(balance(i)) : '–'}</td>
           <td><span class="pill ${sc}">${sl}</span></td><td>${fl.length ? `<span class="pill ${fl.some((f) => f.sev === 'bad') ? 'bad' : 'warn'}">${fl.length}</span>` : ''}</td></tr>`; }).join('')}</tbody></table>`;
       b.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => editInvoice(tr.dataset.id)));
     }

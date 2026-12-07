@@ -84,7 +84,7 @@
         if (state.folder) ds = ds.filter((d) => d.folder === state.folder);
         if (state.q) ds = ds.filter((d) => [d.title, d.body, d.tags, d.fileName].join(' ').toLowerCase().includes(state.q.toLowerCase()));
         const kindIcon = (d) => ui.icon(d.kind === 'link' ? 'link' : d.kind === 'file' ? 'file' : 'notes', 16);
-        el.innerHTML = `<div class="page-head"><div><h1>Docs & files</h1><p>SOPs, templates, contracts and reference files for both companies.</p></div>
+        el.innerHTML = `<div class="page-head"><div><h1>Docs & files</h1><p>SOPs, templates, contracts and reference files for Huguenot Healthcare and Equity Partners.</p></div>
           <button class="btn" data-new="link">${ui.icon('link', 16)} Link</button><button class="btn" data-new="file">${ui.icon('file', 16)} Upload</button><button class="btn primary" data-new="page">${ui.icon('plus', 16)} Page</button></div>
           <div class="docs"><div class="folders"><button data-f="" class="${!state.folder ? 'on' : ''}">All<span class="n">${store.list('docs').length}</span></button>${FOLDERS.map(([v, l]) => `<button data-f="${v}" class="${state.folder === v ? 'on' : ''}">${l}<span class="n">${counts[v] || ''}</span></button>`).join('')}</div>
           <div class="stack" style="gap:10px"><input type="text" id="dq" placeholder="Search titles and page text" value="${e(state.q)}">

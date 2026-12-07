@@ -96,7 +96,7 @@
       }
       function drawAll() {
         const m = sel ? store.get('meetings', sel) : null;
-        el.innerHTML = `<div class="page-head"><div><h1>Meetings</h1><p>Notes, decisions and action items in one place. Action items become tasks.</p></div>
+        el.innerHTML = `<div class="page-head"><div><h1>Meetings</h1><p>Action items you write here become tasks for their owner.</p></div>
           <select id="tpl" style="width:auto"><option value="">New from template…</option>${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button class="btn primary" id="nm">${ui.icon('plus', 16)} New meeting</button></div>
           <div class="mtg"><div class="stack" style="gap:8px"><input type="text" id="mq" placeholder="Search notes" value="${e(q)}"><div class="mtg-list">${list()}</div></div><div>${doc(m)}</div></div>`;
         el.querySelector('#nm').onclick = () => newMeeting('weekly');

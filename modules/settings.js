@@ -10,7 +10,7 @@
         const colls = store.collections().filter((c) => store.list(c).length);
         const total = colls.reduce((a, c) => a + store.list(c).length, 0);
         let theme = ''; try { theme = localStorage.getItem('hhos._theme') || ''; } catch {}
-        el.innerHTML = `<div class="page-head"><div><h1>Settings</h1><p>Team, data and appearance.</p></div></div>
+        el.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
           <div class="stack">
           <div class="card"><div class="card-head"><h2>Team</h2><button class="btn sm" id="addp">${ui.icon('plus', 14)} Person</button></div>
             <p class="small muted" style="margin-top:0">Everyone who can be assigned work. Ids are used in every task and record, so keep them stable.</p>

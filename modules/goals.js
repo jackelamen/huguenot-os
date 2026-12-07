@@ -195,7 +195,7 @@
     if (!list.length) { ui.toast('Nothing to check in on'); return; }
     ui.modal({
       title: title || 'Check in', wide: list.length > 1, saveLabel: list.length > 1 ? 'Save ' + list.length + ' check-ins' : 'Save check-in',
-      body: `<p class="small muted" style="margin:0 0 14px">Update the numbers, say how confident you are, and note what changed or what is blocking. Takes two minutes; the team reads these on Monday.</p>` + list.map((g) => {
+      body: `<p class="small muted" style="margin:0 0 14px">Update the numbers, pick how confident you are, and note what changed or what is blocking you.</p>` + list.map((g) => {
         const h = health(g); const cur = g.confidence || (h.key !== 'none' ? h.key : 'on');
         return `<div class="ci-obj" data-g="${e(g.id)}"><h3>${e(g.title)}</h3>
           ${(g.krs || []).map((k) => `<div class="ci-kr"><label for="ci_${e(g.id)}_${e(k.id)}">${e(k.title)} <span class="muted">(target ${e(num(k.target))} ${e(k.unit || '')})</span></label><input id="ci_${e(g.id)}_${e(k.id)}" type="number" step="any" data-k="${e(k.id)}" value="${e(num(k.current))}"></div>`).join('') || '<div class="small muted">No key results yet. Add them with Edit.</div>'}
@@ -276,7 +276,7 @@
       };
 
       const peopleWithGoals = ctx.people.filter((p) => inQ.some((g) => g.owner === p.id || (g.krs || []).some((k) => k.owner === p.id)));
-      el.innerHTML = `<div class="page-head"><div><h1>Goals</h1><p>What the company has to get done this quarter, and whether the work is moving it.</p></div>
+      el.innerHTML = `<div class="page-head"><div><h1>Goals</h1></div>
           <div class="gq"><button class="btn icon ghost" id="qprev" aria-label="Previous quarter">‹</button><b>${e(q.label)}</b><button class="btn icon ghost" id="qnext" aria-label="Next quarter">›</button></div>
           ${myDue.length ? `<button class="btn" id="myci">Check in on my ${myDue.length} objective${myDue.length === 1 ? '' : 's'}</button>` : ''}
           <button class="btn primary" id="ng">${ui.icon('plus', 16)} Objective</button></div>

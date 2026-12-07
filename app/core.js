@@ -151,9 +151,9 @@
   function personName(id, short) { const p = person(id); if (!p) return id ? String(id) : 'Unassigned'; return short ? p.name.split(' ')[0] : p.name + (p.ko ? ' ' + p.ko : ''); }
   function avatar(id, cls) {
     const p = person(id);
-    if (!p) return '<span class="avatar ' + (cls || '') + '" style="background:var(--line);color:var(--muted)" title="Unassigned">?</span>';
+    if (!p) return '<span class="avatar ' + (cls || '') + '" style="background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)" title="Unassigned">?</span>';
     const ini = p.ko ? p.ko.slice(0, 1) : p.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
-    return '<span class="avatar ' + (cls || '') + '" style="background:' + esc(p.color || COLORS[0]) + '" title="' + esc(p.name) + '">' + esc(ini) + '</span>';
+    return '<span class="avatar ' + (cls || '') + '" title="' + esc(p.name) + '">' + esc(ini) + '</span>';
   }
   let authEmail = null;
   let account = null; // { email, person_id, role } from public.members when signed in
@@ -246,7 +246,7 @@
     return store.put('tasks', Object.assign({ status: 'todo', priority: 'med', assignee: me(), createdBy: me() }, t));
   }
   function statusPill(s) {
-    const map = { backlog: '', todo: 'info', doing: 'warn', review: 'accent', done: 'ok' };
+    const map = { backlog: '', todo: '', doing: 'info', review: 'info', done: 'ok' };
     const l = (STATUSES.find((x) => x[0] === s) || [s, s])[1];
     return '<span class="pill ' + (map[s] || '') + '">' + esc(l) + '</span>';
   }
@@ -471,11 +471,11 @@
   let booted = false;
   function shell() {
     document.body.innerHTML =
-      '<div class="shell"><aside class="side"><div class="brand"><span class="mark">' + '<svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>' + '</span><div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
+      '<div class="shell"><aside class="side"><div class="brand"><span class="mark">' + '<svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>' + '</span><div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
       '<div class="side-foot">' + (account
         ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:8px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button></div>'
         : '<label for="me">Viewing as</label><select id="me"></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
-      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><button class="btn primary" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
+      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
@@ -487,13 +487,13 @@
     const b = document.querySelector('#banner'); if (!b) return;
     let isSample = false; try { isSample = localStorage.getItem(LS + '_sample') === '1'; } catch {}
     if (store.mode === 'local' && isSample) {
-      b.innerHTML = '<div class="banner"><b>Demo mode with sample data.</b><span>Names and projects come from the Dec 2026 strategy brief; numbers and dates are made up. Data stays in this browser until Supabase is connected.</span><button class="btn sm" id="bset">Settings</button></div>';
+      b.innerHTML = '<div class="banner"><b>Sample data</b><span>Names come from the December 2026 strategy brief; numbers and dates are invented. Everything stays in this browser.</span><button class="btn sm ghost" id="bset">Clear or connect</button></div>';
       b.querySelector('#bset').onclick = () => go('settings');
     } else b.innerHTML = '';
   }
 
   const ROLE_LABEL = { admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' };
-  const MARK = '<span class="mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></span>';
+  const MARK = '<span class="mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></span>';
   async function signOut() { try { await sb.auth.signOut(); } catch {} location.hash = ''; location.reload(); }
   function authCard(inner) {
     document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg)"><div class="card" style="width:min(420px,100%);padding:28px"><div class="brand" style="padding:0 0 18px">' + MARK + '<div><b>Huguenot OS</b><small class="muted">위그노 헬스케어 · Team sign in</small></div></div>' + inner + '</div></div>';
