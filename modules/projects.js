@@ -52,6 +52,7 @@
         <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
         <div class="field"><label>Target date</label><input type="date" name="due" value="${e(p.due || '')}"></div>
         <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#c8371e')}" style="min-height:40px;padding:2px"></div>
+        <div class="field full"><label>Drives objective</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.quarter(g.period).past).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.period ? g.period.replace(/^(\d{4})-(Q\d)$/, '$2 $1') + ': ' : '')}${e(g.title)}</option>`).join('')}</select></div>
         <div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>
         <div class="field full"><label>Description and definition of done</label><textarea name="description">${e(p.description || '')}</textarea></div>
       </div>`,
@@ -107,13 +108,14 @@
           return `<a class="prj-card" href="#projects/${e(p.id)}"><div class="row"><span class="prj-sw" style="background:${e(p.color || '#c8371e')}"></span><h3 style="flex:1">${e(p.name)}</h3>${ui.avatar(p.owner)}</div>
             <div class="row small"><span class="pill ${st[2]}">${st[1]}</span><span class="muted">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}</span></div>
             <div><div class="row small" style="justify-content:space-between"><span class="muted">${open} open · ${ts.length - open} done</span><b>${pr.pct}%</b></div><div class="bar ok" style="margin-top:4px"><i style="width:${pr.pct}%"></i></div></div>
+            ${p.goalId && store.get('goals', p.goalId) ? `<div class="small" style="display:flex;gap:6px;align-items:flex-start">${ui.icon('target', 14)}<span>${e(store.get('goals', p.goalId).title)}</span></div>` : ''}
             <div class="small muted">${sp ? 'Sprint: ' + e(sp.name) + ' · ends ' + e(ui.fmtDate(sp.end)) : 'No active sprint'}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</div></a>`;
         }).join('') + '</div>' : '<div class="empty">No projects yet. Create one to start a board.</div>'}`;
       el.querySelector('#np').onclick = () => projectModal(ctx, null);
       el.querySelector('#pf').onchange = (ev) => { state.filter = ev.target.value; draw(); };
       el.querySelector('#pc').onchange = (ev) => { state.company = ev.target.value; draw(); };
     };
-    return ui.live(el, ['projects', 'tasks', 'sprints', 'people'], draw);
+    return ui.live(el, ['projects', 'tasks', 'sprints', 'goals', 'people'], draw);
   }
 
   // ------------------------------------------------------------- one project
@@ -264,10 +266,10 @@
     sample({ today, addDays }) {
       const T = today(); const d = (n) => addDays(T, n);
       const projects = [
-        { id: 'prj_brand', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#c8371e', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
-        { id: 'prj_web', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#2b5c9e', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
-        { id: 'prj_ops', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f7d4f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
-        { id: 'prj_onb', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#8a5a00', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
+        { id: 'prj_brand', goalId: 'g4', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#c8371e', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
+        { id: 'prj_web', goalId: 'g4', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#2b5c9e', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
+        { id: 'prj_ops', goalId: 'g2', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f7d4f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
+        { id: 'prj_onb', goalId: 'g2', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#8a5a00', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
         { id: 'prj_miso', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6b3fa0', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
         { id: 'prj_dx', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#0f7c86', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
       ];
