@@ -61,6 +61,7 @@
     },
     get(coll, id) { if (!id) return null; return store.list(coll).find((r) => r.id === id) || null; },
     put(coll, row) {
+      if (account && account.role === 'viewer') { toast('Your account is read-only', 'bad'); return Object.assign({}, row); }
       const rows = store.list(coll);
       const now = new Date().toISOString();
       const existing = row.id ? rows.find((r) => r.id === row.id) : null;
@@ -74,6 +75,7 @@
       return saved;
     },
     remove(coll, id) {
+      if (account && account.role === 'viewer') { toast('Your account is read-only', 'bad'); return; }
       cache.set(coll, store.list(coll).filter((r) => r.id !== id));
       emit(coll);
       if (sb) sb.from('records').delete().eq('coll', coll).eq('id', id).then(({ error }) => error && fail(error.message));
@@ -104,7 +106,7 @@
     if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return false;
     await new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.88.0/dist/umd/supabase.min.js';
+      s.src = 'app/vendor/supabase-2.88.0.js';
       s.onload = res; s.onerror = () => rej(new Error('Could not load Supabase'));
       document.head.appendChild(s);
     });
@@ -154,8 +156,9 @@
     return '<span class="avatar ' + (cls || '') + '" style="background:' + esc(p.color || COLORS[0]) + '" title="' + esc(p.name) + '">' + esc(ini) + '</span>';
   }
   let authEmail = null;
+  let account = null; // { email, person_id, role } from public.members when signed in
   function me() {
-    if (authEmail) { const p = people().find((x) => (x.email || '').toLowerCase() === authEmail.toLowerCase()); if (p) return p.id; }
+    if (account) return account.person_id;
     try { return localStorage.getItem(LS + 'me') || 'jack'; } catch { return 'jack'; }
   }
   function setMe(id) { try { localStorage.setItem(LS + 'me', id); } catch {} render(); }
@@ -469,13 +472,15 @@
   function shell() {
     document.body.innerHTML =
       '<div class="shell"><aside class="side"><div class="brand"><span class="mark">' + '<svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>' + '</span><div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
-      '<div class="side-foot"><label for="me">' + (store.mode === 'local' ? 'Viewing as' : 'Signed in as') + '</label><select id="me"' + (authEmail ? ' disabled' : '') + '></select><div class="mode"><span class="dot ' + (store.mode === 'supabase' ? 'ok' : '') + '"></span>' + (store.mode === 'supabase' ? 'Shared team data' : 'Demo mode: this browser only') + '</div>' + (authEmail ? '<button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button>' : '') + '</div></aside>' +
+      '<div class="side-foot">' + (account
+        ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:8px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button></div>'
+        : '<label for="me">Viewing as</label><select id="me"></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
       '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><button class="btn primary" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
-    document.querySelector('#me').onchange = (e) => setMe(e.target.value);
-    const so = document.querySelector('#signout'); if (so) so.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    const meSel = document.querySelector('#me'); if (meSel) meSel.onchange = (e) => setMe(e.target.value);
+    const so = document.querySelector('#signout'); if (so) so.onclick = signOut;
     bindSearch();
   }
   function banner() {
@@ -487,22 +492,66 @@
     } else b.innerHTML = '';
   }
 
-  async function signInScreen() {
-    document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:16px"><form class="card" style="width:min(400px,100%);padding:28px" id="login"><div class="brand" style="padding:0 0 18px"><span class="mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></span><div><b>Huguenot OS</b><small class="muted">Team sign in</small></div></div><div class="field"><label for="em">Work email</label><input type="email" id="em" required autocomplete="email"></div><button class="btn primary" style="width:100%;margin-top:14px">Email me a sign-in link</button><p class="muted small" id="msg" style="margin:12px 0 0">Only people added in Supabase can sign in.</p></form></div>';
-    document.querySelector('#login').onsubmit = async (e) => {
-      e.preventDefault();
-      const email = document.querySelector('#em').value.trim();
-      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
-      document.querySelector('#msg').textContent = error ? 'Could not send: ' + error.message : 'Check your inbox for the sign-in link.';
-    };
+  const ROLE_LABEL = { admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' };
+  const MARK = '<span class="mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 7v18M23 7v18M9 16h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></span>';
+  async function signOut() { try { await sb.auth.signOut(); } catch {} location.hash = ''; location.reload(); }
+  function authCard(inner) {
+    document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg)"><div class="card" style="width:min(420px,100%);padding:28px"><div class="brand" style="padding:0 0 18px">' + MARK + '<div><b>Huguenot OS</b><small class="muted">위그노 헬스케어 · Team sign in</small></div></div>' + inner + '</div></div>';
   }
+  function signInScreen(note) {
+    let email = '';
+    try { email = localStorage.getItem(LS + '_email') || ''; } catch {}
+    const step1 = () => {
+      authCard('<form id="f1"><div class="field"><label for="em">Work email</label><input type="email" id="em" required autocomplete="email" value="' + esc(email) + '"></div><button class="btn primary" style="width:100%;margin-top:14px">Send me a sign-in code</button><p class="muted small" id="msg" style="margin:12px 0 0">' + esc(note || 'We email you a 6-digit code and a link. No password needed. Only team members added by an admin can get in.') + '</p></form>');
+      document.querySelector('#f1').onsubmit = async (e) => {
+        e.preventDefault();
+        email = document.querySelector('#em').value.trim().toLowerCase();
+        const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Sending…';
+        const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+        if (error) { btn.disabled = false; btn.textContent = 'Send me a sign-in code'; document.querySelector('#msg').textContent = 'Could not send: ' + error.message; return; }
+        try { localStorage.setItem(LS + '_email', email); } catch {}
+        step2();
+      };
+    };
+    const step2 = () => {
+      authCard('<form id="f2"><p style="margin:0 0 12px">We sent an email to <b>' + esc(email) + '</b>. Click the link in it, or type the code here.</p><div class="field"><label for="code">Sign-in code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required style="font-size:22px;letter-spacing:.2em;text-align:center"></div><button class="btn primary" style="width:100%;margin-top:14px">Sign in</button><p class="muted small" id="msg" style="margin:12px 0 0">The code expires in one hour. <a href="#" id="back">Use a different email</a></p></form>');
+      document.querySelector('#code').focus();
+      document.querySelector('#back').onclick = (e) => { e.preventDefault(); step1(); };
+      document.querySelector('#f2').onsubmit = async (e) => {
+        e.preventDefault();
+        const token = document.querySelector('#code').value.replace(/\s/g, '');
+        const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Checking…';
+        const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+        if (error) { btn.disabled = false; btn.textContent = 'Sign in'; document.querySelector('#msg').textContent = 'That code did not work: ' + error.message; return; }
+        location.reload();
+      };
+    };
+    step1();
+  }
+  function noAccessScreen(email) {
+    authCard('<h2 style="margin-bottom:8px">No access yet</h2><p>You are signed in as <b>' + esc(email) + '</b>, but this address is not on the Huguenot OS team list.</p><p class="muted small">Ask an admin to add it under Settings, Team. Then reload this page.</p><div class="row" style="margin-top:14px"><button class="btn primary" id="rl">Reload</button><button class="btn" id="so">Sign out</button></div>');
+    document.querySelector('#rl').onclick = () => location.reload();
+    document.querySelector('#so').onclick = signOut;
+  }
+
+  // Team list with sign-in access (admins manage it in Settings).
+  const members = {
+    async list() { if (!sb) return []; const { data, error } = await sb.from('members').select('*').order('created_at'); if (error) throw error; return data; },
+    async save(m) { const row = { email: String(m.email).trim().toLowerCase(), person_id: m.person_id, role: m.role || 'member', active: m.active !== false, created_by: authEmail }; const { error } = await sb.from('members').upsert(row); if (error) throw error; },
+    async remove(email) { const { error } = await sb.from('members').delete().eq('email', email); if (error) throw error; },
+  };
 
   async function boot() {
     try {
       if (await connectSupabase()) {
         const { data } = await sb.auth.getSession();
         if (!data.session) return signInScreen();
-        authEmail = data.session.user.email;
+        authEmail = String(data.session.user.email || '').toLowerCase();
+        sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+        const { data: mine, error: mErr } = await sb.from('members').select('email,person_id,role,active').eq('email', authEmail).maybeSingle();
+        if (mErr) throw mErr;
+        if (!mine || !mine.active) return noAccessScreen(authEmail);
+        account = mine;
         document.body.innerHTML = '<div style="padding:40px" class="muted">Loading team data…</div>';
         await loadAllFromSupabase();
       }
@@ -526,6 +575,6 @@
     render();
   }
 
-  window.HHOS = { register, store, ui, people, person, me, modules, loadSample, clearAll, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
+  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin: () => !account || account.role === 'admin', signOut, loadSample, clearAll, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();

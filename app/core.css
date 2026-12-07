@@ -79,6 +79,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .nav a .count { margin-left: auto; background: var(--accent); color: #fff; font-size: 11px; border-radius: 10px; padding: 0 7px; line-height: 18px; }
 .side-foot { padding: 12px 16px 16px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 13px; }
 .side-foot label { color: var(--side-muted); font-size: 12px; display: block; margin-bottom: 4px; }
+.side-foot .acct .avatar { width: 30px; height: 30px; }
 .side-foot select { width: 100%; background: #2a2723; border: 1px solid #3a3631; color: var(--side-ink); border-radius: 6px; padding: 7px 8px; }
 .side-foot .mode { margin-top: 8px; color: var(--side-muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; flex: none; }

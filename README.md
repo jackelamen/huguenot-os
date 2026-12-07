@@ -13,16 +13,22 @@ Plain HTML, CSS and JavaScript. No build step: Vercel serves the files as they a
 
 With `app/config.js` left empty, the app runs in **demo mode**: it loads sample data and saves everything in the current browser only. Nobody else sees it.
 
-To share data across the team:
+To share data across the team and turn on accounts:
 
 1. Create a Supabase project (the free tier is enough for a small team).
-2. In the SQL editor, run `supabase/schema.sql`.
-3. Under Authentication > Providers, keep Email on and turn **off** "Allow new users to sign up". Add each team member under Authentication > Users > Invite.
-4. Under Authentication > URL configuration, set the Site URL to the Vercel address (and huguenot.co.kr later).
+2. In the SQL editor, run `supabase/schema.sql`. Then add yourself as the first admin:
+   `insert into public.members (email, person_id, role) values ('you@example.com', 'jack', 'admin');`
+3. Under Authentication > URL configuration, set the Site URL to the Vercel address (and huguenot.co.kr later) and add it to Redirect URLs.
+4. Under Authentication > Email templates > Magic link, add the code to the email body, for example `<p>Your code: {{ .Token }}</p>`, so people can type it instead of clicking the link.
 5. Paste the project URL and the anon (public) key into `app/config.js` and push.
-6. In Settings inside the app, put each person's email on their row so sign-ins map to the right person.
 
-People sign in with a one-time email link. Row-level security only lets signed-in members read or write.
+### Accounts and access
+
+- People sign in with their email: the app sends a 6-digit code and a link. No passwords.
+- Anyone can request a code, but only emails on the **members** list can read or write anything. Row-level security in the database enforces this, not just the app.
+- Roles: **Admin** (everything, and manages who has access), **Member** (reads and edits all work), **Viewer** (read-only).
+- Admins add, change or switch off access in Settings > Sign-in access. Each email is linked to a person in Team, so tasks and records show the right name.
+- Every record stores who last changed it (`updated_by`).
 
 ## Layout
 
@@ -30,6 +36,7 @@ People sign in with a one-time email link. Row-level security only lets signed-i
 index.html          shell page; lists every module script
 app/config.js       Supabase URL and anon key (empty = demo mode)
 app/core.js         data store, people, UI helpers, router, search, sign-in
+app/vendor/         supabase-js 2.88.0 (UMD), served locally
 app/core.css        theme and shared components
 modules/*.js        one file per module
 supabase/schema.sql database table, security rules and file bucket
