@@ -10,18 +10,21 @@
     if (document.getElementById('prj-css')) return;
     const s = document.createElement('style'); s.id = 'prj-css';
     s.textContent = `
-.prj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.prj-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit}
-.prj-card:hover{border-color:var(--muted)}
+.prj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.prj-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;cursor:pointer;display:flex;flex-direction:column;gap:12px;text-decoration:none;color:inherit;box-shadow:var(--lift);position:relative;overflow:hidden}
+.prj-card::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--pc,var(--line))}
+.prj-card:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+.prj-card h3{font-size:16px}
+.prj-card .big{font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .prj-card .k{font-size:12px;color:var(--muted)}
 .prj-sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
-.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(180px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
-.col{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:200px;display:flex;flex-direction:column;gap:8px}
+.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(200px,1fr));gap:14px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.col{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:var(--radius);padding:10px;min-height:200px;display:flex;flex-direction:column;gap:8px}
 .col.over{outline:2px dashed var(--accent);outline-offset:-4px}
-.col-h{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 4px 4px;letter-spacing:.02em}
+.col-h{display:flex;align-items:center;gap:6px;font-weight:650;font-size:12px;padding:4px 6px 6px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .col-h .n{color:var(--muted);font-weight:500;margin-left:auto;font-size:12px}
-.kc{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;cursor:grab;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
-.kc:hover{border-color:var(--muted)}
+.kc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;cursor:grab;display:flex;flex-direction:column;gap:10px;box-shadow:var(--lift)}
+.kc:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
 .kc.dragging{opacity:.45}
 .kc .ft{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .kc .ft .avatar{margin-left:auto}
@@ -32,11 +35,38 @@
 .sprint>.h h3{margin-right:auto}
 .sprint .tasklist{padding:0 8px 6px}
 .sprint .goal{padding:8px 14px 0;color:var(--muted);font-size:14px}
+.prj-mem{display:flex;flex-wrap:wrap;gap:8px}
+.prj-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;border:1px solid var(--line-2);border-radius:999px;cursor:pointer;font-size:13.5px;font-weight:500;user-select:none}
+.prj-chip input{position:absolute;opacity:0;pointer-events:none}
+.prj-chip:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.prj-chip:has(input:focus-visible){outline:2px solid var(--sky)}
+.pd-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+.pd-goal{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;text-decoration:none;padding:14px 16px;border-radius:var(--r-sm);background:linear-gradient(0deg,var(--panel2),var(--panel2));border:1px solid var(--line)}
+.pd-goal:hover{border-color:var(--line-2)}
+.pd-goal .gi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent);color:#fff}
+.pd-goal b.n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.pd-mem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.pd-mem:last-child{border-bottom:0}
+.pd-mem small{display:block;color:var(--muted);font-size:12px}
+.pd-sub{display:grid;grid-template-columns:minmax(0,1fr) 110px 40px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.pd-sub:last-child{border-bottom:0}
+.pd-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.prj-card .parent{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+@media(max-width:1000px){.pd-grid{grid-template-columns:minmax(0,1fr)}}
 .statbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
 .statbar i{display:block;height:100%}
 `;
     document.head.appendChild(s);
   }
+
+  /** Every project below this one (sub-projects, their sub-projects...). */
+  function descendants(store, id) {
+    const out = new Set(); if (!id) return out; const all = store.list('projects'); let grew = true;
+    while (grew) { grew = false; all.forEach((x) => { if (x.parentId && (x.parentId === id || out.has(x.parentId)) && !out.has(x.id)) { out.add(x.id); grew = true; } }); }
+    return out;
+  }
+  const team = (p) => [p.owner].concat((p.members || []).filter((m) => m !== p.owner)).filter(Boolean);
+  window.HHOS_PROJECTS = { descendants: (id) => descendants(HHOS.store, id), team };
 
   // Sprints are optional (config.sprints). Off: every view sees no sprints and boards show all tasks.
   const sprintList = (store) => (HHOS.ui.sprints ? store.list('sprints') : []);
@@ -50,9 +80,11 @@
         <div class="field full"><label>Project name</label><input name="name" required value="${e(p.name || '')}"></div>
         <div class="field"><label>Owner</label><select name="owner">${ui.personOptions(p.owner)}</select></div>
         <div class="field"><label>Target date</label><input type="date" name="due" value="${e(p.due || '')}"></div>
-        <div class="field full"><label>Drives objective</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.quarter(g.period).past).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.period ? g.period.replace(/^(\d{4})-(Q\d)$/, '$2 $1') + ': ' : '')}${e(g.title)}</option>`).join('')}</select></div>
+        <div class="field full"><label>Members</label><div class="prj-mem">${ctx.people.map((x) => `<label class="prj-chip"><input type="checkbox" data-mem value="${e(x.id)}"${(p.members || []).includes(x.id) ? ' checked' : ''}>${ui.avatar(x.id)}<span>${e(ui.personName(x.id, true))}</span></label>`).join('')}</div></div>
+        <div class="field full"><label>Feeds company goal</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.isPast(g)).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.title)}</option>`).join('')}</select></div>
         <div class="field full"><label>What done looks like <span class="muted" style="font-weight:400">(optional)</span></label><textarea name="description" style="min-height:64px">${e(p.description || '')}</textarea></div>
-        <details class="more"${p.id ? ' open' : ''}><summary>More options <span class="muted">team, company, status, dates, colour</span></summary><div class="form">
+        <details class="more"${p.id ? ' open' : ''}><summary>More options <span class="muted">part of, company, status, dates, colour</span></summary><div class="form">
+        <div class="field"><label>Part of</label><select name="parentId"><option value="">Nothing: a top-level project</option>${store.list('projects').filter((x) => x.id !== p.id && !descendants(store, p.id).has(x.id) && x.status !== 'done').map((x) => `<option value="${e(x.id)}"${x.id === p.parentId ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>
         ${HHOS.teams.list().length ? `<div class="field"><label>Team</label><select name="teamId">${HHOS.teams.options(p.teamId)}</select></div>` : ''}
         <div class="field"><label>Company</label><select name="company">${COMPANIES.map(([v, l]) => `<option value="${v}"${p.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select name="status">${PSTATUS.map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -62,8 +94,17 @@
         ${ui.sprints ? `<div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>` : ''}
         </div></details>
       </div>`,
-      onSave(f) { const d = ui.formData(f); if (!d.name) return false; if (!d.key) d.key = d.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'PRJ'; const saved = store.put('projects', Object.assign({}, p, d)); ui.toast('Project saved'); if (!p.id) ui.go('projects/' + saved.id); },
-      onDelete: p.id ? () => { store.list('tasks').filter((t) => t.projectId === p.id).forEach((t) => store.put('tasks', { id: t.id, projectId: '', sprintId: '' })); sprintList(store).filter((s) => s.projectId === p.id).forEach((s) => store.remove('sprints', s.id)); store.remove('projects', p.id); ui.go('projects'); } : null,
+      onSave(f) {
+        const d = ui.formData(f); if (!d.name) return false;
+        delete d.mem;
+        if (!d.key) d.key = d.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'PRJ';
+        d.members = Array.from(f.querySelectorAll('[data-mem]:checked')).map((i) => i.value).filter((v) => v !== d.owner);
+        const before = new Set(p.members || []);
+        const saved = store.put('projects', Object.assign({}, p, d));
+        d.members.filter((m) => !before.has(m)).forEach((m) => ui.notify(m, { type: 'edit', text: ui.tr('added you to the project “' + saved.name + '”', '“' + saved.name + '” 프로젝트 멤버로 추가했습니다'), link: { coll: 'projects', id: saved.id, href: 'projects/' + saved.id } }));
+        ui.toast('Project saved'); if (!p.id) ui.go('projects/' + saved.id);
+      },
+      onDelete: p.id ? () => { store.list('projects').filter((x) => x.parentId === p.id).forEach((x) => store.put('projects', { id: x.id, parentId: p.parentId || '' })); store.list('tasks').filter((t) => t.projectId === p.id).forEach((t) => store.put('tasks', { id: t.id, projectId: '', sprintId: '' })); sprintList(store).filter((s) => s.projectId === p.id).forEach((s) => store.remove('sprints', s.id)); store.remove('projects', p.id); ui.go('projects'); } : null,
     });
   }
 
@@ -111,11 +152,15 @@
           const pr = progress(ts); const sp = sprintList(store).find((s) => s.projectId === p.id && s.status === 'active');
           const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
           const open = ts.filter((t) => t.status !== 'done').length;
-          return `<a class="prj-card" href="#projects/${e(p.id)}"><div class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')}"></span><h3 style="flex:1">${e(p.name)}</h3>${ui.avatar(p.owner)}</div>
-            <div class="row small"><span class="pill ${st[2]}">${st[1]}</span><span class="muted">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}</span></div>
-            <div><div class="row small" style="justify-content:space-between"><span class="muted">${open} open · ${ts.length - open} done</span><b>${pr.pct}%</b></div><div class="bar ok" style="margin-top:4px"><i style="width:${pr.pct}%"></i></div></div>
-            ${p.goalId && store.get('goals', p.goalId) ? `<div class="small" style="display:flex;gap:6px;align-items:flex-start">${ui.icon('target', 14)}<span>${e(store.get('goals', p.goalId).title)}</span></div>` : ''}
-            <div class="small muted">${sp ? 'Sprint: ' + e(sp.name) + ' · ends ' + e(ui.fmtDate(sp.end)) + (p.due ? ' · ' : '') : ui.sprints ? 'No active sprint' + (p.due ? ' · ' : '') : ''}${p.due ? 'target ' + e(ui.fmtDate(p.due)) : ''}</div></a>`;
+          const late = ts.filter((t) => t.status !== 'done' && t.due && t.due < ui.today()).length;
+          const par = p.parentId ? store.get('projects', p.parentId) : null;
+          const gl = p.goalId ? store.get('goals', p.goalId) : null;
+          return `<a class="prj-card" href="#projects/${e(p.id)}" style="--pc:${e(p.color || '#173849')}">
+            ${par ? `<div class="parent">${ui.icon('chev', 12)}${e(par.name)}</div>` : ''}
+            <div class="row" style="flex-wrap:nowrap;align-items:flex-start"><h3 style="flex:1">${e(p.name)}</h3><span class="pill ${st[2]}">${st[1]}</span></div>
+            ${gl ? `<div class="small muted" style="display:flex;gap:6px;align-items:flex-start">${ui.icon('target', 14)}<span>${e(gl.title)}</span></div>` : ''}
+            <div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:auto"><div><span class="big">${open}</span> <span class="small muted">${e(ui.tr('open', '진행'))}${late ? ` · <b style="color:var(--bad)">${late} ${e(ui.tr('late', '지연'))}</b>` : ''}</span></div><span class="avs">${team(p).map((x) => ui.avatar(x)).join('')}</span></div>
+            <div><div class="bar ok"><i style="width:${pr.pct}%"></i></div><div class="row small muted" style="justify-content:space-between;margin-top:6px"><span>${pr.pct}% ${e(ui.tr('done', '완료'))}</span><span>${sp ? 'Sprint: ' + e(sp.name) + ' · ' : ''}${p.due ? e(ui.tr('target ', '목표일 ')) + e(ui.fmtDate(p.due)) : ''}</span></div></div></a>`;
         }).join('') + '</div>' : '<div class="empty">No projects yet. Create one to start a board.</div>'}`;
       el.querySelector('#np').onclick = () => projectModal(ctx, null);
       el.querySelector('#pf').onchange = (ev) => { state.filter = ev.target.value; draw(); };
@@ -127,7 +172,7 @@
   // ------------------------------------------------------------- one project
   function viewProject(el, ctx, id) {
     const { ui, store } = ctx; const e = ui.esc;
-    const state = { tab: ctx.params.sub === 'sprints' && !ui.sprints ? 'board' : ctx.params.sub || 'board', sprint: null, assignee: '' };
+    const state = { tab: ctx.params.sub === 'sprints' && !ui.sprints ? 'board' : ctx.params.sub || 'overview', sprint: null, assignee: '' };
     let dragId = null;
 
     function draw() {
@@ -138,10 +183,10 @@
       if (state.sprint === null) state.sprint = active ? active.id : 'all';
       const all = store.list('tasks').filter((t) => t.projectId === id);
       const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
-      el.innerHTML = `<div class="page-head"><div>${(() => { const gl = p.goalId ? store.get('goals', p.goalId) : null; return `<nav class="crumbs" aria-label="Where this sits">${gl ? `<a href="#goals">Goals</a><span>/</span><a href="#goals/${e(gl.id)}" title="The objective this project drives">${e(gl.title)}</a><span>/</span>` : ''}<a href="#projects">Projects</a><span>/</span></nav>`; })()}<h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
-        <p class="row small" style="margin-top:6px"><span class="pill ${st[2]}">${st[1]}</span>${ui.avatar(p.owner)} ${e(ui.personName(p.owner))}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</p></div>
+      el.innerHTML = `<div class="page-head"><div>${(() => { const gl = p.goalId ? store.get('goals', p.goalId) : null; return `<nav class="crumbs" aria-label="Where this sits">${gl ? `<a href="#goals">Goals</a><span>/</span><a href="#goals/${e(gl.id)}" title="The objective this project drives">${e(gl.title)}</a><span>/</span>` : ''}<a href="#projects">Projects</a><span>/</span>${(() => { const chain = []; let up = p.parentId ? store.get('projects', p.parentId) : null; while (up && chain.length < 4) { chain.unshift(up); up = up.parentId ? store.get('projects', up.parentId) : null; } return chain.map((x) => `<a href="#projects/${e(x.id)}">${e(x.name)}</a><span>/</span>`).join(''); })()}</nav>`; })()}<h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
+        <p class="pd-h small"><span class="pill ${st[2]}">${st[1]}</span><span class="avs" title="${e(team(p).map((x) => ui.personName(x, true)).join(', '))}">${team(p).map((x) => ui.avatar(x)).join('')}</span><span class="muted">${e(ui.personName(p.owner, true))}${(p.members || []).length ? e(ui.tr(' + ' + (p.members || []).length + ' member' + ((p.members || []).length === 1 ? '' : 's'), ' 외 ' + (p.members || []).length + '명')) : ''}${p.due ? ' · ' + e(ui.tr('target ', '목표일 ')) + e(ui.fmtDate(p.due)) : ''}</span></p></div>
         <button class="btn" id="ep">Edit project</button><button class="btn primary" id="nt">${ui.icon('plus', 16)} Add task</button></div>
-        <div class="tabs">${[['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List'], ['overview', 'Overview']].filter(([v]) => v !== 'sprints' || ui.sprints).map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="tabs">${[['overview', 'Dashboard'], ['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List']].filter(([v]) => v !== 'sprints' || ui.sprints).map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div id="pb"></div>`;
       el.querySelector('#ep').onclick = () => projectModal(ctx, p);
       el.querySelector('#nt').onclick = () => ui.taskModal(null, { projectId: id, sprintId: state.sprint && state.sprint !== 'all' ? state.sprint : '' });
@@ -246,17 +291,48 @@
       pb.querySelectorAll('[data-open]').forEach((r) => (r.onclick = () => ui.taskModal(store.get('tasks', r.dataset.open))));
     }
 
-    function overview(pb, p, all, sprints) {
-      const by = ui.STATUSES.map(([s, l]) => [l, all.filter((t) => t.status === s).length, s]);
-      const colors = { backlog: 'var(--line)', todo: 'var(--info)', doing: 'var(--warn)', review: 'var(--accent)', done: 'var(--ok)' };
-      const people = ctx.people.map((x) => [x, all.filter((t) => t.assignee === x.id && t.status !== 'done').length]).filter((x) => x[1]);
-      const vel = sprints.filter((s) => s.status === 'done' && s.velocity != null);
-      pb.innerHTML = `<div class="grid2"><div class="card"><h3>About</h3><div>${p.description ? ui.md(p.description) : '<span class="muted">No description yet.</span>'}</div>
-        <div class="small muted" style="margin-top:10px">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}${p.start ? ' · started ' + e(ui.fmtDate(p.start)) : ''}${p.due ? ' · target ' + e(ui.fmtDate(p.due)) : ''}</div></div>
-        <div class="card"><h3>Status of ${all.length} tasks</h3><div class="statbar">${by.map(([l, n, s]) => (n ? `<i title="${e(l)}: ${n}" style="width:${(n / all.length) * 100}%;background:${colors[s]}"></i>` : '')).join('')}</div>
-          <div class="row small" style="margin-top:8px">${by.map(([l, n, s]) => `<span class="row" style="gap:4px"><span class="prj-sw" style="background:${colors[s]}"></span>${e(l)} ${n}</span>`).join('')}</div>
-          <h3 style="margin-top:16px">Open work by person</h3>${people.length ? people.map(([x, n]) => `<div class="row" style="margin-top:6px">${ui.avatar(x.id)}<span style="flex:1">${e(x.name)}</span><b>${n}</b></div>`).join('') : '<div class="muted small">Nothing open.</div>'}
-          ${ui.points && vel.length ? `<h3 style="margin-top:16px">Velocity</h3><div class="small">${vel.map((s) => e(s.name) + ': ' + e(s.velocity) + ' pts').join(' · ')}</div>` : ''}</div></div>`;
+    // Dashboard: is this project on course, who is on it, and which company goal it feeds. Sub-project work rolls up.
+    let feedOff = null;
+    function overview(pb, p, own, sprints) {
+      const T = ui.today(); const G = window.HHOS_GOALS;
+      const sub = Array.from(descendants(store, p.id)).map((x) => store.get('projects', x)).filter(Boolean);
+      const ids = new Set([p.id].concat(sub.map((x) => x.id)));
+      const all = store.list('tasks').filter((t) => ids.has(t.projectId));
+      const open = all.filter((t) => t.status !== 'done');
+      const late = open.filter((t) => t.due && t.due < T).sort((a, b) => a.due.localeCompare(b.due));
+      const week = open.filter((t) => t.due && t.due >= T && t.due <= ui.addDays(T, 7)).sort((a, b) => a.due.localeCompare(b.due));
+      const pr = progress(all);
+      const left = p.due ? ui.daysBetween(T, p.due) : null;
+      const g = p.goalId ? store.get('goals', p.goalId) : null;
+      const gp = g && G ? G.goalPct(g) : 0;
+      const ppl = team(p);
+      const by = ui.STATUSES.map(([st, l]) => [l, all.filter((t) => t.status === st).length, st]);
+      const colors = { backlog: 'var(--line-2)', todo: 'var(--sky)', doing: 'var(--warn)', review: 'var(--violet)', done: 'var(--ok)' };
+      const fig = (n, l, cls) => `<div><span class="fig-n"${cls ? ` style="color:var(--${cls})"` : ''}>${n}</span><span class="fig-l">${l}</span></div>`;
+      const subOf = (x) => { const ts = store.list('tasks').filter((t) => t.projectId === x.id); return progress(ts).pct; };
+      pb.innerHTML = `<div class="figs">${fig(pr.pct + '%', ui.tr('Done', '완료율'))}${fig(open.length, ui.tr('Open tasks', '진행 중인 작업'))}${fig(late.length, ui.tr('Late', '지연'), late.length ? 'bad' : '')}${fig(week.length, ui.tr('Due in 7 days', '7일 안에 마감'))}${fig(left == null ? '–' : left < 0 ? Math.abs(left) : left, left == null ? ui.tr('No target date', '목표일 없음') : left < 0 ? ui.tr('Days past target', '목표일 지남(일)') : ui.tr('Days to target', '목표일까지(일)'), left != null && left < 0 ? 'bad' : '')}</div>
+        <div class="pd-grid"><div class="stack">
+          <div class="card"><div class="card-head"><h2>${ui.tr('Feeds company goal', '이 프로젝트가 기여하는 회사 목표')}</h2></div>
+            ${g ? `<a class="pd-goal" href="#goals/${e(g.id)}"><span class="gi">${ui.icon('target', 18)}</span><span><b style="display:block">${e(g.title)}</b><span class="small muted">${e(ui.tr('Every task finished here counts toward it.', '여기서 끝낸 작업은 모두 이 목표에 반영됩니다.'))}</span></span><b class="n">${gp}%</b></a>`
+              : `<div class="empty">${e(ui.tr('Not linked to a company goal yet.', '아직 회사 목표와 연결되지 않았습니다.'))} ${ui.canEdit(p, 'projects') ? `<a href="#" data-edit-goal>${e(ui.tr('Choose the goal it feeds', '목표 선택하기'))}</a>` : ''}</div>`}</div>
+          <div class="card"><div class="card-head"><h2>${late.length ? ui.tr('Late and due this week', '지연 및 이번 주 마감') : ui.tr('Due this week', '이번 주 마감')}</h2><span class="small muted">${all.length} ${e(ui.tr('tasks in total', '개 작업'))}</span></div>
+            ${late.length + week.length ? `<div class="tasklist">${late.concat(week).slice(0, 10).map((t) => ui.taskRow(t, { noProject: !sub.length })).join('')}</div>` : `<div class="empty">${e(ui.tr('Nothing late and nothing due in the next 7 days.', '지연된 작업도, 7일 안에 마감인 작업도 없습니다.'))}</div>`}
+            ${all.length ? `<div class="statbar" style="margin-top:16px">${by.map(([l, n, st]) => (n ? `<i title="${e(l)}: ${n}" style="width:${(n / all.length) * 100}%;background:${colors[st]}"></i>` : '')).join('')}</div>
+              <div class="row small" style="margin-top:8px;gap:14px">${by.filter(([, n]) => n).map(([l, n, st]) => `<span class="row" style="gap:5px"><span class="prj-sw" style="background:${colors[st]}"></span>${e(l)} <b>${n}</b></span>`).join('')}</div>` : ''}</div>
+          <div class="card"><div class="card-head"><h2>${ui.tr('Recent activity', '최근 활동')}</h2></div><div data-pfeed></div></div>
+        </div><div class="stack">
+          <div class="card"><div class="card-head"><h2>${ui.tr('People', '사람')}</h2>${ui.canEdit(p, 'projects') ? `<button class="btn sm ghost" data-edit-mem>${ui.tr('Edit members', '멤버 편집')}</button>` : ''}</div>
+            ${ppl.map((id) => { const n = open.filter((t) => t.assignee === id).length; const l = late.filter((t) => t.assignee === id).length; return `<div class="pd-mem">${ui.avatar(id, 'lg')}<span><b>${e(ui.personName(id))}</b><small>${id === p.owner ? e(ui.tr('Owner', '담당자')) : e(ui.tr('Member', '멤버'))}</small></span><span class="small">${n} ${e(ui.tr('open', '진행'))}${l ? ` · <b style="color:var(--bad)">${l} ${e(ui.tr('late', '지연'))}</b>` : ''}</span></div>`; }).join('')}
+            ${(() => { const others = Array.from(new Set(open.map((t) => t.assignee).filter((a) => a && !ppl.includes(a)))); return others.length ? `<div class="small muted" style="margin-top:10px">${e(ui.tr('Also has tasks here:', '이 프로젝트에 작업이 있는 다른 사람:'))} ${others.map((x) => e(ui.personName(x, true))).join(', ')}</div>` : ''; })()}</div>
+          ${sub.length ? `<div class="card"><div class="card-head"><h2>${ui.tr('Sub-projects', '하위 프로젝트')}</h2></div>${sub.map((x) => `<a class="pd-sub" href="#projects/${e(x.id)}"><span class="row" style="flex-wrap:nowrap"><span class="prj-sw" style="background:${e(x.color || '#173849')}"></span><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e(x.name)}</b></span><div class="bar ok"><i style="width:${subOf(x)}%"></i></div><b class="small" style="text-align:right">${subOf(x)}%</b></a>`).join('')}</div>` : ''}
+          <div class="card"><div class="card-head"><h2>${ui.tr('About', '소개')}</h2></div><div>${p.description ? ui.md(p.description) : `<span class="muted">${e(ui.tr('No description yet.', '아직 설명이 없습니다.'))}</span>`}</div>
+            <div class="small muted" style="margin-top:12px">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}${p.start ? ' · ' + e(ui.tr('started ', '시작 ')) + e(ui.fmtDate(p.start)) : ''}</div></div>
+        </div></div>`;
+      ui.bindTaskRows(pb);
+      const eg = pb.querySelector('[data-edit-goal]'); if (eg) eg.onclick = (ev) => { ev.preventDefault(); projectModal(ctx, p); };
+      const em = pb.querySelector('[data-edit-mem]'); if (em) em.onclick = () => projectModal(ctx, p);
+      if (feedOff) { feedOff(); feedOff = null; }
+      const fe = pb.querySelector('[data-pfeed]'); if (fe) feedOff = ui.activityFeed(fe, { project: p.id, limit: 8 });
     }
 
     return ctx.ui.live(el, ['projects', 'sprints', 'tasks', 'people'], draw);
@@ -272,12 +348,12 @@
     sample({ today, addDays }) {
       const T = today(); const d = (n) => addDays(T, n);
       const projects = [
-        { id: 'prj_brand', teamId: 'team_mkt', goalId: 'g4', name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#2f6fb0', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
-        { id: 'prj_web', teamId: 'team_mkt', goalId: 'g4', name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#12808a', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
-        { id: 'prj_ops', teamId: 'team_ops', goalId: 'g2', name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f8a5f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
-        { id: 'prj_onb', teamId: 'team_exec', goalId: 'g2', name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#a8781c', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
-        { id: 'prj_miso', teamId: 'team_sales', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6f4fa0', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
-        { id: 'prj_dx', teamId: 'team_sales', name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#b0476f', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
+        { id: 'prj_brand', teamId: 'team_mkt', goalId: 'g4', members: ['gscho', 'cspark'], name: 'Brand identity & business cards', key: 'BRD', owner: 'jack', company: 'both', status: 'active', color: '#2f6fb0', start: d(-14), due: d(10), sprintDays: 14, description: 'Business cards are priority 1 (strategy brief, section 15).\n\n- Logo, colours and type for Huguenot Healthcare and Equity Partners\n- Business cards for all four members\n- Shared document templates\n\n**Done when** cards are printed and the brand sheet is approved by the CEO.' },
+        { id: 'prj_web', teamId: 'team_mkt', goalId: 'g4', parentId: 'prj_brand', members: ['jwsong'], name: 'huguenot.co.kr website', key: 'WEB', owner: 'jack', company: 'healthcare', status: 'active', color: '#12808a', start: d(-3), due: d(45), sprintDays: 14, description: 'Official site on the purchased domain huguenot.co.kr (bought through viaweb.co.kr). Show licensed business and verified capabilities only; no client names, supply terms or competitor information.' },
+        { id: 'prj_ops', teamId: 'team_ops', goalId: 'g2', members: ['gscho', 'cspark'], name: 'Wholesale operations setup', key: 'OPS', owner: 'jwsong', company: 'healthcare', status: 'active', color: '#2f8a5f', start: d(-20), due: d(60), sprintDays: 14, description: 'Order → purchase → inbound → outbound → delivery → collection → settlement workflow, ready before Sunkyung Lee joins (late Jan or Feb 2027). SIMS stays the system of record; no double entry.' },
+        { id: 'prj_onb', teamId: 'team_exec', goalId: 'g2', members: ['jwsong', 'jack'], name: 'Onboard Changsoo Park & Sunkyung Lee', key: 'ONB', owner: 'gscho', company: 'healthcare', status: 'active', color: '#a8781c', start: d(-5), due: d(70), sprintDays: 14, description: 'Changsoo Park joins 9 Dec 2026. Sunkyung Lee joins late Jan or Feb 2027. Accounts, keys, SOPs, handover.' },
+        { id: 'prj_miso', teamId: 'team_sales', goalId: 'g1', name: 'Misomall listing (Q2 2027)', key: 'MIS', owner: 'gscho', company: 'healthcare', status: 'planned', color: '#6f4fa0', start: d(60), due: d(170), sprintDays: 14, description: 'Not yet listed. Review listing terms, product range, profitability and order/delivery/returns flow before committing.' },
+        { id: 'prj_dx', teamId: 'team_sales', goalId: 'g3', members: ['cspark'], name: 'Clinic digital check-up kit', key: 'DX', owner: 'jwsong', company: 'equity', status: 'planned', color: '#b0476f', start: d(20), due: d(90), sprintDays: 14, description: '100-point digital check-up (Naver Place 30, website 25, search 15, brand 10, booking 10, content 10) as an Equity Partners service. Never offered in exchange for supply deals.' },
       ];
       const sprints = [
         { id: 'sp_brd1', projectId: 'prj_brand', name: 'Sprint 1', start: d(-14), end: d(-1), status: 'done', goal: 'Logo direction approved', velocity: 8 },

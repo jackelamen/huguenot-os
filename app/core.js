@@ -219,6 +219,11 @@
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     activity: '<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>',
+    chev: '<path d="m9 18 6-6-6-6"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
   };
   const icon = (name, size) => '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.dot) + '</svg>';
 
@@ -374,8 +379,11 @@
   // ---------------------------------------------------------------- teams
   // teams { name, color, lead, members: [personId], order }  managed by admins in Settings.
   // Projects, goals and tasks carry teamId; a task without one takes its project's team.
+  // Teams are off until the company is big enough to need them (config.teams). Data is kept; projects cover it for now.
+  const TEAMS_ON = CFG.teams === true;
   const teams = {
-    list() { return store.list('teams').slice().sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(String(b.name))); },
+    enabled: TEAMS_ON,
+    list() { if (!TEAMS_ON) return []; return store.list('teams').slice().sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(String(b.name))); },
     get(id) { return id ? store.get('teams', id) : null; },
     /** Teams a person is on (default: the signed-in person). */
     mine(pid) { pid = pid || me(); return teams.list().filter((t) => (t.members || []).includes(pid)); },
@@ -402,6 +410,8 @@
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
   const NO_STAMP = ['notifications', 'activity', 'people', 'teams'];
+  // Company goals and the roles chart are set by admins; everyone reads them.
+  const ADMIN_ONLY = /^(goals|roles_.*)$/;
   function isAdmin() {
     if (account) return account.role === 'admin';
     try { return localStorage.getItem(LS + '_demorole') !== 'member'; } catch { return true; }
@@ -427,7 +437,7 @@
     if (coll === 'notifications') return row.to === me() || row.from === me();
     if (coll === 'activity') return false;
     if (coll === 'people') return row.id === me();
-    if (coll === 'teams') return false;
+    if (coll === 'teams' || ADMIN_ONLY.test(coll)) return false;
     return canEdit(row);
   }
   function ownerText(row) {
@@ -445,6 +455,8 @@
     if (coll === 'activity') return !old && next.by === me() ? '' : 'The activity log cannot be edited.';
     if (coll === 'people') return old && old.id === me() ? '' : 'Only admins change the team list.';
     if (coll === 'teams') return 'Only admins change teams.';
+    if (coll === 'goals') return 'Only admins change company goals.';
+    if (/^roles_/.test(coll)) return 'Only admins change roles and duties.';
     // A checklist step (tasks.run) goes straight to its owner: the Roles chart already decided who does it (modules/playbooks.js).
     if (!old) return next.assignee && next.assignee !== me() && !(coll === 'tasks' && next.run) ? 'Giving work to someone else needs their acceptance.' : '';
     const ch = changedKeys(old, next);
@@ -455,23 +467,8 @@
       return '';
     }
     if (ch.every((k) => k === 'comments')) return '';
-    if (coll === 'goals' && ch.every((k) => k === 'krs' || k === 'checkins') && krOwnerChangeOk(old, next)) return '';
     if (old.proposedAssignee === me() && ch.every((k) => PROPOSAL_KEYS.includes(k)) && [me(), old.assignee || ''].includes(next.assignee || '') && !next.proposedAssignee) return '';
     return 'This belongs to ' + ownerText(old) + '. Only they or an admin can change it.';
-  }
-  /** A key result's owner may update its current value and add check-ins, nothing else on the goal. */
-  function krOwnerChangeOk(a, b) {
-    const ka = a.krs || [], kb = b.krs || [], J = JSON.stringify;
-    if (!ka.some((k) => k && k.owner === me()) || ka.length !== kb.length) return false;
-    for (let i = 0; i < ka.length; i++) {
-      if (J(ka[i]) === J(kb[i])) continue;
-      if (!ka[i] || ka[i].owner !== me()) return false;
-      const x = Object.assign({}, ka[i]), y = Object.assign({}, kb[i]); delete x.current; delete y.current;
-      if (J(x) !== J(y)) return false;
-    }
-    const ca = a.checkins || [], cb = b.checkins || [];
-    if (cb.length < ca.length || ca.some((c, i) => J(c) !== J(cb[i]))) return false;
-    return cb.slice(ca.length).every((c) => !c || c.by == null || c.by === me());
   }
   /** A member who gives a task to someone else makes a proposal instead. */
   function proposeIfNeeded(coll, old, row) {
@@ -776,9 +773,11 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
+  /** Inline bilingual text for sentences built from data: tr('3 open', '진행 3'). */
+  function tr(en, ko) { return window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && ko != null ? ko : en; }
   const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
-    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
+    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), tr, ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
 
   // ---------------------------------------------------------------- router + shell
   function go(hash) { location.hash = '#' + String(hash).replace(/^#\/?/, ''); }
@@ -796,26 +795,73 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     if (i >= 0) modules[i] = def; else modules.push(def);
     if (booted) renderNav();
   }
-  const GROUP_ORDER = ['You', 'Work', 'Resources', 'Sales & finance', 'Team', 'Admin', 'Other'];
+  // Sidebar: one place decides where each module sits, so modules from other threads keep their own files.
+  // Top cluster (no label) is the person's own day; Business is what the company runs on, CRM first.
+  const NAV = {
+    home: ['', 10], inbox: ['', 20], tasks: ['', 30], calendar: ['', 40],
+    crm: ['Business', 10], goals: ['Business', 20], invoices: ['Business', 30], close: ['Business', 40],
+    projects: ['Work', 10], team: ['Work', 15], meetings: ['Work', 20], chat: ['Work', 30],
+    roles: ['Resources', 10], docs: ['Resources', 20],
+  };
+  const GROUP_ORDER = ['', 'Business', 'Work', 'Resources', 'Other'];
+  const navOf = (m) => NAV[m.id] || [m.group === 'You' ? '' : m.group === 'Sales & finance' ? 'Business' : m.group || 'Other', m.order || 50];
   function sortedModules() {
-    return modules.filter((m) => !m.hidden).slice().sort((a, b) => {
-      const ga = GROUP_ORDER.indexOf(a.group || 'Other'), gb = GROUP_ORDER.indexOf(b.group || 'Other');
-      return (ga < 0 ? 99 : ga) - (gb < 0 ? 99 : gb) || (a.order || 50) - (b.order || 50);
+    return modules.filter((m) => !m.hidden && m.id !== 'settings' && !(m.id === 'team' && !TEAMS_ON)).slice().sort((a, b) => {
+      const [ga, oa] = navOf(a), [gb, ob] = navOf(b);
+      const ia = GROUP_ORDER.indexOf(ga), ib = GROUP_ORDER.indexOf(gb);
+      return (ia < 0 ? 98 : ia) - (ib < 0 ? 98 : ib) || oa - ob;
     });
   }
-  const ICON_FALLBACK = { crm: 'crm', invoices: 'invoice', roles: 'roles' };
+  const ICON_FALLBACK = { crm: 'crm', invoices: 'invoice', roles: 'roles', close: 'check' };
+  const NAVKEY = LS + '_nav';
+  function navState() { try { return JSON.parse(localStorage.getItem(NAVKEY) || '{}'); } catch { return {}; } }
+  function setNavState(k, v) { const st = navState(); st[k] = v; try { localStorage.setItem(NAVKEY, JSON.stringify(st)); } catch {} }
+
+  /** Projects nested under the Projects link: open projects, sub-projects under their parent, open-task counts. */
+  function projectTree(r) {
+    const st = navState(); if (st.projects === false) return '';
+    const all = store.list('projects').filter((p) => p.status !== 'done');
+    const ids = new Set(all.map((p) => p.id));
+    const open = {}; store.list('tasks').forEach((t) => { if (t.projectId && t.status !== 'done') open[t.projectId] = (open[t.projectId] || 0) + 1; });
+    const kids = (pid) => all.filter((p) => (p.parentId || '') === pid || (!pid && p.parentId && !ids.has(p.parentId)))
+      .sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || String(a.name).localeCompare(String(b.name)));
+    const cur = r.id === 'projects' ? r.params.id : r.id === 'home' && r.params.id === 'project' ? r.params.sub : null;
+    const item = (p, depth) => {
+      const ch = kids(p.id); const isOpen = st['p_' + p.id] === true || (ch.some((c) => c.id === cur));
+      return '<div class="np' + (depth ? ' d' + depth : '') + '">' +
+        (ch.length ? '<button type="button" class="tw' + (isOpen ? ' open' : '') + '" data-tw="' + esc(p.id) + '" aria-label="' + (isOpen ? 'Collapse' : 'Expand') + '" aria-expanded="' + isOpen + '">' + icon('chev', 14) + '</button>' : '<span class="tw"></span>') +
+        '<a href="#projects/' + esc(p.id) + '" class="sub' + (cur === p.id ? ' on' : '') + (p.status === 'planned' ? ' planned' : '') + '"><i style="background:' + esc(p.color || '#2f7fc1') + '"></i><span>' + esc(p.name) + '</span>' + (open[p.id] ? '<em>' + open[p.id] + '</em>' : '') + '</a></div>' +
+        (ch.length && isOpen ? ch.map((c) => item(c, Math.min(depth + 1, 2))).join('') : '');
+    };
+    const top = kids('');
+    return top.length ? '<div class="navsub">' + top.map((p) => item(p, 0)).join('') + '</div>' : '';
+  }
 
   function renderNav() {
     const nav = document.querySelector('.nav'); if (!nav) return;
     let html = ''; let grp = null;
     const r = route();
     sortedModules().forEach((m) => {
-      const g = m.group || 'Other';
-      if (g !== grp) { html += '<div class="grp">' + esc(g) + '</div>'; grp = g; }
+      const g = navOf(m)[0];
+      if (g !== grp) { html += g ? '<div class="grp">' + esc(g) + '</div>' : ''; grp = g; }
       const badge = typeof m.badge === 'function' ? m.badge(ctxFor(m, {})) : null;
-      html += '<a href="#' + esc(m.id) + '" class="' + (r.id === m.id ? 'on' : '') + '">' + icon(m.icon || ICON_FALLBACK[m.id] || 'dot') + '<span>' + esc(m.label) + '</span>' + (badge ? '<span class="count">' + esc(badge) + '</span>' : '') + '</a>';
+      const on = r.id === m.id && !(m.id === 'projects' && r.params.id);
+      const link = '<a href="#' + esc(m.id) + '" class="' + (on ? 'on' : r.id === m.id ? 'in' : '') + '">' + icon(m.icon || ICON_FALLBACK[m.id] || 'dot') + '<span>' + esc(m.label) + '</span>' + (badge ? '<span class="count">' + esc(badge) + '</span>' : '') + '</a>';
+      if (m.id === 'projects') {
+        const shut = navState().projects === false;
+        html += '<div class="nprow">' + link + '<button type="button" class="tw big' + (shut ? '' : ' open') + '" data-tw="projects" aria-label="' + (shut ? 'Show projects' : 'Hide projects') + '" aria-expanded="' + !shut + '">' + icon('chev', 14) + '</button></div>' + projectTree(r);
+      } else html += link;
     });
     nav.innerHTML = html;
+    nav.querySelectorAll('[data-tw]').forEach((b) => (b.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const k = b.dataset.tw;
+      if (k === 'projects') setNavState('projects', navState().projects === false);
+      else setNavState('p_' + k, !(navState()['p_' + k] === true));
+      renderNav();
+    }));
+    const set = document.querySelector('.side-foot .navset');
+    if (set) set.classList.toggle('on', r.id === 'settings');
     const sel = document.querySelector('#me');
     if (sel) sel.innerHTML = personOptions(me());
   }
@@ -919,9 +965,9 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   function shell() {
     document.body.innerHTML =
       '<div class="shell"><aside class="side"><div class="brand">' + MARK + '<div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
-      '<div class="side-foot">' + (account
-        ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:8px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:6px;padding-left:0">Sign out</button></div>'
-        : '<label for="me">Viewing as</label><select id="me"></select><label for="drole" style="margin-top:6px">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
+      '<div class="side-foot"><a href="#settings" class="navset">' + icon('settings') + '<span>Settings</span></a>' + (account
+        ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:10px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:4px;padding-left:0">Sign out</button></div>'
+        : '<div class="demo"><div><label for="me">Viewing as</label><select id="me"></select></div><div><label for="drole">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select></div></div><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
       '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'Switch to English' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
@@ -1050,7 +1096,8 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     shell();
     booted = true;
     banner();
-    store.on('*', (c) => { if (c === 'people') renderNav(); });
+    let navT = 0;
+    store.on('*', (c) => { if (['people', 'projects', 'tasks'].includes(c)) { clearTimeout(navT); navT = setTimeout(renderNav, 60); } });
     window.addEventListener('hashchange', render);
     render();
     document.dispatchEvent(new CustomEvent('hhos:ready'));

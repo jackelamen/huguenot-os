@@ -10,4 +10,6 @@ window.HHOS_CONFIG = {
   storyPoints: false,
   // Sprints (agile time-boxes) on projects. Off: boards show every open task, no Sprints tab or sprint field. Data is kept.
   sprints: false,
+  // Teams and the My team dashboard. Off while the company is small: projects (owner, members, dashboard) cover it. Data is kept.
+  teams: false,
 };
