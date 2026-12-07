@@ -30,7 +30,39 @@
         { id: 'lost', label: 'Lost', lost: true },
       ],
     },
+    // GUESS (7 Dec 2026): CSO and marketing pipelines drafted from strategy brief Sections 03, 10, 12-13 and the Roles chart.
+    // "lane" pipelines live in account.lanes[pipelineId] so one clinic can sit in wholesale, CSO and marketing at once.
+    cso: {
+      label: 'CSO partners', ko: 'CSO 계약', defaultOwner: 'gscho', lane: true,
+      valueLabel: 'Expected monthly settlement (₩)',
+      kpi: { won: 'Active contracts', wonVal: 'Monthly settlement (active)', openVal: 'Expected monthly (open)' },
+      note: 'Pharma companies and CSO firms we promote for under contract. Commission settlement is kept apart from wholesale sales. Owner 조광수 (approves), settlement run by 이선경.',
+      stages: [
+        { id: 'prospect', label: 'Prospect' },
+        { id: 'talks', label: 'In talks' },
+        { id: 'terms', label: 'Contract & rates' },
+        { id: 'signed', label: 'Signed', won: true },
+        { id: 'active', label: 'Settling monthly', won: true },
+        { id: 'ended', label: 'Ended', lost: true },
+      ],
+    },
+    marketing: {
+      label: 'Marketing clients', ko: '병원 마케팅', defaultOwner: 'cspark', lane: true,
+      valueLabel: 'Monthly fee or project value (₩)',
+      packages: ['Digital Basic', 'Digital Branding', 'Clinic Growth', 'Clinic Launch'],
+      kpi: { won: 'Active clients', wonVal: 'Fees (active)', openVal: 'Proposal value (open)' },
+      note: 'Huguenot Equity Partners clients. Never offered in exchange for a supply deal: keep it separate from wholesale terms. Day to day 박창수, accountable 송정우.',
+      stages: [
+        { id: 'lead', label: 'Lead' },
+        { id: 'checkup', label: 'Digital check-up' },
+        { id: 'proposal', label: 'Proposal' },
+        { id: 'contracted', label: 'Contracted', won: true },
+        { id: 'delivery', label: 'In delivery', won: true },
+        { id: 'ended', label: 'Ended', lost: true },
+      ],
+    },
   };
+  const PRIMARY_PIPES = Object.entries(PIPELINES).filter(([, v]) => !v.lane);
   const TYPES = [
     ['clinic', 'Clinic (의원)'], ['pharmacy', 'Pharmacy (약국)'], ['supplier', 'Pharma supplier (제약사/매입처)'],
     ['wholesaler', 'Wholesaler (도매)'], ['warehouse', 'Warehouse / 3PL (창고)'], ['logistics', 'Delivery (배송)'],
@@ -48,6 +80,18 @@
   const personName = (id) => { const p = people.find((x) => x.id === id); return p ? (p.ko || p.name) : id || ''; };
   const typeLabel = (t) => (TYPES.find((x) => x[0] === t) || [t, t])[1];
   const stageOf = (a) => { const p = PIPELINES[a.pipeline]; return p && p.stages.find((s) => s.id === a.stage); };
+  // An account's place in one pipeline: {stage, st, owner, value, pkg} or null.
+  function entry(a, pid) {
+    const P = PIPELINES[pid]; if (!P || !a) return null;
+    if (P.lane) {
+      const l = a.lanes && a.lanes[pid]; if (!l) return null;
+      return { stage: l.stage, st: P.stages.find((x) => x.id === l.stage), owner: l.owner || '', value: num(l.value), pkg: l.pkg || '' };
+    }
+    if (a.pipeline !== pid) return null;
+    const st = stageOf(a);
+    return { stage: a.stage, st, owner: a.owner || '', value: num(st && st.won ? a.actualMonthly : a.expMonthly), pkg: '' };
+  }
+  const memberships = (a) => Object.keys(PIPELINES).map((pid) => [pid, entry(a, pid)]).filter((x) => x[1]);
   const accName = (a) => (a ? a.name + (a.nameEn ? ` · ${a.nameEn}` : '') : '');
 
   function injectCSS() {
@@ -130,6 +174,7 @@
 
   const CRM_QUESTIONS = [
     { id: 'stages', ko: '파이프라인 단계가 실제 영업 방식과 맞나요? 바꾸거나 추가할 단계가 있나요?', en: 'Do the pipeline stages match how you sell? Existing clinics: Target, Contacted, Negotiating terms, Trading, Growing, Lost. New openings: Lead, Contacted, Opening prep, Supply proposal, Opened & trading, Lost.' },
+    { id: 'lanes', ko: 'CSO 계약과 병원 마케팅 파이프라인 단계가 맞나요? CSO: 잠재 → 협의 중 → 계약·수수료율 → 체결 → 월 정산 중 → 종료. 마케팅: 리드 → 디지털 진단 → 제안 → 계약 → 진행 중 → 종료. 담당자(CSO 조광수, 마케팅 박창수)도 맞나요?', en: 'Are the CSO and marketing pipeline stages and owners right? CSO: Prospect, In talks, Contract & rates, Signed, Settling monthly, Ended (owner 조광수). Marketing: Lead, Digital check-up, Proposal, Contracted, In delivery, Ended (owner 박창수, accountable 송정우).' },
     { id: 'fields', ko: '거래처마다 추가로 기록해야 할 정보가 있나요? (예: 처방 규모, 주요 품목, 경쟁 도매상, 원내조제 여부)', en: 'Is there other information to record per clinic? (e.g. volume, main products, current wholesaler, in-clinic dispensing)' },
     { id: 'revenue', ko: '각 거래처의 예상 월매출과 실제 월매출을 거래처 화면에 입력해 주실 수 있나요? 누가 업데이트하나요?', en: 'Can expected and actual monthly revenue be entered on each account, and who keeps it updated?' },
   ];
@@ -208,13 +253,16 @@
     // ----- Pipeline -----
     function viewPipeline(body) {
       body.appendChild(reviewCard('crm_review', '검토 질문 · Questions for 광수 and 정우', CRM_QUESTIONS));
-      const p = PIPELINES[state.pipeline];
-      const accs = L.accounts().filter((a) => a.pipeline === state.pipeline);
+      if (!PIPELINES[state.pipeline]) state.pipeline = 'sales';
+      const pid = state.pipeline; const p = PIPELINES[pid];
+      const E = (a) => entry(a, pid);
+      const accs = L.accounts().filter((a) => E(a));
       const t = today();
-      const open = accs.filter((a) => { const s = stageOf(a); return s && !s.won && !s.lost; });
-      const won = accs.filter((a) => { const s = stageOf(a); return s && s.won; });
-      const late = accs.filter((a) => nextState(a).late && !(stageOf(a) || {}).lost);
-      const sum = (arr, k) => arr.reduce((x, a) => x + (num(a[k]) || 0), 0);
+      const open = accs.filter((a) => { const s = E(a).st; return s && !s.won && !s.lost; });
+      const won = accs.filter((a) => { const s = E(a).st; return s && s.won; });
+      const late = accs.filter((a) => nextState(a).late && !(E(a).st || {}).lost);
+      const sum = (arr) => arr.reduce((x, a) => x + (E(a).value || 0), 0);
+      const K = p.kpi || { won: 'Trading accounts', wonVal: 'Actual monthly (trading)', openVal: 'Expected monthly (open)' };
       const money = (v) => (v ? krw(v) : '–');
       const sw = document.createElement('div'); sw.className = 'row'; sw.style.alignItems = 'center';
       sw.innerHTML = Object.entries(PIPELINES).map(([id, pp]) => `<button class="btn ${id === state.pipeline ? '' : 'ghost'}" data-p="${id}"${id === state.pipeline ? ' aria-pressed="true" style="border-color:var(--ink);font-weight:600"' : ''}>${esc(pp.label)} <span style="opacity:.7">${esc(pp.ko)}</span></button>`).join('')
@@ -222,26 +270,34 @@
       sw.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { state.pipeline = b.dataset.p; renderBody(); }));
       sw.querySelector('[data-own]').onchange = (e) => { state.owner = e.target.value; renderBody(); };
       body.appendChild(sw);
+      if (p.note || p.lane) {
+        const nt = document.createElement('div'); nt.className = 'row'; nt.style.cssText = 'align-items:center;margin-top:10px';
+        nt.innerHTML = `<span class="crm-note" style="flex:1">${esc(p.note || '')}</span>${p.lane ? '<button class="btn" data-addlane>+ Add an account to this pipeline</button>' : ''}`;
+        const ab = nt.querySelector('[data-addlane]'); if (ab) ab.onclick = () => addToLane(pid);
+        body.appendChild(nt);
+      }
       const k = document.createElement('div'); k.className = 'crm-kpis'; k.style.margin = '12px 0';
       k.innerHTML = `<div class="crm-kpi"><span>Open opportunities</span><b>${open.length}</b></div>
-        <div class="crm-kpi"><span>Expected monthly (open)</span><b>${money(sum(open, 'expMonthly'))}</b></div>
-        <div class="crm-kpi"><span>Trading accounts</span><b>${won.length}</b></div>
-        <div class="crm-kpi"><span>Actual monthly (trading)</span><b>${money(sum(won, 'actualMonthly'))}</b></div>
+        <div class="crm-kpi"><span>${esc(K.openVal)}</span><b>${money(sum(open))}</b></div>
+        <div class="crm-kpi"><span>${esc(K.won)}</span><b>${won.length}</b></div>
+        <div class="crm-kpi"><span>${esc(K.wonVal)}</span><b>${money(sum(won))}</b></div>
         <div class="crm-kpi"><span>Overdue next actions</span><b style="color:${late.length ? 'var(--bad)' : 'inherit'}">${late.length}</b></div>`;
       body.appendChild(k);
       const board = document.createElement('div'); board.className = 'crm-board';
       p.stages.forEach((s) => {
-        const items = accs.filter((a) => a.stage === s.id && (!state.owner || a.owner === state.owner));
+        const items = accs.filter((a) => E(a).stage === s.id && (!state.owner || E(a).owner === state.owner));
         const col = document.createElement('div'); col.className = 'crm-col'; col.dataset.stage = s.id;
-        const total = sum(items, s.won ? 'actualMonthly' : 'expMonthly');
+        const total = sum(items);
         col.innerHTML = `<h4><span>${esc(s.label)} · ${items.length}</span><span>${total ? krw(total) : ''}</span></h4>`;
         items.sort((a, b) => (a.nextDue || '9') < (b.nextDue || '9') ? -1 : 1).forEach((a) => {
           const c = document.createElement('div'); c.className = 'crm-card'; c.draggable = true; c.dataset.id = a.id;
           const lateC = nextState(a).late;
           c.innerHTML = `<div class="nm">${esc(a.name)}</div>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}
-            <div class="meta">${a.owner ? `<span>${esc(personName(a.owner))}</span>` : ''}${a.region ? `<span>${esc(a.region)}</span>` : ''}
+            <div class="meta">${E(a).owner ? `<span>${esc(personName(E(a).owner))}</span>` : ''}${a.region ? `<span>${esc(a.region)}</span>` : ''}
             ${state.pipeline === 'opening' && a.openingDate ? `<span>Opens ${esc(a.openingDate)}</span>` : ''}
-            ${num(s.won ? a.actualMonthly : a.expMonthly) ? `<span>${krw(s.won ? a.actualMonthly : a.expMonthly)}/mo</span>` : ''}</div>
+            ${E(a).pkg ? `<span>${esc(E(a).pkg)}</span>` : ''}
+            ${E(a).value ? `<span>${krw(E(a).value)}${p.lane ? '' : '/mo'}</span>` : ''}
+            ${memberships(a).filter(([x]) => x !== pid).map(([x, e]) => `<span class="pill" title="${esc(PIPELINES[x].label)}: ${esc(e.st ? e.st.label : '')}">${esc(PIPELINES[x].ko)}</span>`).join('')}</div>
             ${a.nextAction ? (nextState(a).done ? `<div class="nx" style="color:var(--muted)">✓ ${esc(a.nextAction)} <i>(done, set the next step)</i></div>` : `<div class="nx ${lateC ? 'late' : ''}">▸ ${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</div>`) : ''}
             ${(() => { const PB = window.HHOS_PLAYBOOKS; const r = PB && PB.runsFor('account', a.id).find((x) => x.status === 'open'); return r ? `<div style="margin-top:6px">${PB.chip(r)}</div>` : ''; })()}`;
           c.onclick = () => openRecord(a.id);
@@ -250,7 +306,7 @@
         });
         col.ondragover = (e) => { e.preventDefault(); col.classList.add('drop'); };
         col.ondragleave = () => col.classList.remove('drop');
-        col.ondrop = (e) => { e.preventDefault(); col.classList.remove('drop'); setStage(e.dataTransfer.getData('text/plain'), s.id); };
+        col.ondrop = (e) => { e.preventDefault(); col.classList.remove('drop'); setStage(e.dataTransfer.getData('text/plain'), s.id, pid); };
         board.appendChild(col);
       });
       body.appendChild(board);
@@ -291,8 +347,25 @@
       ui.toast && ui.toast(t2 && t2.proposedAssignee ? `Saved. Sent to ${personName(t2.proposedAssignee)} to accept in Tasks.` : `Saved. It is now in ${a.owner ? personName(a.owner) + '’s' : 'your'} Tasks${due ? ', due ' + due : ''}.`);
       renderBody();
     }
-    function setStage(id, stage) {
-      const a = store.get('crm_accounts', id); if (!a || a.stage === stage) return;
+    function setLane(id, pid, patch, logText) {
+      const a0 = store.get('crm_accounts', id); if (!a0) return null;
+      const lanes = Object.assign({}, a0.lanes || {});
+      if (patch === null) delete lanes[pid]; else lanes[pid] = Object.assign({}, lanes[pid] || {}, patch);
+      const saved = store.put('crm_accounts', { id, lanes });
+      if (JSON.stringify(saved.lanes || {}) !== JSON.stringify(lanes)) return null; // not allowed: store.put explained why
+      if (logText) logActivity({ accountId: id, type: 'stage', by: (lanes[pid] && lanes[pid].owner) || a0.owner || '', text: logText });
+      return saved;
+    }
+    function setStage(id, stage, pid) {
+      const a0 = store.get('crm_accounts', id); if (!a0) return;
+      const P = PIPELINES[pid || a0.pipeline];
+      if (P && P.lane) {
+        const cur = entry(a0, pid); if (!cur || cur.stage === stage) return;
+        const to = P.stages.find((x) => x.id === stage);
+        if (setLane(id, pid, { stage }, `${P.label}: ${cur.st ? cur.st.label : '–'} → ${to ? to.label : stage}`)) ui.toast && ui.toast(`${a0.name} moved to ${to ? to.label : stage}`);
+        return;
+      }
+      const a = Object.assign({}, a0); if (a.stage === stage) return;
       const from = stageOf(a); const p = PIPELINES[a.pipeline];
       const to = p && p.stages.find((s) => s.id === stage);
       a.stage = stage;
@@ -335,7 +408,7 @@
         ${rows.map((a) => { const s = stageOf(a); const ref = a.referredBy && store.get('crm_accounts', a.referredBy);
           return `<tr class="clk" data-id="${esc(a.id)}"><td><b>${esc(a.name)}</b>${a.nameEn ? `<div class="crm-note">${esc(a.nameEn)}</div>` : ''}</td>
           <td>${esc(typeLabel(a.type))}</td>
-          <td>${PIPELINES[a.pipeline] ? `${esc(PIPELINES[a.pipeline].label)} · <span class="pill ${s && s.won ? 'ok' : s && s.lost ? 'bad' : ''}">${esc(s ? s.label : a.stage)}</span>` : '–'}</td>
+          <td>${memberships(a).length ? memberships(a).map(([x, e]) => `<div>${esc(PIPELINES[x].label)} · <span class="pill ${e.st && e.st.won ? 'ok' : e.st && e.st.lost ? 'bad' : ''}">${esc(e.st ? e.st.label : e.stage)}</span></div>`).join('') : '–'}</td>
           <td>${esc(personName(a.owner))}</td>
           <td style="font-variant-numeric:tabular-nums">${krw(a.expMonthly) || '–'} / ${krw(a.actualMonthly) || '–'}</td>
           <td>${a.nextAction ? `<span style="${a.nextDue && a.nextDue < t ? 'color:var(--bad)' : ''}">${esc(a.nextAction)}${a.nextDue ? ` · ${esc(a.nextDue)}` : ''}</span>` : '–'}</td>
@@ -395,7 +468,7 @@
         <div class="crm-form">
           <div class="field"><label>Type</label><div>${esc(typeLabel(a.type))}</div></div>
           <div class="field"><label>Owner</label><div>${esc(personName(a.owner)) || '–'}</div></div>
-          ${p ? `<div class="field"><label>Pipeline</label><div>${esc(p.label)} (${esc(p.ko)})</div></div>
+          ${p ? `<div class="field"><label>Wholesale pipeline</label><div>${esc(p.label)} (${esc(p.ko)})</div></div>
           <div class="field"><label>Stage</label><select data-stage>${opt(p.stages.map((x) => [x.id, x.label]), a.stage)}</select></div>` : ''}
           <div class="field"><label>Region</label><div>${esc(a.region || '–')}</div></div>
           ${a.pipeline === 'opening' || a.openingDate ? `<div class="field"><label>Expected opening (개원예정일)</label><div>${esc(a.openingDate || '–')}</div></div>` : ''}
@@ -435,6 +508,7 @@
       if (window.HHOS_PLAYBOOKS && (a.type === 'clinic' || window.HHOS_PLAYBOOKS.runsFor('account', a.id).length)) {
         const pc = document.createElement('div'); window.HHOS_PLAYBOOKS.renderAccountCard(pc, a, !!(s && s.won)); right.appendChild(pc);
       }
+      right.appendChild(lanesCard(a));
       const cs = L.contacts().filter((c) => c.accountId === a.id);
       const cc = document.createElement('div'); cc.className = 'card crm-sect';
       cc.innerHTML = `<h3><span>Contacts · ${cs.length}</span><button class="btn ghost" data-addc>+ Contact</button></h3>
@@ -465,6 +539,50 @@
     }
 
     // ----- Edit forms -----
+    // ----- CSO / marketing pipelines (lanes) -----
+    function addToLane(pid) {
+      const P = PIPELINES[pid];
+      const cand = L.accounts().filter((a) => !entry(a, pid) && (!ui.canEdit || ui.canEdit(a, 'crm_accounts'))).sort((x, y) => x.name.localeCompare(y.name, 'ko'));
+      modal(`Add to ${P.label} (${P.ko})`, `
+        <div class="field full"><label>Account</label><select name="acc">${opt(cand.map((a) => [a.id, a.name + (a.nameEn ? ' · ' + a.nameEn : '')]), '')}</select>
+          <span class="crm-note">Not listed? Create it first with “+ Account”, then add it here.</span></div>
+        <div class="field"><label>Stage</label><select name="stage">${opt(P.stages.map((x) => [x.id, x.label]), P.stages[0].id)}</select></div>
+        <div class="field"><label>Owner</label><select name="owner">${peopleOpts(P.defaultOwner)}</select></div>
+        ${fld(P.valueLabel || 'Value (₩)', 'value', '')}
+        ${P.packages ? `<div class="field"><label>Package</label><select name="pkg"><option value="">–</option>${opt(P.packages.map((x) => [x, x]), '')}</select></div>` : ''}`,
+      (fd) => {
+        const id = fd.get('acc'); if (!id) { ui.toast && ui.toast('Pick an account'); return false; }
+        const a = store.get('crm_accounts', id); const st = P.stages.find((x) => x.id === fd.get('stage'));
+        const ok = setLane(id, pid, { stage: fd.get('stage'), owner: fd.get('owner') || '', value: num(fd.get('value')), pkg: fd.get('pkg') || '', since: today() }, `Added to ${P.label} at ${st ? st.label : ''}`);
+        if (ok) ui.toast && ui.toast(`${a.name} added to ${P.label}`);
+      }, { saveLabel: 'Add' });
+    }
+    function lanesCard(a) {
+      const can = !ui.canEdit || ui.canEdit(a, 'crm_accounts');
+      const lanePids = Object.keys(PIPELINES).filter((k) => PIPELINES[k].lane);
+      const inn = lanePids.filter((k) => entry(a, k)); const out = lanePids.filter((k) => !entry(a, k));
+      const el = document.createElement('div'); el.className = 'card crm-sect';
+      el.innerHTML = `<h3><span>Other pipelines</span>${can && out.length ? `<select data-addp style="width:auto;font:inherit;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><option value="">+ Add to…</option>${out.map((k) => `<option value="${k}">${esc(PIPELINES[k].label)} · ${esc(PIPELINES[k].ko)}</option>`).join('')}</select>` : ''}</h3>
+        ${inn.length ? inn.map((k) => { const P = PIPELINES[k]; const e = entry(a, k); return `<form class="crm-form" data-lane="${k}" style="border-top:1px solid var(--line);padding-top:10px">
+          <div class="field full"><b>${esc(P.label)} <span class="crm-note">${esc(P.ko)}</span></b></div>
+          <div class="field"><label>Stage</label><select name="stage" ${can ? '' : 'disabled'}>${opt(P.stages.map((x) => [x.id, x.label]), e.stage)}</select></div>
+          <div class="field"><label>Owner</label><select name="owner" ${can ? '' : 'disabled'}>${peopleOpts(e.owner)}</select></div>
+          <div class="field"><label>${esc(P.valueLabel || 'Value (₩)')}</label><input name="value" value="${esc(e.value ?? '')}" ${can ? '' : 'disabled'}></div>
+          ${P.packages ? `<div class="field"><label>Package</label><select name="pkg" ${can ? '' : 'disabled'}><option value="">–</option>${opt(P.packages.map((x) => [x, x]), e.pkg)}</select></div>` : '<div class="field"></div>'}
+          ${can ? `<div class="field full row"><button class="btn">Save</button><button type="button" class="btn ghost" data-rmlane style="color:var(--bad)">Remove from pipeline</button></div>` : ''}</form>`; }).join('')
+        : '<div class="crm-note">Not in the CSO or marketing pipelines. Use “+ Add to…” if this account is also a CSO partner or a marketing client.</div>'}`;
+      const ap = el.querySelector('[data-addp]');
+      if (ap) ap.onchange = () => { const k = ap.value; if (!k) return; const P = PIPELINES[k]; setLane(a.id, k, { stage: P.stages[0].id, owner: P.defaultOwner, since: today() }, `Added to ${P.label} at ${P.stages[0].label}`); };
+      el.querySelectorAll('form[data-lane]').forEach((f) => {
+        const k = f.dataset.lane; const P = PIPELINES[k];
+        f.onsubmit = (ev) => { ev.preventDefault(); const fd = new FormData(f); const cur = entry(a, k); const st = P.stages.find((x) => x.id === fd.get('stage'));
+          const ok = setLane(a.id, k, { stage: fd.get('stage'), owner: fd.get('owner') || '', value: num(fd.get('value')), pkg: fd.get('pkg') || '' }, cur.stage !== fd.get('stage') ? `${P.label}: ${cur.st ? cur.st.label : '–'} → ${st ? st.label : ''}` : '');
+          if (ok) ui.toast && ui.toast('Saved'); };
+        const rm = f.querySelector('[data-rmlane]');
+        if (rm) rm.onclick = () => { if (confirm(`Remove ${a.name} from ${P.label}?`)) setLane(a.id, k, null, `Removed from ${P.label}`); };
+      });
+      return el;
+    }
     // Delete an account with its contacts, activity and open next-action task. Admins: any account; members: their own.
     function deleteAccount(id) {
       const a = store.get('crm_accounts', id); if (!a) return false;
@@ -493,7 +611,7 @@
         ${fld('Name (Korean)', 'name', a.name, 'text', '')}${fld('Name (English)', 'nameEn', a.nameEn)}
         <div class="field"><label>Type</label><select name="type">${opt(TYPES, a.type)}</select></div>
         <div class="field"><label>Owner</label><select name="owner">${peopleOpts(a.owner)}</select></div>
-        <div class="field"><label>Pipeline</label><select name="pipeline"><option value="">Not in a pipeline</option>${opt(Object.entries(PIPELINES).map(([k, v]) => [k, v.label]), a.pipeline)}</select></div>
+        <div class="field"><label>Wholesale pipeline</label><select name="pipeline"><option value="">Not in a wholesale pipeline</option>${opt(PRIMARY_PIPES.map(([k, v]) => [k, v.label]), a.pipeline)}</select></div>
         <div class="field"><label>Stage</label><select name="stage">${stageOpts(a.pipeline, a.stage)}</select></div>
         ${fld('Region', 'region', a.region)}${fld('Expected opening date', 'openingDate', a.openingDate, 'date')}
         ${fld('Expected monthly revenue (₩)', 'expMonthly', a.expMonthly ?? '', 'text')}${fld('Actual monthly revenue (₩)', 'actualMonthly', a.actualMonthly ?? '', 'text')}
@@ -548,7 +666,7 @@
   const sample = {
     crm_accounts: [
       S('acc_yonsei_our', { name: '연세아우어정신건강의학과', nameEn: 'Yonsei Our Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', notes: 'Current customer (strategy brief, Dec 2026).' }),
-      S('acc_maeum', { name: '연세마음똑똑정신건강의학과', nameEn: 'Yonsei Maeum Ttokttok Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', tags: 'Equity Partners marketing client', notes: 'Current customer. Huguenot Equity Partners also runs their advertising: keep supply terms independent of marketing services.' }),
+      S('acc_maeum', { name: '연세마음똑똑정신건강의학과', nameEn: 'Yonsei Maeum Ttokttok Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', lanes: { marketing: { stage: 'delivery', owner: 'cspark', pkg: 'Clinic Growth' } }, tags: 'Equity Partners marketing client', notes: 'Current customer. Huguenot Equity Partners also runs their advertising: keep supply terms independent of marketing services.' }),
       S('acc_malgeun', { name: '맑은마음정신건강의학과', nameEn: 'Malgeun Maeum Psychiatry', pipeline: 'sales', stage: 'trading', owner: 'gscho', notes: 'Current customer.' }),
       S('acc_songjung', { name: '송정스카이의원', nameEn: 'Songjung Sky Clinic', pipeline: 'opening', stage: 'proposal', owner: 'jwsong', notes: 'Planned account. GUESS: linked to 송정은 원장 opening support; confirm.' }),
       S('acc_yeouido', { name: '여의도 친근한 의원', nameEn: 'Yeouido Friendly Clinic', pipeline: 'sales', stage: 'negotiating', owner: 'gscho', region: '여의도', notes: 'Planned account (not yet contracted).' }),
@@ -557,6 +675,7 @@
       S('acc_oh', { name: '오강섭정신건강의학과', nameEn: 'Oh Kangseop Psychiatry', pipeline: 'sales', stage: 'negotiating', owner: 'gscho', notes: 'Planned account (not yet contracted).' }),
       S('acc_lee_open', { name: '이충헌 원장 개원 (예정)', nameEn: 'Dr. Lee Chungheon opening', pipeline: 'opening', stage: 'lead', owner: 'jwsong', referredBy: 'acc_songjung', notes: 'Referred by 송정은 원장. A referral is not a confirmed deal.' }),
       S('acc_ahn_open', { name: '안재은 원장 개원 (예정)', nameEn: 'Dr. Ahn Jaeeun opening', pipeline: 'opening', stage: 'lead', owner: 'jwsong', referredBy: 'acc_songjung', notes: 'Referred by 송정은 원장. A referral is not a confirmed deal.' }),
+      S('acc_regen', { name: '리젠에스신경외과의원', nameEn: 'Regen S Neurosurgery Clinic', pipeline: '', stage: '', owner: 'jwsong', lanes: { marketing: { stage: 'delivery', owner: 'cspark' } }, notes: 'Huguenot Equity Partners advertising client (strategy brief). Not a wholesale account.' }),
       S('acc_wonjin', { name: '원진메디팜', nameEn: 'Wonjin Medipharm', type: 'warehouse', pipeline: '', stage: '', owner: 'sklee', notes: 'Outsourced warehouse (3PL). Monthly storage fee invoices.' }),
       S('acc_yongma', { name: '용마', nameEn: 'Yongma Logistics', type: 'logistics', pipeline: '', stage: '', owner: 'sklee', notes: 'Delivery and return pickups.' }),
     ],
