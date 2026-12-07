@@ -113,13 +113,23 @@
           const due = G ? myGoals.filter(G.checkinDue).length : 0;
           const meetings = store.list('meetings').filter((m) => m.date >= T && (!(m.attendees || []).length || m.attendees.includes(me))).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 4);
           const msgs = store.list('chat_messages').slice().sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 4);
-          const dayStr = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+          const KOL = window.HHOS_I18N && window.HHOS_I18N.lang === 'ko';
+          const dayStr = new Date().toLocaleDateString(KOL ? 'ko-KR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
           const bits = [];
-          if (soon.length) bits.push(`<b>${soon.length}</b> due by ${e(ui.relDay(ui.addDays(T, 2)))}`);
-          if (over.length) bits.push(`<span class="bad">${over.length} overdue</span>`);
-          if (due) bits.push(`check-in due on <b>${due}</b> objective${due === 1 ? '' : 's'}`);
-          if (meetings[0]) bits.push(`next meeting ${e(ui.relDay(meetings[0].date))}${meetings[0].time ? ' ' + e(meetings[0].time) : ''}`);
-          return head(`${e(dayStr)}`, `${e(p.name.split(' ')[0])}: ${bits.length ? bits.join(' · ') : 'nothing due in the next two days'}.`) + `
+          const nextMtg = meetings[0] ? e(ui.relDay(meetings[0].date)) + (meetings[0].time ? ' ' + e(meetings[0].time) : '') : '';
+          if (KOL) {
+            if (soon.length) bits.push(`${e(ui.relDay(ui.addDays(T, 2)))}까지 마감 <b>${soon.length}</b>`);
+            if (over.length) bits.push(`<span class="bad">지난 마감 ${over.length}</span>`);
+            if (due) bits.push(`체크인할 목표 <b>${due}</b>`);
+            if (meetings[0]) bits.push(`다음 회의 ${nextMtg}`);
+          } else {
+            if (soon.length) bits.push(`<b>${soon.length}</b> due by ${e(ui.relDay(ui.addDays(T, 2)))}`);
+            if (over.length) bits.push(`<span class="bad">${over.length} overdue</span>`);
+            if (due) bits.push(`check-in due on <b>${due}</b> objective${due === 1 ? '' : 's'}`);
+            if (meetings[0]) bits.push(`next meeting ${nextMtg}`);
+          }
+          const empty = KOL ? '앞으로 이틀간 마감 없음' : 'nothing due in the next two days';
+          return head(`${e(dayStr)}`, `<span data-no-i18n>${e(p.name.split(' ')[0])}: ${bits.length ? bits.join(' · ') : empty}${KOL ? '' : '.'}</span>`) + `
             <div class="home-grid"><div class="stack">
               <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2><a class="btn sm ghost" href="#tasks">All tasks</a></div>
                 ${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : '<div class="empty">Nothing assigned to you.</div>'}

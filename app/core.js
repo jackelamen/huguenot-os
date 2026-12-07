@@ -28,6 +28,12 @@
   function relDay(s) {
     if (!s) return '';
     const n = daysBetween(today(), s);
+    if (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko') {
+      if (n === 0) return '오늘'; if (n === 1) return '내일'; if (n === -1) return '어제';
+      if (n < 0) return Math.abs(n) + '일 지남';
+      if (n < 7) return '일월화수목금토'[parseDay(s).getDay()] + '요일';
+      return fmtDate(s);
+    }
     if (n === 0) return 'Today'; if (n === 1) return 'Tomorrow'; if (n === -1) return 'Yesterday';
     if (n < 0) return Math.abs(n) + 'd overdue';
     if (n < 7) return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parseDay(s).getDay()];
@@ -167,7 +173,7 @@
   ];
   function people() { const p = store.list('people'); return p.length ? p.slice().sort((a, b) => (a.order || 0) - (b.order || 0)) : DEFAULT_PEOPLE; }
   function person(id) { return people().find((p) => p.id === id); }
-  function personName(id, short) { const p = person(id); if (!p) return id ? String(id) : 'Unassigned'; return short ? p.name.split(' ')[0] : p.name + (p.ko ? ' ' + p.ko : ''); }
+  function personName(id, short) { const p = person(id); if (!p) return id ? String(id) : 'Unassigned'; if (p.ko && window.HHOS_I18N && window.HHOS_I18N.lang === 'ko') return p.ko; return short ? p.name.split(' ')[0] : p.name + (p.ko ? ' ' + p.ko : ''); }
   function avatar(id, cls) {
     const p = person(id);
     if (!p) return '<span class="avatar ' + (cls || '') + '" style="background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)" title="Unassigned">?</span>';
@@ -182,7 +188,7 @@
   }
   function setMe(id) { try { localStorage.setItem(LS + 'me', id); } catch {} render(); bell(); }
   function personOptions(sel, allowNone) {
-    return (allowNone ? '<option value="">Unassigned</option>' : '') + people().map((p) => '<option value="' + esc(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name + (p.ko ? ' ' + p.ko : '')) + '</option>').join('');
+    return (allowNone ? '<option value="">Unassigned</option>' : '') + people().map((p) => '<option value="' + esc(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.ko && window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? p.ko : p.name + (p.ko ? ' ' + p.ko : '')) + '</option>').join('');
   }
 
   // ---------------------------------------------------------------- icons (lucide, MIT)
