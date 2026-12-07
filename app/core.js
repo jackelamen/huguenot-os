@@ -300,7 +300,7 @@
     const projects = store.list('projects');
     const sprints = store.list('sprints').filter((s) => !t.projectId || s.projectId === t.projectId);
     const goals = store.list('goals');
-    const comments = (t.comments || []).map((c) => '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row small">' + avatar(c.by) + '<b>' + esc(personName(c.by, true)) + '</b><span class="muted">' + esc(timeAgo(c.at)) + '</span></div><div style="white-space:pre-wrap;margin-top:4px">' + esc(c.text) + '</div></div>').join('');
+    const comments = (t.comments || []).map((c) => '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row small">' + avatar(c.by) + '<b>' + esc(personName(c.by, true)) + '</b><span class="muted">' + esc(timeAgo(c.at)) + '</span></div><div style="white-space:pre-wrap;margin-top:4px">' + mentionHtml(esc(c.text)) + '</div></div>').join('');
     const editable = !t.id || canEdit(t);
     const askedMe = t.id && t.proposedAssignee === me();
     const note = askedMe
@@ -318,7 +318,7 @@
       (POINTS ? '<div class="field"><label>Story points</label><input type="number" min="0" step="1" name="points" value="' + esc(t.points == null ? '' : t.points) + '"></div>' : '') +
       '<div class="field"><label>Supports goal</label><select name="goalId"><option value="">None</option>' + goals.map((g) => '<option value="' + esc(g.id) + '"' + (g.id === t.goalId ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></div>' +
       '<div class="field full"><label>Details</label><textarea name="description" placeholder="Notes, links, acceptance criteria">' + esc(t.description || '') + '</textarea></div></fieldset>' +
-      (t.id ? '<div class="field full"><label>Comments</label>' + (comments || '<div class="muted small">No comments yet.</div>') + '<textarea name="_comment" placeholder="Add a comment" style="min-height:60px;margin-top:6px"></textarea></div>' : '') +
+      (t.id ? '<div class="field full"><label>Comments</label>' + (comments || '<div class="muted small">No comments yet.</div>') + '<textarea name="_comment" placeholder="Add a comment. Type @ to mention someone." style="min-height:60px;margin-top:6px"></textarea></div>' : '') +
       (t.link && t.link.module ? '<div class="field full"><span>Linked to</span><a href="#' + esc(t.link.module) + '/' + esc(t.link.id || '') + '" class="btn sm" data-x style="align-self:flex-start">' + esc(t.link.label || t.link.module) + '</a></div>' : '') +
       '</div>';
     modal({
@@ -343,6 +343,7 @@
       saveLabel: editable ? 'Save' : 'Add comment',
       onDelete: t.id && editable ? () => { store.remove('tasks', t.id); toast('Task deleted'); } : null,
       onOpen(form, close) {
+        const ct = form.querySelector('[name=_comment]'); if (ct) mentionPicker(ct);
         const acc = form.querySelector('[data-acc]'), dec = form.querySelector('[data-dec]');
         if (acc) acc.onclick = () => { notifs.respond(store.get('tasks', t.id), true); close(); };
         if (dec) dec.onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
@@ -511,7 +512,11 @@
       }
       if (ch.includes('comments')) {
         const c = (s.comments || []).slice(-1)[0];
-        if (c && c.by === me()) ownersOf(s).filter((p) => p !== me()).forEach((p) => notify(p, { type: 'comment', text: who + ' commented on ' + q(label) + ': ' + String(c.text).slice(0, 120), link }));
+        if (c && c.by === me()) {
+          const named = mentions(c.text);
+          named.forEach((p) => notify(p, { type: 'mention', text: who + ' mentioned you on ' + q(label) + ': ' + String(c.text).slice(0, 120), link }));
+          ownersOf(s).filter((p) => p !== me() && !named.includes(p)).forEach((p) => notify(p, { type: 'comment', text: who + ' commented on ' + q(label) + ': ' + String(c.text).slice(0, 120), link }));
+        }
       }
     }
     if (rest.length) {
@@ -635,10 +640,63 @@
 .tnote{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);margin-bottom:12px;flex-wrap:wrap}
 .tnote.info{background:var(--sky-soft)}
 .tnote span{flex:1;min-width:200px}
+.mention{background:var(--sky-soft);color:var(--sky);border-radius:4px;padding:0 3px;font-weight:600}
+.mpick{position:fixed;z-index:200;min-width:220px;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:4px}
+.mpick [role=option]{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+.mpick [role=option].on,.mpick [role=option]:hover{background:var(--sky-soft)}
 fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{background:var(--panel2);color:var(--muted);cursor:not-allowed}
 `;
     document.head.appendChild(s);
   })();
+
+  // ---------------------------------------------------------------- @mentions
+  // A mention is "@" + a person's first name or Korean name, e.g. @Gwangsu or @조광수.
+  const reEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function handles(p) { return [p.name.split(' ')[0]].concat(p.ko ? [p.ko] : []); }
+  /** Person ids mentioned in text (never the writer). */
+  function mentions(text) {
+    const t = String(text || '');
+    return people().filter((p) => p.id !== me() && new RegExp('@(' + handles(p).map(reEsc).join('|') + ')(?![\\w가-힣])', 'i').test(t)).map((p) => p.id);
+  }
+  /** Highlight mentions in already-escaped html. */
+  function mentionHtml(h) {
+    people().forEach((p) => { h = h.replace(new RegExp('@(' + handles(p).map((x) => reEsc(esc(x))).join('|') + ')(?![\\w가-힣])', 'gi'), '<span class="mention" title="' + esc(p.name) + '">@$1</span>'); });
+    return h;
+  }
+  /** Attach an @ autocomplete to a textarea or input. */
+  function mentionPicker(ta) {
+    let box = null, items = [], sel = 0, start = -1;
+    const close = () => { if (box) box.remove(); box = null; items = []; };
+    const choose = (p) => {
+      const v = ta.value, end = ta.selectionStart; const ins = '@' + p.name.split(' ')[0] + ' ';
+      ta.value = v.slice(0, start) + ins + v.slice(end); const pos = start + ins.length; ta.setSelectionRange(pos, pos); close(); ta.focus();
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const draw = () => {
+      if (!box) { box = document.createElement('div'); box.className = 'mpick'; box.setAttribute('role', 'listbox'); document.body.appendChild(box); }
+      box.innerHTML = items.map((p, i) => '<div role="option" class="' + (i === sel ? 'on' : '') + '" data-i="' + i + '" aria-selected="' + (i === sel) + '">' + avatar(p.id) + '<span><b>' + esc(p.name) + '</b>' + (p.ko ? ' <span class="muted">' + esc(p.ko) + '</span>' : '') + '</span></div>').join('');
+      box.querySelectorAll('[data-i]').forEach((d) => d.addEventListener('mousedown', (e) => { e.preventDefault(); choose(items[+d.dataset.i]); }));
+      const r = ta.getBoundingClientRect(); const h = box.offsetHeight;
+      box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - box.offsetWidth - 8)) + 'px';
+      box.style.top = (r.bottom + h + 8 < window.innerHeight ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+    };
+    ta.addEventListener('input', () => {
+      const upto = ta.value.slice(0, ta.selectionStart); const m = upto.match(/(^|\s)@([^\s@]{0,20})$/);
+      if (!m) return close();
+      start = upto.length - m[2].length - 1; const qy = m[2].toLowerCase();
+      items = people().filter((p) => p.id !== me() && (!qy || p.name.toLowerCase().split(' ').some((w) => w.startsWith(qy)) || (p.ko || '').startsWith(m[2]))).slice(0, 6);
+      sel = 0; if (!items.length) return close(); draw();
+    });
+    ta.addEventListener('keydown', (e) => {
+      if (!box) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = (sel + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; draw(); }
+      else if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) choose(items[sel]);
+      else if (e.key === 'Escape') close();
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
+    ta.addEventListener('blur', () => setTimeout(close, 120));
+  }
 
   // ---------------------------------------------------------------- helpers for modules
   /** Render fn into el now and whenever any of colls change. Returns unmount. */
@@ -678,7 +736,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
 
   const ui = { points: POINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
-    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink };
+    canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker };
 
   // ---------------------------------------------------------------- router + shell
   function go(hash) { location.hash = '#' + String(hash).replace(/^#\/?/, ''); }
