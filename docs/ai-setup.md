@@ -96,3 +96,10 @@ Ask the OS is now each person's own assistant (same panel, same `ai-ask` functio
 - **Actions**: the model proposes (task, reminder, task change, CRM note, memory, its own settings). The panel shows each as a card; confirming writes it with `store.put` in the browser, so `blockedReason` and `records_guard` apply and the usual notifications go out.
 - **Setup**: run `supabase/migrations/2026-12-09-assistant.sql` once in the SQL editor. Until then the assistant uses its defaults and the settings page says the SQL is missing.
 - Code: `supabase/functions/_shared/assistant.js` (defaults, checks, proposal schema), `modules/assistant.js` (data, confirm, settings page), `modules/ask.js` (panel). Tests: `node --experimental-strip-types qa/assistant.test.mjs`.
+
+### Step 2: assistant to assistant
+
+- Ask your assistant to check something with a teammate ("ask Gwangsu whether ..."). It drafts a request card; you send it.
+- The teammate gets a notification and a count on their Ask button. In their panel: **Draft a reply** (their own assistant drafts it from the records they can see), **Write it myself**, **Make it my task**, or **Can't help**. Nothing goes back until they press Send.
+- The answer shows at the top of your panel. Requests are `asst_requests` rows in `records`, seen only by the two people (not admins). Rules in `records_guard` and `blockedReason`.
+- Setup: run `supabase/migrations/2026-12-09-assistant-requests.sql` (after the assistant SQL).

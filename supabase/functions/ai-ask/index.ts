@@ -45,7 +45,15 @@ Deno.serve(async (req) => {
       const soul = rows.find((r: any) => r.kind === 'soul');
       return { soul: soul ? soul.data : null, memories: rows.filter((r: any) => r.kind === 'memory').map((r: any) => ({ text: r.data && r.data.text, at: r.created_at })) };
     };
-    const out = await ask({ db, chat, load, loadPrivate, asker: { id: me.person_id, isAdmin: me.isAdmin }, question: String(body.question || ''), history, lang: body.lang === 'en' ? 'en' : 'ko' });
+    // Reply mode: draft an answer to a teammate's request that was sent to this person (readable only by them and the sender).
+    let request: { from: string; text: string } | undefined;
+    if (body.requestId) {
+      const { data: rq } = await asUser.from('records').select('data').eq('coll', 'asst_requests').eq('id', String(body.requestId)).maybeSingle();
+      const d: any = rq && rq.data;
+      if (!d || d.to !== me.person_id) return json({ error: 'That request is not for you.', code: 'bad_request' }, 404);
+      request = { from: String(d.from || ''), text: String(d.text || '') };
+    }
+    const out = await ask({ db, chat, load, loadPrivate, request, asker: { id: me.person_id, isAdmin: me.isAdmin }, question: String(body.question || ''), history, lang: body.lang === 'en' ? 'en' : 'ko' });
     return json(out);
   } catch (e) {
     if (e instanceof AiError) return json({ error: e.message, code: e.code }, e.status);

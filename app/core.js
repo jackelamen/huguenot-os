@@ -449,7 +449,7 @@
   const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
-  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings'];
+  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings', 'asst_requests'];
   // Company goals, the roles chart and AI settings are set by admins; everyone reads them.
   const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake)$/;
   // AI suggestions (modules/ai.js) come only from the server; the person one is for may record their answer.
@@ -486,6 +486,7 @@
     if (coll === 'teams' || ADMIN_ONLY.test(coll)) return false;
     if (coll === 'ai_suggestions') return false; // answered with store.put (AI_REVIEW_KEYS), never deleted by members
     if (coll === 'insights' || coll === 'ai_briefings') return false; // written by the server, answered with store.put
+    if (coll === 'asst_requests') return row.from === me(); // the asker may withdraw; the person asked answers with store.put
     return canEdit(row);
   }
   function ownerText(row) {
@@ -496,6 +497,7 @@
     const ks = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
     return Array.from(ks).filter((k) => k !== 'updatedAt' && JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k]));
   }
+  const ASK_ANSWER_KEYS = ['status', 'answer', 'answeredAt', 'taskId', 'seenByFrom'];
   function blockedReason(coll, old, row) {
     if (isAdmin()) return '';
     const next = Object.assign({}, old || {}, row);
@@ -509,6 +511,14 @@
     if (coll === 'insights') return old && (old.to || []).includes(me()) && JSON.stringify(next.to) === JSON.stringify(old.to) && changedKeys(old, next).every((k) => INSIGHT_KEYS.includes(k)) && INSIGHT_KEYS.every((k) => sameButMine(old[k], next[k])) ? '' : 'Only the people an insight is for can snooze or dismiss it, each for themselves.';
     if (coll === 'ai_briefings') return old && old.to === me() && next.to === me() && changedKeys(old, next).every((k) => k === 'rating') ? '' : 'Briefings are written by the OS. You can rate yours.';
     if (ADMIN_ONLY.test(coll) && /^ai_/.test(coll)) return 'Only admins change AI settings.';
+    // Assistant requests (modules/assistant.js): sent in your own name to someone else; only they answer, only you withdraw.
+    if (coll === 'asst_requests') {
+      if (!old) return next.from === me() && next.to && next.to !== me() && next.status === 'open' ? '' : 'Requests are sent in your own name.';
+      const ch = changedKeys(old, next);
+      if (old.to === me() && next.to === me() && next.from === old.from && ch.every((k) => ASK_ANSWER_KEYS.includes(k))) return '';
+      if (old.from === me() && next.from === me() && next.to === old.to && ch.every((k) => ['status', 'seenByFrom'].includes(k)) && ['open', 'withdrawn', old.status].includes(next.status)) return '';
+      return 'Only the person asked can answer this request.';
+    }
     // A checklist step (tasks.run) goes straight to its owner: the Roles chart already decided who does it (modules/playbooks.js).
     if (!old) return next.assignee && next.assignee !== me() && !(coll === 'tasks' && next.run) ? 'Giving work to someone else needs their acceptance.' : '';
     const ch = changedKeys(old, next);
@@ -553,6 +563,7 @@
   function openLink(link) {
     if (!link) return;
     if (link.coll === 'tasks') { const t = store.get('tasks', link.id); if (t) taskModal(t); else toast('That task was deleted'); return; }
+    if (link.ask && window.HHOS_ASK) { window.HHOS_ASK.open(); return; }
     if (link.href) go(link.href);
   }
   function notify(to, n) {

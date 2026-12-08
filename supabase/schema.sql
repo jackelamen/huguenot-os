@@ -71,6 +71,7 @@ drop policy if exists "team delete" on public.records;
 -- Notifications are private to the person they are for (and whoever sent them).
 -- AI suggestions are seen by their reviewer (to) and admins; the AI usage log and the notes intake log by admins.
 -- Insights are seen by the people they are for (to[]) and admins; a briefing by its person and admins.
+-- Assistant requests between two people are seen only by those two.
 create policy "team read"   on public.records for select to authenticated using (
   public.is_member() and case
     when coll = 'notifications'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
@@ -78,6 +79,7 @@ create policy "team read"   on public.records for select to authenticated using 
     when coll in ('ai_runs', 'ai_intake') then public.is_admin()
     when coll = 'insights'       then coalesce(data -> 'to', '[]'::jsonb) ? public.my_person() or public.is_admin()
     when coll = 'ai_briefings'   then data->>'to' = public.my_person() or public.is_admin()
+    when coll = 'asst_requests'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
     else true end);
 create policy "team insert" on public.records for insert to authenticated with check (public.can_write());
 create policy "team update" on public.records for update to authenticated using (public.can_write()) with check (public.can_write());
@@ -173,6 +175,26 @@ begin
       return new;
     end if;
     raise exception 'Briefings are written by the OS. You can rate yours.' using errcode = '42501';
+  end if;
+  -- Assistant requests (modules/assistant.js, AI v2.3): one person's assistant asks another person.
+  -- Sent in your own name; only the person asked answers (status, answer, answeredAt, taskId, seenByFrom);
+  -- the sender may withdraw or mark the answer seen, or delete their own request.
+  if c = 'asst_requests' then
+    if tg_op = 'INSERT' and new.data ->> 'from' = me and coalesce(new.data ->> 'to', '') not in ('', me)
+       and new.data ->> 'status' = 'open' then
+      return new;
+    end if;
+    if tg_op = 'UPDATE' and old.data ->> 'to' = me and new.data ->> 'to' = me and new.data ->> 'from' = old.data ->> 'from'
+       and public.changed_keys(old.data, new.data) <@ array['status', 'answer', 'answeredAt', 'taskId', 'seenByFrom'] then
+      return new;
+    end if;
+    if tg_op = 'UPDATE' and old.data ->> 'from' = me and new.data ->> 'from' = me and new.data ->> 'to' = old.data ->> 'to'
+       and public.changed_keys(old.data, new.data) <@ array['status', 'seenByFrom']
+       and coalesce(new.data ->> 'status', '') in ('open', 'withdrawn', coalesce(old.data ->> 'status', '')) then
+      return new;
+    end if;
+    if tg_op = 'DELETE' and old.data ->> 'from' = me then return old; end if;
+    raise exception 'Only the person asked can answer this request.' using errcode = '42501';
   end if;
   if c in ('ai_runs', 'ai_settings', 'ai_intake') then
     raise exception 'Only admins change AI settings.' using errcode = '42501';

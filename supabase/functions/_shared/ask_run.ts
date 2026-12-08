@@ -34,6 +34,8 @@ export type AskIn = {
   question: string; history?: { q: string; a: string }[]; lang: 'ko' | 'en'; now?: Date;
   /** The asker's own assistant (soul and memory), read with their sign-in. Missing = defaults. */
   loadPrivate?: () => Promise<{ soul?: any; memories?: { text: string; at?: string }[] }>;
+  /** Reply mode: a teammate's request to the asker. The model drafts the reply; the asker reviews and sends it. */
+  request?: { from: string; text: string };
 };
 export type AskOut = { text: string; sources: any[]; found: boolean; proposals: any[]; assistant: { name: string }; rounds: number; costUsd: number; runId: string };
 
@@ -71,9 +73,10 @@ export async function ask(o: AskIn): Promise<AskOut> {
   const persona = P.personaBlock({ soul, memories });
 
   const model = s.model || 'claude-haiku-5-5';
-  const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, history: o.history, question, lang, persona })) }];
+  const request = o.request ? { fromName: names.people[o.request.from] || o.request.from, text: String(o.request.text || '') } : null;
+  const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, history: request ? [] : o.history, question, lang, persona, request })) }];
   const runId = 'run_' + uid();
-  const run: Row = { id: runId, at: now.toISOString(), kind: 'ask', trigger: 'button', actor: o.asker.id, lang: o.lang, promptVersion: VERSION, model, ok: false, rounds: 0, tools: [] as string[], inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  const run: Row = { id: runId, at: now.toISOString(), kind: 'ask', trigger: request ? 'reply' : 'button', actor: o.asker.id, lang: o.lang, promptVersion: VERSION, model, ok: false, rounds: 0, tools: [] as string[], inputTokens: 0, outputTokens: 0, costUsd: 0 };
   const t0 = Date.now();
   let final: any = null; let lastText = '';
   try {
@@ -105,7 +108,7 @@ export async function ask(o: AskIn): Promise<AskOut> {
     if (!final) throw new AiError('no_answer', 'The AI could not finish an answer. Try asking more simply.', 502);
     const out = A.cleanAnswer(final, seen);
     if (!out.text) throw new AiError('no_answer', 'The AI returned an empty answer. Try again.', 502);
-    const proposals = P.cleanProposals(final.proposals, { names, seen, asker: o.asker.id, today: day, memories });
+    const proposals = request ? [] : P.cleanProposals(final.proposals, { names, seen, asker: o.asker.id, today: day, memories });
     Object.assign(run, { ok: true, found: out.found, sources: out.sources.length, dropped: out.dropped, proposals: proposals.map((p: any) => p.kind), memories: memories.length, ms: Date.now() - t0 });
     await o.db.put('ai_runs', run);
     await budgetAlert(o.db, s, spendBefore + run.costUsd, now);

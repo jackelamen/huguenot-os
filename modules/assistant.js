@@ -181,6 +181,7 @@
     if (document.getElementById('asst-css')) return;
     const s = document.createElement('style'); s.id = 'asst-css';
     s.textContent = `
+.ask-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;margin-left:2px}
 .asst-mono{display:inline-grid;place-items:center;flex:none;border-radius:30%;background:var(--violet);color:#fff;font-weight:700;letter-spacing:-.01em;line-height:1}
 .asst-page{max-width:1120px}
 .asst-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
@@ -285,6 +286,68 @@
     load().then(draw); draw();
     return () => subs.delete(draw);
   }
+
+  // ---------------------------------------------------------------- step 2: assistant to assistant
+  // asst_requests { from, to, text, status: open | answered | accepted | declined | withdrawn, at, answer, answeredAt, taskId, seenByFrom }
+  // Seen only by the two people (database read rule). The sender's assistant drafts the request and the sender
+  // sends it; the person asked is notified, their own assistant can draft the reply from what they can see, and
+  // they review it before it goes back. Taking it on as a task makes it their own task (no proposal needed).
+  const RQ = 'asst_requests';
+  const nameOf = (id) => U().personName(id, true);
+  const rqLink = (id) => ({ coll: RQ, id, ask: true, href: '' });
+  const short = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const REQ = {
+    incoming() { const me = H().me(); return S().list(RQ).filter((r) => r.to === me && r.status === 'open').sort((a, b) => String(a.at || '').localeCompare(String(b.at || ''))); },
+    replies() { const me = H().me(); return S().list(RQ).filter((r) => r.from === me && ['answered', 'accepted', 'declined'].includes(r.status) && !r.seenByFrom).sort((a, b) => String(b.answeredAt || '').localeCompare(String(a.answeredAt || ''))); },
+    waiting() { const me = H().me(); return S().list(RQ).filter((r) => r.from === me && r.status === 'open'); },
+    count() { return REQ.incoming().length + REQ.replies().length; },
+    send(p) {
+      const me = H().me(); if (!p.to || p.to === me) return { ok: false };
+      const r = S().put(RQ, { from: me, to: p.to, text: String(p.text || '').slice(0, 800), status: 'open', at: new Date().toISOString() });
+      if (!r || !r.id || !S().get(RQ, r.id)) return { ok: false };
+      U().notify(p.to, { type: 'request', text: nameOf(me) + '\'s assistant asks: ' + short(p.text, 140), textKo: nameOf(me) + '님의 비서가 묻습니다: ' + short(p.text, 140), link: rqLink(r.id) });
+      return { ok: true, msg: tr('Sent to ' + nameOf(p.to) + '. Their reply will show here.', nameOf(p.to) + '님에게 보냈습니다. 답이 오면 여기에 보입니다.') };
+    },
+    answer(id, text) {
+      const r = S().get(RQ, id); const t = String(text || '').trim().slice(0, 2000); if (!r || !t) return false;
+      const s2 = S().put(RQ, { id, status: 'answered', answer: t, answeredAt: new Date().toISOString(), seenByFrom: false });
+      if (!s2 || s2.status !== 'answered') return false;
+      U().notify(r.from, { type: 'request', text: nameOf(H().me()) + ' answered your request: ' + short(t, 140), textKo: nameOf(H().me()) + '님이 요청에 답했습니다: ' + short(t, 140), link: rqLink(id) });
+      return true;
+    },
+    take(id) {
+      const r = S().get(RQ, id); if (!r) return null; const me = H().me();
+      const t = S().put('tasks', { title: short(r.text, 120), description: tr('Asked by ' + nameOf(r.from) + ' through their assistant:\n', nameOf(r.from) + '님이 비서를 통해 요청:\n') + r.text, status: 'todo', priority: 'med', assignee: me, createdBy: me, viaAssistant: true });
+      if (!t || !t.id) return null;
+      S().put(RQ, { id, status: 'accepted', taskId: t.id, answeredAt: new Date().toISOString(), seenByFrom: false });
+      U().notify(r.from, { type: 'request', text: nameOf(me) + ' took on your request as a task: ' + short(r.text, 120), textKo: nameOf(me) + '님이 요청을 할 일로 맡았습니다: ' + short(r.text, 120), link: rqLink(id) });
+      return t;
+    },
+    decline(id) {
+      const r = S().get(RQ, id); if (!r) return;
+      S().put(RQ, { id, status: 'declined', answeredAt: new Date().toISOString(), seenByFrom: false });
+      U().notify(r.from, { type: 'request', text: nameOf(H().me()) + ' could not help with: ' + short(r.text, 120), textKo: nameOf(H().me()) + '님이 이 요청은 어렵다고 했습니다: ' + short(r.text, 120), link: rqLink(id) });
+    },
+    seen(id) { S().put(RQ, { id, seenByFrom: true }); },
+    withdraw(id) { S().put(RQ, { id, status: 'withdrawn' }); },
+    /** The person's own assistant drafts a reply from the records they can see. Returns { text, sources } or { error }. */
+    async draft(id) {
+      if (!shared()) return { error: tr('Demo mode has no AI. Write the reply yourself.', '데모 모드에는 AI가 없습니다. 답을 직접 쓰세요.') };
+      const { data, error } = await H().supabase.functions.invoke('ai-ask', { body: { requestId: id, question: tr('Draft my reply to this request.', '이 요청에 대한 내 답을 초안으로 써 줘.'), lang: ko() ? 'ko' : 'en' } });
+      if (error) { let b = null; try { b = error.context && await error.context.json(); } catch {} return { error: (b && b.error) || tr('Could not draft a reply. Write it yourself or try again.', '초안을 만들지 못했습니다. 직접 쓰거나 다시 시도하세요.') }; }
+      return { text: data.text || '', sources: data.sources || [] };
+    },
+  };
+  window.HHOS_ASSIST_REQ = REQ;
+  // A count on the top bar's Ask button while requests or replies wait.
+  function badge() {
+    const btn = document.getElementById('askbtn'); if (!btn) return;
+    let b = btn.querySelector('.ask-badge'); const n = REQ.count();
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('span'); b.className = 'ask-badge'; btn.appendChild(b); }
+    b.textContent = n; btn.setAttribute('aria-label', tr(n + ' waiting for you', n + '건 대기 중'));
+  }
+  setTimeout(function wire() { if (!H().store || !document.getElementById('askbtn')) return setTimeout(wire, 400); S().on(RQ, badge); badge(); setInterval(badge, 1500); /* the top bar is redrawn on some changes */ }, 400);
 
   H().register({ id: 'assistant', label: 'My assistant', group: 'You', order: 96, icon: 'spark', hidden: true, mount: page });
   window.HHOS_ASSISTANT = { load, soul, mono, describe, apply, saveSoul, addMemory, removeMemory, mountSettings, get memories() { return state.memories.slice(); }, get ready() { return !!P; }, rules, subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); } };

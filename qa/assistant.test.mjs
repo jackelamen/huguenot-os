@@ -73,3 +73,15 @@ test('a broken private load falls back to the default assistant', async () => {
   const out = await ask({ db, chat, load, loadPrivate: async () => { throw new Error('no table'); }, asker: { id: 'gscho', isAdmin: false }, question: '안녕하세요', lang: 'ko', now: NOW });
   assert.match(prompt, /Name: 아리/); assert.match(prompt, /광수님/); assert.equal(out.assistant.name, '아리');
 });
+
+test('step 2: a request proposal needs a real teammate; reply mode drafts from the request with no proposals', async () => {
+  const names = A.makeNames(rows);
+  const out = P.cleanProposals([{ kind: 'request', to: 'gscho', text: 'Can you check January stock?' }, { kind: 'request', to: 'jack', text: 'self' }, { kind: 'request', to: 'ghost', text: 'x' }], { names, seen: new Map(), asker: 'jack', today: '2026-12-09' });
+  assert.equal(out.length, 1); assert.equal(out[0].to, 'gscho'); assert.equal(out[0].toName, 'Gwangsu Cho (조광수)');
+  const db = fakeDb(); let prompt = '';
+  const chat = async (o) => { prompt = o.messages[0].content; return { content: [use('a', 'answer', { text: 'Jack, we have 40 boxes.', sources: [], found: true, proposals: [{ kind: 'memory', text: 'x' }] })], stop_reason: 'tool_use', usage }; };
+  const r = await ask({ db, chat, load, asker: { id: 'gscho', isAdmin: false }, request: { from: 'jack', text: 'How much January stock do we have?' }, question: 'Draft my reply', history: [{ q: 'old', a: 'old answer' }], lang: 'en', now: NOW });
+  assert.match(prompt, /<teammate_request from="Jack">\nHow much January stock/);
+  assert.ok(!prompt.includes('old answer'), 'earlier chat is not mixed into a reply');
+  assert.deepEqual(r.proposals, []); assert.equal(db.store.ai_runs[0].trigger, 'reply');
+});
