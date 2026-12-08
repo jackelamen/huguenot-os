@@ -1,5 +1,5 @@
 /* Huguenot OS · AI layer, pure logic (no Deno or network). Shared by the edge functions and
-   tested with Node (qa/ai-core.test.mjs). Rules from the v2 plan:
+   tested with Node (qa/ai.test.mjs). Rules from the v2 plan:
    - AI only suggests: every output becomes an ai_suggestions row that a person answers.
    - Every suggestion carries a quote from the source; if the quote is not in the source, it is dropped.
    - Blank over guess: unknown owners, dates, projects and accounts stay empty. */

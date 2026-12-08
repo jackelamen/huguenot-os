@@ -1,5 +1,5 @@
 /* Huguenot OS · meeting notes to suggestions. No Deno or network here: the database and the model
-   are passed in, so qa/ai-pipeline.test.mjs can run the whole flow with fakes.
+   are passed in, so qa/ai.test.mjs can run the whole flow with fakes.
    Writes, as the system actor 'ai': ai_runs (one per model call), ai_suggestions, and for imports
    from the notes inbox or Drive folder, one notification to the meeting owner. Nothing else. */
 import {
