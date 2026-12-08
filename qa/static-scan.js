@@ -6,7 +6,7 @@ ctx.window = ctx; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(ROOT + '/app/i18n.js', 'utf8'), ctx);
 const I = ctx.HHOS_I18N; const t = (s) => I.t(s);
 // tour.js registers its own KO at runtime: load it into the table too.
-const files = ['app/core.js', ...fs.readdirSync(ROOT + '/modules').map((f) => 'modules/' + f)].filter((f) => f.endsWith('.js'));
+const files = ['app/core.js', 'app/attachments.js', ...fs.readdirSync(ROOT + '/modules').map((f) => 'modules/' + f)].filter((f) => f.endsWith('.js'));
 const out = {};
 for (const f of files) {
   const src = fs.readFileSync(path.join(ROOT, f), 'utf8');

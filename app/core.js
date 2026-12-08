@@ -243,6 +243,7 @@
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
     mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -334,7 +335,7 @@
     opts = opts || {};
     const proj = t.projectId ? store.get('projects', t.projectId) : null;
     return '<div class="trow' + (t.status === 'done' ? ' done' : '') + '" data-task="' + esc(t.id) + '"><input type="checkbox" data-done ' + (t.status === 'done' ? 'checked' : '') + ' aria-label="Mark done"><span class="prio ' + esc(t.priority || 'low') + '" title="' + esc(t.priority || '') + ' priority"></span><span class="t">' + esc(t.title) + '</span><span class="meta">' +
-      (proj && !opts.noProject ? '<span class="pill">' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</span>' : '') + (t.link && t.link.module ? '<span class="pill info">' + esc(t.link.label || t.link.module) + '</span>' : '') + (t.proposedAssignee ? '<span class="pill warn" title="Waiting for them to accept">' + (t.proposedAssignee === me() ? 'Asked to you' : 'Asked: ' + esc(personName(t.proposedAssignee, true))) + '</span>' : '') + (opts.status ? statusPill(t.status) : '') + dueHtml(t) + (opts.noAvatar ? '' : avatar(t.assignee)) + '</span></div>';
+      (proj && !opts.noProject ? '<span class="pill">' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</span>' : '') + (t.link && t.link.module ? '<span class="pill info">' + esc(t.link.label || t.link.module) + '</span>' : '') + (t.proposedAssignee ? '<span class="pill warn" title="Waiting for them to accept">' + (t.proposedAssignee === me() ? 'Asked to you' : 'Asked: ' + esc(personName(t.proposedAssignee, true))) + '</span>' : '') + (opts.status ? statusPill(t.status) : '') + (window.HHOS_FILES ? window.HHOS_FILES.badge(t.id) : '') + dueHtml(t) + (opts.noAvatar ? '' : avatar(t.assignee)) + '</span></div>';
   }
   /** Wire clicks on task rows inside el. */
   function bindTaskRows(el) {
@@ -373,6 +374,7 @@
       (teams.list().length ? '<div class="field"><label>Team</label><select name="teamId">' + teams.options(t.teamId, 'Same as its project') + '</select></div>' : '') +
       '<div class="field"><label>Supports goal</label><select name="goalId"><option value="">None</option>' + goals.map((g) => '<option value="' + esc(g.id) + '"' + (g.id === t.goalId ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></div>' +
       '</div></details></fieldset>' +
+      (window.HHOS_FILES ? '<div class="field full tf" data-tf></div>' : '') +
       (t.id ? '<div class="field full"><label>Comments</label>' + (comments || '<div class="muted small">No comments yet.</div>') + '<textarea name="_comment" placeholder="Add a comment. Type @ to mention someone." style="min-height:60px;margin-top:6px"></textarea></div>' : '') +
       (t.link && t.link.module ? '<div class="field full"><span>Linked to</span><a href="#' + esc(t.link.module) + '/' + esc(t.link.id || '') + '" class="btn sm" data-x style="align-self:flex-start">' + esc(t.link.label || t.link.module) + '</a></div>' : '') +
       '</div>';
@@ -392,13 +394,15 @@
         if (d.status === 'done' && t.status !== 'done') row.doneAt = new Date().toISOString();
         if (!t.id) row.createdBy = me();
         const saved = store.put('tasks', row);
+        if (!t.id && window.HHOS_FILES) window.HHOS_FILES.flush(form, saved);
         if (saved.proposedAssignee && saved.proposedAssignee !== t.proposedAssignee) toast('Sent to ' + personName(saved.proposedAssignee, true) + ' to accept');
         else toast(t.id ? 'Task saved' : 'Task added');
       },
       saveLabel: editable ? 'Save' : 'Add comment',
-      onDelete: t.id && editable ? () => { store.remove('tasks', t.id); toast('Task deleted'); } : null,
+      onDelete: t.id && editable ? () => { store.remove('tasks', t.id); if (window.HHOS_FILES) window.HHOS_FILES.dropTask(t.id); toast('Task deleted'); } : null,
       onOpen(form, close) {
         const ct = form.querySelector('[name=_comment]'); if (ct) mentionPicker(ct);
+        if (window.HHOS_FILES) window.HHOS_FILES.bind(form, t);
         const acc = form.querySelector('[data-acc]'), dec = form.querySelector('[data-dec]');
         if (acc) acc.onclick = () => { notifs.respond(store.get('tasks', t.id), true); close(); };
         if (dec) dec.onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
@@ -541,6 +545,7 @@
   function rowLabel(coll, s) { return String(s.title || s.name || s.number || (s.text || '').slice(0, 60) || coll); }
   function linkFor(coll, s) {
     const map = { projects: 'projects/' + s.id, sprints: 'projects/' + (s.projectId || ''), goals: 'goals/' + s.id, meetings: 'meetings/' + s.id, docs: 'docs/' + s.id, chat_messages: 'chat/' + (s.channelId || ''), inv_invoices: 'invoices/' + s.id };
+    if (coll === 'task_files') return { coll: 'tasks', id: s.taskId, href: '' };
     let href = map[coll];
     if (!href) href = /^crm_/.test(coll) ? 'crm/' + (s.accountId || s.id) : /^cal_/.test(coll) ? 'calendar' : /^roles_/.test(coll) ? 'roles' : /^inv_/.test(coll) ? 'invoices' : coll === 'tasks' ? '' : coll;
     return { coll, id: s.id, href };
@@ -613,7 +618,8 @@
     if (NO_STAMP.includes(coll)) return;
     const who = personName(me(), true);
     if (coll === 'tasks') logActivity('deleted', coll, old);
-    primaryOwners(old).filter((p) => p !== me()).forEach((p) => notify(p, { type: 'edit', text: who + ' deleted ' + q(rowLabel(coll, old)), link: { coll, id: old.id, href: '' } }));
+    const dl = coll === 'task_files' ? linkFor(coll, old) : { coll, id: old.id, href: '' };
+    primaryOwners(old).filter((p) => p !== me()).forEach((p) => notify(p, { type: 'edit', text: who + (coll === 'task_files' ? ' removed your file ' : ' deleted ') + q(rowLabel(coll, old)), textKo: coll === 'task_files' ? personName(me(), true) + '님이 내 파일 ' + q(rowLabel(coll, old)) + '을(를) 삭제했습니다' : undefined, link: dl }));
   }
 
   const notifs = {
