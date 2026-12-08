@@ -27,6 +27,10 @@
           <div class="card"><div class="card-head"><h2>Your profile</h2><button class="btn sm" id="editme">Edit profile</button></div>
             <div class="row" style="flex-wrap:nowrap;gap:12px">${ui.avatar(meId, 'lg')}<div><b>${e(mine.name)}${mine.ko ? ' ' + e(mine.ko) : ''}</b><div class="small muted">${e(mine.role || 'No job title yet')}</div><div class="small muted">${acct ? e(acct.email) + ' · ' : ''}${e(roleLabel)}</div></div></div>
             <p class="small muted" style="margin-bottom:0">${admin ? 'As an admin you can change anything in the OS and manage the team.' : 'You can change your own work. To give a task to someone else, assign it and they will be asked to accept. Admins can change anything.'}</p></div>
+          ${acct ? `<div class="card" id="signin-card"><div class="card-head"><h2>Your sign-in</h2></div>
+            <div class="set-sign"><div><span class="small muted">${e(ui.tr('Signed in as', '로그인 계정'))}</span><b data-no-i18n>${e(acct.email)}</b></div>
+              <div class="row"><button class="btn" id="chem">${ui.icon('mail', 15)}<span>Change sign-in email</span></button><button class="btn" data-signout>${ui.icon('logout', 15)}<span>Sign out</span></button></div></div>
+            <div id="otherem"></div></div>` : ''}
           <div class="card"><h2>Preferences</h2>
             <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
               <div class="field"><label>Language</label><select id="lang" data-no-i18n><option value="en">English</option><option value="ko"${I && I.lang === 'ko' ? ' selected' : ''}>한국어</option></select></div>
@@ -61,6 +65,9 @@
         if (store.mode === 'supabase' && admin) drawMembers();
         el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }));
         on('#editme', 'onclick', () => personModal(HHOS.person(meId) || mine));
+        on('#chem', 'onclick', () => HHOS.changeEmail());
+        el.querySelectorAll('#signin-card [data-signout]').forEach((b) => (b.onclick = () => HHOS.signOut()));
+        if (acct) drawOtherEmails();
         on('#addm', 'onclick', () => addMember());
         on('#addt', 'onclick', () => teamModal(null));
         if (admin) el.querySelectorAll('[data-t]').forEach((r) => (r.onclick = () => teamModal(HHOS.teams.get(r.dataset.t))));
@@ -161,6 +168,20 @@
             else ui.toast(d.name + ' added');
           },
         });
+      }
+      // Other addresses that sign in as this same person (left over after changing email).
+      async function drawOtherEmails() {
+        const box = el.querySelector('#otherem'); const acct = HHOS.account; if (!box || !acct) return;
+        let list; try { list = await HHOS.members.list(); } catch { return; }
+        const others = list.filter((m) => m.person_id === acct.person_id && m.email !== acct.email && m.active);
+        if (!others.length) { box.innerHTML = ''; return; }
+        const admin = HHOS.isAdmin();
+        box.innerHTML = `<div class="set-other"><span class="small muted">${e(ui.tr('Also signs in as you', '나로 로그인할 수 있는 다른 주소'))}</span>${others.map((m) => `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span data-no-i18n style="overflow-wrap:anywhere">${e(m.email)}</span>${admin ? `<button class="btn sm" data-rmem="${e(m.email)}">${e(ui.tr('Remove', '삭제'))}</button>` : ''}</div>`).join('')}${admin ? '' : `<p class="small muted" style="margin:0">${e(ui.tr('Ask an admin to remove addresses you no longer use.', '더 이상 쓰지 않는 주소는 관리자에게 삭제를 요청하세요.'))}</p>`}</div>`;
+        box.querySelectorAll('[data-rmem]').forEach((btn) => (btn.onclick = () => {
+          if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = ui.tr('Click again to remove', '한 번 더 누르면 삭제'); return; }
+          btn.disabled = true;
+          HHOS.members.remove(btn.dataset.rmem).then(() => { ui.toast(ui.tr('Access removed', '권한을 삭제했습니다')); drawOtherEmails(); drawMembers(); }).catch((err) => { btn.disabled = false; ui.toast(err.message, 'bad'); });
+        }));
       }
       async function drawMembers() {
         const box = el.querySelector('#mlist'); if (!box) return;

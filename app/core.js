@@ -240,6 +240,8 @@
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -1012,14 +1014,15 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     document.body.innerHTML =
       '<div class="shell"><aside class="side"><div class="brand">' + MARK + '<div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
       '<div class="side-foot"><a href="#settings" class="navset">' + icon('settings') + '<span>Settings</span></a>' + (account
-        ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:10px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(ROLE_LABEL[account.role] || account.role) + ' · shared team data</div><button class="btn sm ghost" id="signout" style="color:var(--side-muted);margin-top:4px;padding-left:0">Sign out</button></div>'
+        ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:10px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(tr(ROLE_LABEL[account.role] || account.role, ROLE_KO[account.role]) + tr(' · shared team data', ' · 팀 공유 데이터')) + '</div><button class="btn sm side-out" data-signout>' + icon('logout', 15) + '<span>Sign out</span></button></div>'
         : '<div class="demo"><div><label for="me">Viewing as</label><select id="me"></select></div><div><label for="drole">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select></div></div><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
-      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? '영어로 보기' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button></div>' +
+      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? '영어로 보기' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button>' + (account ? '<div class="acctw"><button class="acctbtn" id="acctbtn" aria-haspopup="true" aria-expanded="false" aria-label="Account" title="' + esc(account.email) + '">' + avatar(account.person_id) + '</button><div class="amenu" hidden></div></div>' : '') + '</div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
     const meSel = document.querySelector('#me'); if (meSel) meSel.onchange = (e) => setMe(e.target.value);
-    const so = document.querySelector('#signout'); if (so) so.onclick = signOut;
+    bindSignOut(document);
+    bindAcctMenu();
     const dr = document.querySelector('#drole'); if (dr) dr.onchange = () => { try { localStorage.setItem(LS + '_demorole', dr.value); } catch {} render(); bell(); };
     bindSearch();
     bindBell();
@@ -1061,7 +1064,80 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   }
 
   const ROLE_LABEL = { admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' };
-  async function signOut() { try { await sb.auth.signOut(); } catch {} location.hash = ''; location.reload(); }
+  // Sign out of this browser only (scope 'local'): no server round trip that can fail or hang.
+  // The default 'global' scope calls the server first and keeps the stored session when that call
+  // errors, so the page reloaded straight back in. Stored tokens are also cleared by hand as a backstop.
+  let signingOut = false;
+  async function signOut() {
+    if (signingOut) return; signingOut = true;
+    document.querySelectorAll('[data-signout]').forEach((b) => { b.disabled = true; const s = b.querySelector('span') || b; s.textContent = tr('Signing out…', '로그아웃 중…'); });
+    try { if (sb) await Promise.race([sb.auth.signOut({ scope: 'local' }), new Promise((r) => setTimeout(r, 2500))]); } catch {}
+    try { [localStorage, sessionStorage].forEach((st) => Object.keys(st).filter((k) => /^sb-.+-auth-token/.test(k) || k.startsWith('supabase.auth')).forEach((k) => st.removeItem(k))); } catch {}
+    location.replace(location.origin + location.pathname);
+  }
+  function bindSignOut(root) { root.querySelectorAll('[data-signout]').forEach((b) => (b.onclick = signOut)); }
+  function closeAcct() { const m = document.querySelector('.amenu'); if (m) m.hidden = true; const b = document.querySelector('#acctbtn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  function bindAcctMenu() {
+    const b = document.querySelector('#acctbtn'); const m = document.querySelector('.amenu'); if (!b || !m) return;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      if (!m.hidden) return closeAcct();
+      m.innerHTML = '<header>' + avatar(account.person_id) + '<div><b>' + esc(personName(account.person_id)) + '</b><span>' + esc(account.email) + '</span><small>' + esc(tr(ROLE_LABEL[account.role] || account.role, ROLE_KO[account.role])) + '</small></div></header>' +
+        '<a href="#settings" data-go>' + icon('settings', 16) + '<span>Settings</span></a>' +
+        '<button type="button" data-email>' + icon('mail', 16) + '<span>Change sign-in email</span></button>' +
+        '<button type="button" class="out" data-signout>' + icon('logout', 16) + '<span>Sign out</span></button>';
+      m.hidden = false; b.setAttribute('aria-expanded', 'true');
+      m.querySelector('[data-go]').onclick = closeAcct;
+      m.querySelector('[data-email]').onclick = () => { closeAcct(); changeEmail(); };
+      bindSignOut(m);
+    };
+    document.addEventListener('click', (e) => { if (!e.target.closest('.acctw')) closeAcct(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAcct(); });
+  }
+  const ROLE_KO = { admin: '관리자', member: '멤버', viewer: '보기 전용' };
+  /** Switch the email this person signs in with. Access is the members allowlist, so the new
+      address must be on it first: admins add it themselves, members ask the admins. */
+  function changeEmail() {
+    if (!account) return;
+    const admin = isAdmin();
+    const ui0 = modal({
+      title: tr('Change sign-in email', '로그인 이메일 변경'),
+      saveLabel: admin ? tr('Add and continue', '추가하고 계속') : tr('Send request', '요청 보내기'),
+      body: '<div class="form"><div class="field full"><label>' + esc(tr('Current email', '현재 이메일')) + '</label><input value="' + esc(account.email) + '" readonly data-no-i18n></div>' +
+        '<div class="field full"><label for="newem">' + esc(tr('New email', '새 이메일')) + '</label><input type="email" name="email" id="newem" required autocomplete="email" data-no-i18n></div>' +
+        '<p class="small muted field full" style="margin:0">' + esc(admin
+          ? tr('The new address gets the same person and role as this one. You then sign out and sign in with it. Your current address keeps working until you remove it in Settings, so a typo cannot lock you out.', '새 주소는 지금과 같은 사람과 권한으로 등록됩니다. 그다음 로그아웃하고 새 주소로 로그인하세요. 현재 주소는 설정에서 지울 때까지 계속 쓸 수 있어 오타가 있어도 잠기지 않습니다.')
+          : tr('Admins decide who can sign in. This asks them to add the new address for you. When they have, sign out and sign in with it.', '로그인 권한은 관리자가 정합니다. 새 주소를 추가해 달라고 관리자에게 요청합니다. 추가되면 로그아웃하고 새 주소로 로그인하세요.')) + '</p><p class="small" id="emmsg" style="margin:0;color:var(--bad)"></p></div>',
+      onSave(f) {
+        const email = String(f.querySelector('#newem').value || '').trim().toLowerCase();
+        const msg = f.querySelector('#emmsg');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = tr('Enter a full email address.', '이메일 주소를 정확히 입력하세요.'); return false; }
+        if (email === account.email) { msg.textContent = tr('That is the address you use now.', '지금 쓰는 주소입니다.'); return false; }
+        const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+        (async () => {
+          try {
+            if (admin) {
+              await members.save({ email, person_id: account.person_id, role: account.role, active: true });
+              try { localStorage.setItem(LS + '_email', email); } catch {}
+              f.querySelector('.body').innerHTML = '<p style="margin-top:0">' + esc(tr(email + ' can now sign in as you.', email + ' 주소로 이제 로그인할 수 있습니다.')) + '</p><p class="small muted" style="margin:0">' + esc(tr('Sign out, then sign in with the new address. Afterwards, remove the old one in Settings, Your sign-in.', '로그아웃한 뒤 새 주소로 로그인하세요. 그다음 설정의 내 로그인에서 예전 주소를 지우세요.')) + '</p>';
+              btn.remove();
+              f.querySelectorAll('footer [data-x]').forEach((x) => { x.textContent = tr('Close', '닫기'); });
+              const so = document.createElement('button'); so.type = 'button'; so.className = 'btn primary'; so.setAttribute('data-signout', '');
+              so.innerHTML = icon('logout', 15) + '<span>' + esc(tr('Sign out now', '지금 로그아웃')) + '</span>';
+              f.querySelector('footer').appendChild(so); bindSignOut(f);
+            } else {
+              const list = await members.list();
+              const admins = [...new Set(list.filter((m) => m.role === 'admin' && m.active).map((m) => m.person_id))];
+              admins.forEach((to) => notify(to, { type: 'request', text: personName(me(), true) + tr(' asks to sign in with ' + email + '. Add it under Settings, Sign-in access.', '님이 ' + email + ' 주소로 로그인하게 해 달라고 요청했습니다. 설정의 로그인 권한에서 추가하세요.'), link: { href: 'settings' } }));
+              toast(admins.length ? tr('Request sent to your admins', '관리자에게 요청을 보냈습니다') : tr('No admin found to ask', '요청할 관리자가 없습니다'), admins.length ? '' : 'bad');
+              ui0.close();
+            }
+          } catch (err) { btn.disabled = false; msg.textContent = err.message || String(err); }
+        })();
+        return false;
+      },
+    });
+  }
   function authCard(inner) {
     document.body.innerHTML = '<div style="min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg)"><div class="card" style="width:min(420px,100%);padding:28px"><div class="brand" style="padding:0 0 18px">' + MARK + '<div><b>Huguenot OS</b><small class="muted">위그노 헬스케어 · Team sign in</small></div></div>' + inner + '</div></div>';
   }
@@ -1101,9 +1177,9 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     step1();
   }
   function noAccessScreen(email) {
-    authCard('<h2 style="margin-bottom:8px">No access yet</h2><p>You are signed in as <b>' + esc(email) + '</b>, but this address is not on the Huguenot OS team list.</p><p class="muted small">Ask an admin to add it under Settings, Sign-in access. Then reload this page. If you used the wrong Google account, sign out and choose another.</p><div class="row" style="margin-top:14px"><button class="btn primary" id="rl">Reload</button><button class="btn" id="so">Sign out</button></div>');
+    authCard('<h2 style="margin-bottom:8px">No access yet</h2><p>You are signed in as <b>' + esc(email) + '</b>, but this address is not on the Huguenot OS team list.</p><p class="muted small">Ask an admin to add it under Settings, Sign-in access. Then reload this page. If you used the wrong Google account, sign out and choose another.</p><div class="row" style="margin-top:14px"><button class="btn primary" id="rl">Reload</button><button class="btn" data-signout>Sign out</button></div>');
     document.querySelector('#rl').onclick = () => location.reload();
-    document.querySelector('#so').onclick = signOut;
+    bindSignOut(document);
   }
 
   // Team list with sign-in access (admins manage it in Settings).
@@ -1119,7 +1195,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
         const { data } = await sb.auth.getSession();
         if (!data.session) return signInScreen();
         authEmail = String(data.session.user.email || '').toLowerCase();
-        sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+        sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && !signingOut) location.replace(location.origin + location.pathname); });
         const { data: mine, error: mErr } = await sb.from('members').select('email,person_id,role,active').eq('email', authEmail).maybeSingle();
         if (mErr) throw new Error(/members|relation|schema cache/i.test(mErr.message || '') ? 'The database is not set up yet. Run supabase/schema.sql in the Supabase SQL editor, then reload. (' + mErr.message + ')' : mErr.message);
         if (!mine || !mine.active) return noAccessScreen(authEmail);
@@ -1149,6 +1225,6 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     document.dispatchEvent(new CustomEvent('hhos:ready'));
   }
 
-  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, teams, signOut, loadSample, clearAll, clearCollections, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
+  window.HHOS = { register, store, ui, people, person, me, modules, members, get account() { return account; }, isAdmin, notifs, teams, signOut, changeEmail, loadSample, clearAll, clearCollections, sampleCollections, refresh: render, refreshBanner: banner, get supabase() { return sb; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();
