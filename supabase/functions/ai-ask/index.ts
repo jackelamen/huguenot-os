@@ -1,4 +1,4 @@
-/* Ask the OS. POST { question, history?: [{q, a}], lang: 'ko' | 'en' } from the Ask panel.
+/* Personal assistant (was Ask the OS). POST { question, history?: [{q, a}], lang: 'ko' | 'en' } from the Ask panel.
    Any signed-in member (viewers too: it only reads). Records are read with the asker's own sign-in,
    so row-level security decides what the model sees; only the ai_runs usage row is written with the
    server key. Deploy with verify_jwt off (the function checks the session itself). */
@@ -36,7 +36,16 @@ Deno.serve(async (req) => {
       }
     };
     const history = Array.isArray(body.history) ? body.history.slice(-3).map((h: any) => ({ q: String(h && h.q || '').slice(0, 500), a: String(h && h.a || '').slice(0, 1200) })) : [];
-    const out = await ask({ db, chat, load, asker: { id: me.person_id, isAdmin: me.isAdmin }, question: String(body.question || ''), history, lang: body.lang === 'en' ? 'en' : 'ko' });
+    // The asker's own assistant soul and memory (table assistant_notes, private to them under RLS).
+    // Before the v2.3 SQL is run the table is missing: the assistant then uses its defaults.
+    const loadPrivate = async () => {
+      const { data, error } = await asUser.from('assistant_notes').select('kind,data,created_at').eq('person_id', me.person_id);
+      if (error) return {};
+      const rows = data || [];
+      const soul = rows.find((r: any) => r.kind === 'soul');
+      return { soul: soul ? soul.data : null, memories: rows.filter((r: any) => r.kind === 'memory').map((r: any) => ({ text: r.data && r.data.text, at: r.created_at })) };
+    };
+    const out = await ask({ db, chat, load, loadPrivate, asker: { id: me.person_id, isAdmin: me.isAdmin }, question: String(body.question || ''), history, lang: body.lang === 'en' ? 'en' : 'ko' });
     return json(out);
   } catch (e) {
     if (e instanceof AiError) return json({ error: e.message, code: e.code }, e.status);

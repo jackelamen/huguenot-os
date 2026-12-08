@@ -85,3 +85,14 @@ The **Ask** button in the top bar opens a panel where anyone signed in asks a qu
 - Limits: 60 questions per person per day; the monthly AI budget applies. Switch: Settings > AI > Ask the OS. When AI is off, the budget is used up, or in demo mode, the panel falls back to plain word matches with no AI.
 - No database change is needed. Deploy: `ai-ask/index.ts` plus `_shared/{db,llm,pipeline,core,ask_run}.ts`, `_shared/ask.js`, `_prompts/{ask,meeting_extract}.ts`.
 - Tests: `node --experimental-strip-types qa/ask.test.mjs`.
+
+## v2.3: a personal assistant for each person
+
+Ask the OS is now each person's own assistant (same panel, same `ai-ask` function, Haiku, 60 messages a day, monthly cap).
+
+- **Soul**: name, what it calls you, tone, answer language, personality, working style, values. Edited in Settings > My assistant (`#assistant`). Blank fields use a per-person default (Korean or English text, name 아리 / Ari).
+- **Memory**: facts and preferences the person chose to save. The assistant proposes a memory; it is saved only when the person confirms. Visible, editable and deletable on the same page.
+- **Privacy**: both live in `public.assistant_notes`, readable only by their owner under RLS, admins included. The function reads them with the asker's own sign-in. They are not written to `ai_runs`.
+- **Actions**: the model proposes (task, reminder, task change, CRM note, memory, its own settings). The panel shows each as a card; confirming writes it with `store.put` in the browser, so `blockedReason` and `records_guard` apply and the usual notifications go out.
+- **Setup**: run `supabase/migrations/2026-12-09-assistant.sql` once in the SQL editor. Until then the assistant uses its defaults and the settings page says the SQL is missing.
+- Code: `supabase/functions/_shared/assistant.js` (defaults, checks, proposal schema), `modules/assistant.js` (data, confirm, settings page), `modules/ask.js` (panel). Tests: `node --experimental-strip-types qa/assistant.test.mjs`.

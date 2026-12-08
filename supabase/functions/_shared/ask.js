@@ -16,6 +16,8 @@
      cannot see.
    - AI collections, notifications and sign-in data are never offered to the model. */
 
+import { PROPOSAL_SCHEMA } from './assistant.js';
+
 // ---------------------------------------------------------------- what the model may read
 /** title: field (or function) for the record's name. people: fields that hold person ids.
     date: the field date filters and sorting use. open: what "still open" means. text: long fields. */
@@ -178,13 +180,14 @@ export const TOOLS = [
   },
   {
     name: 'answer',
-    description: 'Give the final answer. Call this exactly once, last. Put [1], [2] in the text right after each fact, where n is the position of the record in sources.',
+    description: 'Give the final answer, and any actions to offer. Call this exactly once, last. Put [1], [2] in the text right after each fact, where n is the position of the record in sources.',
     input_schema: {
       type: 'object', additionalProperties: false, required: ['text', 'sources', 'found'],
       properties: {
         text: { type: 'string', description: 'The answer in the asker\'s language. Short: one to three sentences, or a few "- " lines for lists.' },
         sources: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['collection', 'id'], properties: { collection: { type: 'string' }, id: { type: 'string' } } }, description: 'The records the answer rests on, in the order of their [n] markers. Only records returned by search, list or get.' },
         found: { type: 'boolean', description: 'false when the records do not answer the question.' },
+        proposals: PROPOSAL_SCHEMA,
       },
     },
   },
@@ -289,5 +292,5 @@ export function askContext(o) {
   const me = (o.people || []).find((p) => p.id === o.asker) || { id: o.asker, name: o.asker };
   const roster = (o.people || []).map((p) => `- ${p.id}: ${p.name}${p.ko ? ' / ' + p.ko : ''}${p.role ? ' (' + p.role + ')' : ''}`).join('\n');
   const hist = (o.history || []).slice(-3).map((h) => `Q: ${clip(h.q, 300)}\nA: ${clip(h.a, 600)}`).join('\n\n');
-  return `<today>${day} (${wd.en}, ${wd.ko}), Korea time</today>\n<asker>${me.id}: ${me.name}${me.ko ? ' / ' + me.ko : ''}${o.isAdmin ? ' (admin)' : ''}</asker>\n<answer_language>${o.lang === 'en' ? 'English' : 'Korean'}</answer_language>\n<team>\n${roster}\n</team>${hist ? `\n<earlier_in_this_conversation>\n${hist}\n</earlier_in_this_conversation>` : ''}\n<question>\n${clip(o.question, 1000)}\n</question>`;
+  return `${o.persona ? o.persona + '\n' : ''}<today>${day} (${wd.en}, ${wd.ko}), Korea time</today>\n<asker>${me.id}: ${me.name}${me.ko ? ' / ' + me.ko : ''}${o.isAdmin ? ' (admin)' : ''}</asker>\n<answer_language>${o.lang === 'en' ? 'English' : 'Korean'}</answer_language>\n<team>\n${roster}\n</team>${hist ? `\n<earlier_in_this_conversation>\n${hist}\n</earlier_in_this_conversation>` : ''}\n<message>\n${clip(o.question, 1000)}\n</message>`;
 }

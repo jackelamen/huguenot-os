@@ -1,4 +1,7 @@
-/* Huguenot OS · Ask the OS (v2.2). A panel opened from the "Ask" button in the top bar.
+/* Huguenot OS · Ask the OS (v2.2), now each person's own assistant (v2.3, modules/assistant.js).
+   A panel opened from the "Ask" button in the top bar. The assistant has the name and voice the person
+   gave it and can propose actions (task, reminder, task change, CRM note, memory, its own settings),
+   shown as cards here; nothing is saved until the person confirms a card.
    The question goes to the edge function ai-ask, which reads records with the asker's own sign-in
    (row-level security decides what it can see) and answers with numbered links to those records.
    Nothing is written except the usage row (ai_runs). Questions and answers stay in this browser tab
@@ -19,10 +22,12 @@
   const KEY = () => 'hhos_ask_' + (H().me() || 'anon');
   const EXAMPLES = [
     ['What is overdue for me?', '나에게 기한이 지난 일은?'],
-    ['Which receivables are overdue, and how much in total?', '연체된 미수금은 어디이고 총액은 얼마인가요?'],
+    ['Remind me on Friday to follow up on open receivables', '금요일에 미수금 확인하라고 알려 줘'],
     ['Who is away next week?', '다음 주에 부재인 사람은?'],
-    ['What did we decide in the last management meeting?', '지난 경영 회의에서 무엇을 결정했나요?'],
+    ['Remember that I prefer short bullet lists', '나는 짧은 목록 형식을 좋아한다고 기억해 줘'],
   ];
+  const A = () => window.HHOS_ASSISTANT;
+  const aName = () => (A() ? A().soul().name : tr('Ask the OS', 'OS에 질문'));
   let M = null; let loading = null;
   function tools() {
     if (M) return Promise.resolve(M);
@@ -42,7 +47,23 @@
 .ask-scrim{position:fixed;inset:0;background:rgba(12,14,19,.28);z-index:60}
 .ask-pane{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--bg);z-index:61;display:flex;flex-direction:column;box-shadow:var(--shadow);border-left:1px solid var(--line)}
 .ask-top{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
-.ask-top h2{margin:0;font-size:16px;display:flex;align-items:center;gap:8px;margin-right:auto}
+.ask-top h2{margin:0;font-size:16px;display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.ask-top h2 small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:1px}
+.ask-top h2 .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ask-props{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.ask-prop{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.ask-prop .h{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;color:var(--violet);text-transform:none;letter-spacing:.01em}
+.ask-prop .h svg{flex:none}
+.ask-prop .ti{font-weight:650;font-size:14px;margin-top:3px;overflow-wrap:anywhere}
+.ask-prop .li{font-size:13px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ask-prop .why{font-size:12.5px;color:var(--muted);font-style:italic;margin-top:4px}
+.ask-prop .bt{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.ask-prop.done{background:var(--panel);border-style:dashed}
+.ask-prop .res{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600}
+.ask-prop .res.ok{color:var(--good)}
+.ask-prop .res.no{color:var(--muted);font-weight:500}
+.ask-prop .res.bad{color:var(--bad)}
+.ask-prop .res button{all:unset;cursor:pointer;color:var(--sky);font-weight:600;margin-left:4px}
 .ask-mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--violet);color:#fff;flex:none}
 .ask-body{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
 .ask-lead{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5}
@@ -53,6 +74,7 @@
 .ask-a{background:var(--panel);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:12px 14px;box-shadow:var(--lift);font-size:14px;line-height:1.55}
 .ask-a .ask-txt{white-space:pre-wrap;overflow-wrap:anywhere}
 .ask-a .ask-txt+.ask-src{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.ask-a .ask-src+.ask-props{margin-top:12px}
 .ask-a .ask-ref{all:unset;cursor:pointer;display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 3px;margin:0 1px;border-radius:5px;background:var(--violet-soft);color:var(--violet);font-size:11px;font-weight:700;vertical-align:2px;font-variant-numeric:tabular-nums}
 .ask-a .ask-ref:hover,.ask-a .ask-ref:focus-visible{background:var(--violet);color:#fff}
 .ask-a.miss{border-style:dashed}
@@ -90,14 +112,34 @@
     }).join('');
     const src = (a.sources || []).length ? `<div class="ask-src"><h4>${e(a.plain ? tr('Matching records', '일치하는 기록') : tr('Based on', '근거 기록'))}</h4>${a.sources.map((s, i) => `<button data-a="${idx}" data-s="${i}"><span class="n">${i + 1}</span><span class="t">${e(s.title || s.id)}</span><span class="k">${e(ko() ? s.kindKo : s.kind)}</span></button>`).join('')}</div>` : '';
     const note = a.error ? `<div class="ask-note ask-err">${e(a.error)}</div>` : a.plain ? `<div class="ask-note">${e(a.plainWhy)}</div>` : '';
-    return `<div class="ask-a${a.found === false || a.error ? ' miss' : ''}">${a.text ? `<div class="ask-txt">${refs}</div>` : ''}${src}${note}</div>`;
+    const props = (a.proposals || []).length && A() ? `<div class="ask-props">${a.proposals.map((p, j) => propHtml(p, idx, j)).join('')}</div>` : '';
+    return `<div class="ask-a${(a.found === false && !props) || a.error ? ' miss' : ''}">${a.text ? `<div class="ask-txt">${refs}</div>` : ''}${src}${props}${note}</div>`;
+  }
+  function propHtml(p, idx, j) {
+    const d = A().describe(p); const st = p.state || '';
+    const res = st === 'done' ? `<div class="res ok">${U().icon('check', 14)}<span>${e(p.msg || tr('Done', '완료'))}</span>${p.link ? `<button data-open="${idx}:${j}">${e(tr('Open', '열기'))}</button>` : ''}</div>`
+      : st === 'no' ? `<div class="res no">${e(tr('Dismissed', '건너뜀'))}</div>`
+      : st === 'bad' ? `<div class="res bad">${e(p.msg || tr('Could not save this.', '저장하지 못했습니다.'))}</div>` : '';
+    return `<div class="ask-prop${st ? ' done' : ''}"><div class="h">${U().icon(d.icon, 13)}<span>${e(d.label)}</span></div>${d.title ? `<div class="ti">${e(d.title)}</div>` : ''}${d.lines.map((l) => `<div class="li">${e(l)}</div>`).join('')}${p.why && !st ? `<div class="why">${e(p.why)}</div>` : ''}${st ? res : `<div class="bt"><button class="btn sm primary" data-go="${idx}:${j}">${e(d.go)}</button><button class="btn sm ghost" data-no="${idx}:${j}">${e(tr('Not now', '나중에'))}</button></div>`}</div>`;
+  }
+  async function decide(key, yes) {
+    const [i, j] = key.split(':').map(Number); const t = thread(); const p = t[i] && t[i].proposals && t[i].proposals[j];
+    if (!p || p.state) return;
+    if (!yes) { p.state = 'no'; save(t); draw(); return; }
+    p.state = 'busy'; save(t);
+    let r; try { r = await A().apply(p); } catch (err) { console.error('assistant apply', err); r = { ok: false }; }
+    const now = thread(); const q = now[i] && now[i].proposals && now[i].proposals[j]; if (!q) return;
+    Object.assign(q, { state: r.ok ? 'done' : 'bad', msg: r.msg || '', link: r.link || null }); save(now); draw();
   }
   function draw() {
     const pane = document.querySelector('.ask-pane'); if (!pane) return;
     const body = pane.querySelector('.ask-body'); const t = thread();
-    body.innerHTML = (t.length ? '' : `<p class="ask-lead">${e(tr('Ask about tasks, projects, meetings, customers, invoices, time off or roles. Answers come only from records you can open, and every answer links to them.', '할 일, 프로젝트, 회의, 거래처, 계산서, 휴가, 역할에 대해 물어보세요. 답은 내가 열어볼 수 있는 기록에서만 나오고, 모든 답에 근거 기록이 연결됩니다.'))}</p><div class="ask-ex">${EXAMPLES.map(([en, k]) => `<button data-ex="${e(ko() ? k : en)}">${e(ko() ? k : en)}</button>`).join('')}</div>`) +
+    body.innerHTML = (t.length ? '' : `<p class="ask-lead">${e(tr('Ask about your work, or tell me what to do. I read only what you can open and link every answer to its records. I can draft tasks, reminders and CRM notes, and remember what you ask me to; nothing is saved until you confirm.', '업무에 대해 묻거나 할 일을 맡겨 주세요. 내가 열 수 있는 기록만 읽고, 모든 답에 근거 기록을 연결합니다. 할 일, 알림, CRM 기록을 초안으로 만들고, 기억해 달라는 것을 기억합니다. 확인하기 전에는 아무것도 저장하지 않습니다.'))}</p><div class="ask-ex">${EXAMPLES.map(([en, k]) => `<button data-ex="${e(ko() ? k : en)}">${e(ko() ? k : en)}</button>`).join('')}</div>`) +
       t.map((x, i) => `<div class="ask-q">${e(x.q)}</div>${x.pending ? `<div class="ask-wait"><i></i>${e(tr('Looking through the records…', '기록을 살펴보는 중…'))}</div>` : answerHtml(x, i)}`).join('');
     body.querySelectorAll('[data-ex]').forEach((b) => (b.onclick = () => send(b.dataset.ex)));
+    body.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => decide(b.dataset.go, true)));
+    body.querySelectorAll('[data-no]').forEach((b) => (b.onclick = () => decide(b.dataset.no, false)));
+    body.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { const [i, j] = b.dataset.open.split(':').map(Number); const p = t[i].proposals[j]; if (p && p.link) { if (p.link.href || p.link.coll === 'tasks') close(); if (p.link.coll === 'tasks') U().openLink(p.link); else U().go(p.link.href); } }));
     body.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { const s = (t[+b.dataset.a].sources || [])[+b.dataset.s]; if (s) { if (s.href || s.coll === 'tasks') close(); U().openLink(s); } }));
     pane.querySelector('[data-clear]').hidden = !t.length;
     body.scrollTop = body.scrollHeight;
@@ -127,7 +169,7 @@
           const code = body && body.code;
           if (code === 'ai_off' || code === 'feature_off' || code === 'budget') res = await plain(q, body.error);
           else res = { error: (body && body.error) || tr('The question could not be answered. Try again.', '질문에 답하지 못했습니다. 다시 시도하세요.') };
-        } else res = { text: data.text, sources: data.sources || [], found: data.found };
+        } else res = { text: data.text, sources: data.sources || [], found: data.found, proposals: data.proposals || [] };
       }
     } catch (err) {
       console.error('ask', err);
@@ -146,10 +188,12 @@
     if (!document.querySelector('.ask-pane')) {
       lastFocus = document.activeElement;
       const scrim = document.createElement('div'); scrim.className = 'ask-scrim'; scrim.onclick = close;
-      const pane = document.createElement('aside'); pane.className = 'ask-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-modal', 'true'); pane.setAttribute('aria-label', tr('Ask the OS', 'OS에 질문'));
-      pane.innerHTML = `<div class="ask-top"><h2><span class="ask-mark">${U().icon('spark', 15)}</span>${e(tr('Ask the OS', 'OS에 질문'))}</h2><button class="btn ghost sm" data-clear hidden>${e(tr('Clear', '지우기'))}</button><button class="btn ghost icon" data-close aria-label="${e(tr('Close', '닫기'))}">${U().icon('x', 18)}</button></div><div class="ask-body" aria-live="polite"></div><form class="ask-foot"><textarea rows="1" maxlength="1000" placeholder="${e(tr('Ask a question…', '질문을 입력하세요…'))}" aria-label="${e(tr('Your question', '질문'))}"></textarea><button class="btn primary" type="submit">${e(tr('Ask', '질문'))}</button></form>`;
+      const pane = document.createElement('aside'); pane.className = 'ask-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-modal', 'true'); pane.setAttribute('aria-label', aName());
+      pane.innerHTML = `<div class="ask-top"><h2>${A() ? A().mono(30) : `<span class="ask-mark">${U().icon('spark', 15)}</span>`}<span style="min-width:0"><span class="nm" data-name>${e(aName())}</span><small>${e(tr('Your assistant · private to you', '나의 비서 · 나만 볼 수 있음'))}</small></span></h2><button class="btn ghost sm" data-clear hidden>${e(tr('Clear', '지우기'))}</button><a class="btn ghost icon" href="#assistant" data-setup aria-label="${e(tr('Assistant settings', '비서 설정'))}" title="${e(tr('Assistant settings', '비서 설정'))}">${U().icon('settings', 17)}</a><button class="btn ghost icon" data-close aria-label="${e(tr('Close', '닫기'))}">${U().icon('x', 18)}</button></div><div class="ask-body" aria-live="polite"></div><form class="ask-foot"><textarea rows="1" maxlength="1000" placeholder="${e(tr('Ask or tell ' + aName() + '…', aName() + '에게 묻거나 맡기기…'))}" aria-label="${e(tr('Your message', '메시지'))}"></textarea><button class="btn primary" type="submit">${e(tr('Send', '보내기'))}</button></form>`;
       document.body.append(scrim, pane);
       pane.querySelector('[data-close]').onclick = close;
+      pane.querySelector('[data-setup]').onclick = () => close();
+      if (A()) A().load().then(() => { const n = pane.querySelector('[data-name]'); if (n) n.textContent = aName(); const m = pane.querySelector('.asst-mono'); if (m) m.outerHTML = A().mono(30); pane.setAttribute('aria-label', aName()); });
       pane.querySelector('[data-clear]').onclick = () => { save([]); draw(); pane.querySelector('textarea').focus(); };
       const ta = pane.querySelector('textarea'); const form = pane.querySelector('form');
       const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; };

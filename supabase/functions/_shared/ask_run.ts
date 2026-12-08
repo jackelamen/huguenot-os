@@ -8,6 +8,8 @@ import { budgetState, monthStartIso, peopleOf, spendOf, kst, type Row } from './
 import { AiError, budgetAlert, loadSettings, uid, type Db } from './pipeline.ts';
 // @ts-ignore: plain JavaScript module shared with the browser
 import * as A from './ask.js';
+// @ts-ignore: plain JavaScript module shared with the browser
+import * as P from './assistant.js';
 import { SYSTEM, userMessage, VERSION } from '../_prompts/ask.ts';
 
 /** One model turn. Messages and content blocks are passed through unchanged (thinking blocks included). */
@@ -30,8 +32,10 @@ export type AskIn = {
   db: Db; chat: ChatFn; load: (coll: string) => Promise<Row[]>;
   asker: { id: string; isAdmin: boolean };
   question: string; history?: { q: string; a: string }[]; lang: 'ko' | 'en'; now?: Date;
+  /** The asker's own assistant (soul and memory), read with their sign-in. Missing = defaults. */
+  loadPrivate?: () => Promise<{ soul?: any; memories?: { text: string; at?: string }[] }>;
 };
-export type AskOut = { text: string; sources: any[]; found: boolean; rounds: number; costUsd: number; runId: string };
+export type AskOut = { text: string; sources: any[]; found: boolean; proposals: any[]; assistant: { name: string }; rounds: number; costUsd: number; runId: string };
 
 export async function ask(o: AskIn): Promise<AskOut> {
   const now = o.now || new Date();
@@ -59,8 +63,15 @@ export async function ask(o: AskIn): Promise<AskOut> {
   const seen = new Map();
   const ctx = { load, names, seen, today: day };
 
+  const priv = o.loadPrivate ? await o.loadPrivate().catch(() => ({})) : {};
+  const memories = Array.isArray((priv as any).memories) ? (priv as any).memories : [];
+  const mePerson = people.find((p: any) => p.id === o.asker.id) || { id: o.asker.id };
+  const lang = P.answerLang((priv as any).soul, o.lang);
+  const soul = P.soulFor((priv as any).soul, mePerson, lang);
+  const persona = P.personaBlock({ soul, memories });
+
   const model = s.model || 'claude-haiku-5-5';
-  const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, history: o.history, question, lang: o.lang })) }];
+  const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, history: o.history, question, lang, persona })) }];
   const runId = 'run_' + uid();
   const run: Row = { id: runId, at: now.toISOString(), kind: 'ask', trigger: 'button', actor: o.asker.id, lang: o.lang, promptVersion: VERSION, model, ok: false, rounds: 0, tools: [] as string[], inputTokens: 0, outputTokens: 0, costUsd: 0 };
   const t0 = Date.now();
@@ -94,10 +105,11 @@ export async function ask(o: AskIn): Promise<AskOut> {
     if (!final) throw new AiError('no_answer', 'The AI could not finish an answer. Try asking more simply.', 502);
     const out = A.cleanAnswer(final, seen);
     if (!out.text) throw new AiError('no_answer', 'The AI returned an empty answer. Try again.', 502);
-    Object.assign(run, { ok: true, found: out.found, sources: out.sources.length, dropped: out.dropped, ms: Date.now() - t0 });
+    const proposals = P.cleanProposals(final.proposals, { names, seen, asker: o.asker.id, today: day, memories });
+    Object.assign(run, { ok: true, found: out.found, sources: out.sources.length, dropped: out.dropped, proposals: proposals.map((p: any) => p.kind), memories: memories.length, ms: Date.now() - t0 });
     await o.db.put('ai_runs', run);
     await budgetAlert(o.db, s, spendBefore + run.costUsd, now);
-    return { text: out.text, sources: out.sources, found: out.found, rounds: run.rounds, costUsd: run.costUsd, runId };
+    return { text: out.text, sources: out.sources, found: out.found, proposals, assistant: { name: soul.name }, rounds: run.rounds, costUsd: run.costUsd, runId };
   } catch (e: any) {
     Object.assign(run, { error: String(e && e.message || e).slice(0, 300), code: e && e.code || 'error', ms: Date.now() - t0 });
     await o.db.put('ai_runs', run).catch(() => {});
