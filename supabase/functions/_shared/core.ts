@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   intakeDrive: true, // shared Drive folder 회의록 수신함
   insights: true, // OS Insights: plain rules, no AI and no cost (supabase/functions/_shared/insights.js)
   briefing: true, // morning briefing at 07:50 KST, ranked and written by AI
+  ask: true, // Ask the OS: read-only questions under the asker's own sign-in (ai-ask)
   monthlyBudgetUsd: 10,
   model: DEFAULT_MODEL,
   inboxAddress: 'huguenothealthcare+notes@gmail.com',

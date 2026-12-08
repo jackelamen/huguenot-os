@@ -57,3 +57,25 @@ export async function llm(o: LlmIn): Promise<LlmOut> {
   try { data = JSON.parse(text); } catch { throw new LlmError('bad_json', 'The model returned text that is not JSON.', usage); }
   return { data, model, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUsd: costUsd(model, usage.inputTokens, usage.outputTokens), ms: Date.now() - t0 };
 }
+
+/** One turn of a tool conversation (Ask the OS). Low effort keeps it cheap; the fixed system prompt
+    and tools are cached automatically. Returns the message as is, so thinking blocks go back unchanged. */
+export async function chat(o: { system: string; tools: any[]; messages: any[]; model?: string; maxTokens?: number }) {
+  const model = o.model || DEFAULT_MODEL;
+  try {
+    return await anthropic().messages.create({
+      model,
+      max_tokens: o.maxTokens || 4000,
+      system: o.system,
+      tools: o.tools,
+      tool_choice: { type: 'auto' },
+      messages: o.messages,
+      cache_control: { type: 'ephemeral' },
+      output_config: { effort: 'low' },
+    } as any) as Anthropic.Message;
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) throw new LlmError('rate_limited', 'The AI service is busy. Try again in a minute.');
+    if (e instanceof Anthropic.APIError) throw new LlmError('api', `AI service error ${e.status ?? ''}: ${e.message}`.trim());
+    throw e;
+  }
+}

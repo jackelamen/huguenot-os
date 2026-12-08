@@ -73,3 +73,15 @@ Granola (free plan): at the end of a meeting, Share > Send via email > huguenoth
 - Test: Home > Me > "Make my briefing now", Inbox > Needs attention > Check now, Settings > AI for the rule switches and thresholds.
 - Collections: `insights`, `ai_briefings` (the person it is for reads and rates it). Rules live in `supabase/functions/_shared/insights.js`, shared with the browser and `qa/insights.test.mjs`.
 - Gotcha: inside `ai_cron_ok`, name vault columns with an alias; a bare `secret` matches the encrypted column.
+
+## v2.2: Ask the OS
+
+The **Ask** button in the top bar opens a panel where anyone signed in asks a question in Korean or English.
+
+- Edge function `ai-ask` (verify_jwt off; it checks the session itself). It reads records with the asker's own sign-in, so the same row-level security as the app applies: nobody gets an answer built from records they could not open. AI collections, notifications and sign-in data are never offered to the model.
+- Read only. The model has four tools (`search`, `list`, `get`, `answer`, in `supabase/functions/_shared/ask.js`). Nothing is created or changed.
+- Every answer carries numbered links to its records. A source the model names but did not read in that question is dropped with its marker.
+- Cost: Haiku at low effort, at most 7 model turns per question, usually 2 or 3 (well under $0.01). Each question writes one `ai_runs` row (tokens, cost, steps, number of sources). The question and answer are not stored anywhere on the server; the panel keeps them in the browser tab only.
+- Limits: 60 questions per person per day; the monthly AI budget applies. Switch: Settings > AI > Ask the OS. When AI is off, the budget is used up, or in demo mode, the panel falls back to plain word matches with no AI.
+- No database change is needed. Deploy: `ai-ask/index.ts` plus `_shared/{db,llm,pipeline,core,ask_run}.ts`, `_shared/ask.js`, `_prompts/{ask,meeting_extract}.ts`.
+- Tests: `node --experimental-strip-types qa/ask.test.mjs`.
