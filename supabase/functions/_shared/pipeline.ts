@@ -21,6 +21,7 @@ export class AiError extends Error {
   code: string; status: number;
   constructor(code: string, message: string, status = 400) { super(message); this.code = code; this.status = status; }
 }
+const count = (v: unknown) => (Array.isArray(v) ? v.length : -1);
 export const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
 export async function loadSettings(db: Db): Promise<Settings> { return settingsOf(await db.get('ai_settings', 'main')); }
@@ -81,7 +82,8 @@ export async function extractMeeting(o: ExtractIn): Promise<ExtractOut> {
     runId, model: res.model, promptVersion: VERSION, at, createdBy: 'ai',
   }));
   for (const x of suggestions) await db.put('ai_suggestions', x);
-  await db.put('ai_runs', Object.assign(run, { ok: true, model: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, costUsd: res.costUsd, ms: res.ms, created: suggestions.length, dropped, repeats: drafts.length - fresh.length }));
+  await db.put('ai_runs', Object.assign(run, { ok: true, model: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, costUsd: res.costUsd, ms: res.ms, created: suggestions.length, dropped, repeats: drafts.length - fresh.length,
+    returned: { actions: count(res.data?.actions), decisions: count(res.data?.decisions), crm: count(res.data?.crm) } }));
 
   // The owner hears once per import, not once per item. A person who pressed the button is looking at the result already.
   if ((o.trigger === 'email' || o.trigger === 'drive') && to) {
