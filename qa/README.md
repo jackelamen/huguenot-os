@@ -8,3 +8,7 @@ The OS is Korean by default. These scripts find English that still shows in Kore
 - In the browser, in Korean mode: `HHOS_I18N.missing()` lists English text that had no translation on the pages you visited.
 
 Add a translation to the `KO` table in `app/i18n.js`, or a pattern to `PATTERNS` for text with numbers or names in it.
+
+# Tutorials
+
+- `node qa/tutorials-run.js admin en` (or `member ko`, with `W=390 H=844` for a phone): plays the CRM, Projects and Goals tutorials step by step and prints STORE UNCHANGED when practice mode left no data behind.
