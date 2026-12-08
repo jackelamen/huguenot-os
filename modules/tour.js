@@ -299,6 +299,8 @@
   const CSS = `
   .tour-block{position:fixed;inset:0;z-index:150;background:transparent}
   .tour-block.dim{background:rgba(14,23,28,.55)}
+  .tour-nav{position:fixed;z-index:151;pointer-events:none;background:var(--side);border-radius:10px;box-shadow:0 0 0 2px var(--side-mark),0 0 18px 2px rgba(111,140,255,.45)}
+  .tour-nav .nav{padding:0;overflow:visible}.tour-nav .nav a{background:var(--side-2);color:var(--side-on)}.tour-nav .nav a svg{color:var(--side-on)}
   .tour-spot{position:fixed;z-index:151;border-radius:10px;pointer-events:none;box-shadow:0 0 0 2px var(--sky),0 0 0 9999px rgba(14,23,28,.55);transition:top .2s,left .2s,width .2s,height .2s}
   .tour-card{position:fixed;z-index:152;word-break:keep-all;overflow-wrap:anywhere;width:min(380px,calc(100vw - 24px));background:var(--panel);color:var(--ink);border-radius:var(--radius);box-shadow:var(--shadow),0 0 0 1px var(--line);padding:18px 20px 16px;font-size:14px;line-height:1.55}
   .tour-card .tour-ch{padding-right:26px;display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:6px}
@@ -414,8 +416,9 @@
       const spot = document.createElement('div'); spot.className = 'tour-spot';
       const card = document.createElement('div'); card.className = 'tour-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'tour-h'); card.dataset.noI18n = '';
       block.addEventListener('click', (e) => e.stopPropagation());
-      document.body.append(block, spot, card);
-      els = { block, spot, card };
+      const glow = document.createElement('div'); glow.className = 'tour-nav'; glow.hidden = true; glow.setAttribute('aria-hidden', 'true');
+      document.body.append(block, spot, glow, card);
+      els = { block, spot, glow, card };
       window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
       document.addEventListener('keydown', onKey, true);
     }
@@ -458,10 +461,32 @@
     const focus = c.querySelector('[data-next],[data-done]'); if (focus) focus.focus({ preventScroll: true });
   }
 
+  // The sidebar item for the page a step is on, so people see where to find it again.
+  function navLinkFor(step) {
+    if (!step || step.side || narrow()) return null;
+    const r = routeOf(step) || curHash(); if (!r) return null;
+    const vis = (a) => a && a.offsetParent !== null && a.getBoundingClientRect().height > 0;
+    const exact = document.querySelector('.side .nav a[href="#' + r + '"]');
+    if (vis(exact)) return exact;
+    const top = document.querySelector('.side .nav a[href="#' + r.split('/')[0] + '"]');
+    return vis(top) ? top : null;
+  }
+  function placeGlow() {
+    const g = els && els.glow; if (!g) return;
+    const a = navLinkFor(els.step);
+    if (!a) { g.hidden = true; return; }
+    const nav = a.closest('.nav'); const r0 = a.getBoundingClientRect(), n0 = nav ? nav.getBoundingClientRect() : r0;
+    if (r0.top < n0.top || r0.bottom > n0.bottom) { a.scrollIntoView({ block: 'nearest' }); }
+    const r = a.getBoundingClientRect();
+    g.innerHTML = '<div class="nav"></div>'; const c = a.cloneNode(true); c.removeAttribute('href'); c.classList.remove('on'); g.firstChild.appendChild(c);
+    Object.assign(g.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px' });
+    g.hidden = false;
+  }
   function place() {
     if (!els) return;
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
+      placeGlow();
       const card = els.card; const vw = window.innerWidth, vh = window.innerHeight; const pad = 6, gap = 14, m = 12;
       const cw = card.offsetWidth, ch = card.offsetHeight;
       if (!els.target) { card.style.left = Math.max(m, (vw - cw) / 2) + 'px'; card.style.top = Math.max(m, (vh - ch) / 2) + 'px'; return; }
@@ -498,7 +523,7 @@
   }
 
   function teardown() {
-    if (els) { els.block.remove(); els.spot.remove(); els.card.remove(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); document.removeEventListener('keydown', onKey, true); }
+    if (els) { els.block.remove(); els.spot.remove(); els.glow.remove(); els.card.remove(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); document.removeEventListener('keydown', onKey, true); }
     els = null; openSide(false);
   }
   /** Closed early. The first time, say where to find the tour again. */
