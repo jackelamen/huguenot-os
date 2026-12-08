@@ -16,6 +16,9 @@
   document.documentElement.lang = lang === 'ko' ? 'ko' : 'en';
 
   const KO = {
+    // AI (modules/ai.js writes its own Korean with ui.tr; these keep "AI 제안" from losing "AI" to the bilingual-label rule below)
+    'AI 제안': 'AI 제안', 'AI 사용': 'AI 사용', 'AI 설정': 'AI 설정', 'AI 설정 보기': 'AI 설정 보기', 'AI 예산 소진': 'AI 예산 소진',
+    'AI suggestions': 'AI 제안', 'AI suggestions, usage log, received notes and AI settings (meetings and tasks stay)': 'AI 제안, 사용 기록, 받은 회의록, AI 설정 (회의와 작업은 남음)', 'Import notes': '회의록 가져오기', 'Suggested by AI': 'AI 제안',
     // restructure (8 Dec 2026): Business group, project members and dashboards, company goals, editable roles
     'Business': '사업', 'Dashboard': '대시보드', 'Members': '멤버', 'Feeds company goal': '기여하는 회사 목표', 'Part of': '상위 프로젝트',
     'Nothing: a top-level project': '없음: 최상위 프로젝트', 'part of, company, status, dates, colour': '상위 프로젝트, 회사, 상태, 날짜, 색상',

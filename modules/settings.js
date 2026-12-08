@@ -34,6 +34,7 @@
             </div>
             <p class="small muted" style="margin-bottom:0" data-no-i18n>${I && I.lang === 'ko' ? `누군가 일을 맡기거나, 작업을 요청하거나, 나를 언급하거나, 내 작업에 댓글을 달거나 바꾸면 종 아이콘과 <a href="#inbox">받은 알림</a>${unread ? ` (안 읽음 ${unread})` : ''}에 표시됩니다.` : `Notifications appear in the bell and your <a href="#inbox">Inbox</a>${unread ? ` (${unread} unread)` : ''}: when someone assigns you work, asks you to take a task, mentions you, comments on or changes your work.`}</p></div>
           <div id="tour-card"></div>
+          <div id="ai-card"></div>
           <div class="card"><div class="card-head"><h2>Team</h2>${admin ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
             <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${admin ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
             <div class="set-ppl">${ppl.map((p) => `<div class="set-p ${admin || p.id === meId ? 'click' : ''}" data-p="${e(p.id)}"${admin || p.id === meId ? ' role="button" tabindex="0"' : ''}>${ui.avatar(p.id)}<div><b>${e(p.name)}${p.ko ? ` <span class="muted" style="font-weight:500">${e(p.ko)}</span>` : ''}${p.id === meId ? ` <span class="pill">${e(ui.tr('you', '나'))}</span>` : ''}</b><span>${e(p.role || '')}</span>${p.note ? `<small>${e(p.note)}</small>` : ''}</div></div>`).join('')}</div></div>
@@ -56,6 +57,7 @@
           </div>`;
         const on = (sel, ev, fn) => { const x = el.querySelector(sel); if (x) x[ev] = fn; };
         if (window.HHOS_TOUR) window.HHOS_TOUR.mountSettings(el.querySelector('#tour-card'));
+        if (window.HHOS_AI) window.HHOS_AI.mountSettings(el.querySelector('#ai-card'));
         if (store.mode === 'supabase' && admin) drawMembers();
         el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }));
         on('#editme', 'onclick', () => personModal(HHOS.person(meId) || mine));
@@ -93,6 +95,7 @@
         ['Teams', 'Team names and who is on them (people stay)', (c) => c === 'teams'],
         ['Roles and duties', 'Roles, duties and sign-off table', (c) => /^roles_/.test(c)],
         ['Notifications and activity', 'Everyone’s inbox and the company activity log', (c) => c === 'notifications' || c === 'activity'],
+        ['AI', 'AI suggestions, usage log, received notes and AI settings (meetings and tasks stay)', (c) => /^ai_/.test(c)],
       ];
       function groups() {
         const known = Array.from(new Set(store.collections().concat(Object.keys(HHOS.sampleCollections())).concat(['notifications', 'activity']))).filter((c) => c !== 'people');

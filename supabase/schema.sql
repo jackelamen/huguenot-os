@@ -69,8 +69,13 @@ drop policy if exists "team insert" on public.records;
 drop policy if exists "team update" on public.records;
 drop policy if exists "team delete" on public.records;
 -- Notifications are private to the person they are for (and whoever sent them).
+-- AI suggestions are seen by their reviewer (to) and admins; the AI usage log and the notes intake log by admins.
 create policy "team read"   on public.records for select to authenticated using (
-  public.is_member() and (coll <> 'notifications' or data->>'to' = public.my_person() or data->>'from' = public.my_person()));
+  public.is_member() and case
+    when coll = 'notifications'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
+    when coll = 'ai_suggestions' then data->>'to' = public.my_person() or public.is_admin()
+    when coll in ('ai_runs', 'ai_intake') then public.is_admin()
+    else true end);
 create policy "team insert" on public.records for insert to authenticated with check (public.can_write());
 create policy "team update" on public.records for update to authenticated using (public.can_write()) with check (public.can_write());
 create policy "team delete" on public.records for delete to authenticated using (public.can_write());
@@ -81,7 +86,8 @@ create policy "team delete" on public.records for delete to authenticated using 
 --   assignee, createdBy, author, by, person, personId or attendees) and rows nobody owns.
 --   Anyone may add comments. Giving a task to someone else is a proposal (proposedAssignee)
 --   that only the person asked can accept or decline. Only admins change the team list,
---   company goals (goals) and the roles chart (roles_*).
+--   company goals (goals), the roles chart (roles_*) and AI settings (ai_settings).
+--   AI writes only from the server; a person answers each suggestion (ai_suggestions).
 
 create or replace function public.row_owners(d jsonb) returns text[]
 language sql immutable as $$
@@ -134,6 +140,19 @@ begin
   end if;
   if c like 'roles\_%' then
     raise exception 'Only admins change roles and duties.' using errcode = '42501';
+  end if;
+  -- AI (supabase/functions): only the server adds suggestions, usage and intake rows (it signs in with the
+  -- secret key, so auth.uid() is null and the first line above lets it through). The reviewer a suggestion
+  -- is addressed to (to) may only record their answer; accepting creates the real task as them.
+  if c = 'ai_suggestions' then
+    if tg_op = 'UPDATE' and old.data ->> 'to' = me and new.data ->> 'to' = me
+       and public.changed_keys(old.data, new.data) <@ array['status', 'reviewedBy', 'reviewedAt', 'reason', 'result'] then
+      return new;
+    end if;
+    raise exception 'Only the person an AI suggestion is for can answer it.' using errcode = '42501';
+  end if;
+  if c in ('ai_runs', 'ai_settings', 'ai_intake') then
+    raise exception 'Only admins change AI settings.' using errcode = '42501';
   end if;
 
   if tg_op = 'INSERT' then

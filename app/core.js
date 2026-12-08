@@ -174,8 +174,10 @@
   ];
   function people() { const p = store.list('people'); return p.length ? p.slice().sort((a, b) => (a.order || 0) - (b.order || 0)) : DEFAULT_PEOPLE; }
   function person(id) { return people().find((p) => p.id === id); }
-  function personName(id, short) { const p = person(id); if (!p) return id ? String(id) : 'Unassigned'; if (p.ko && window.HHOS_I18N && window.HHOS_I18N.lang === 'ko') return p.ko; return short ? p.name.split(' ')[0] : p.name + (p.ko ? ' ' + p.ko : ''); }
+  // 'ai' is the system actor behind AI suggestions and imported notes (modules/ai.js, supabase/functions).
+  function personName(id, short) { if (id === 'ai') return 'AI'; const p = person(id); if (!p) return id ? String(id) : 'Unassigned'; if (p.ko && window.HHOS_I18N && window.HHOS_I18N.lang === 'ko') return p.ko; return short ? p.name.split(' ')[0] : p.name + (p.ko ? ' ' + p.ko : ''); }
   function avatar(id, cls) {
+    if (id === 'ai') return '<span class="avatar ai ' + (cls || '') + '" title="AI">' + icon('spark', 13) + '</span>';
     const p = person(id);
     if (!p) return '<span class="avatar ' + (cls || '') + '" style="background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)" title="Unassigned">?</span>';
     const ini = p.ko ? p.ko.slice(0, 1) : p.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
@@ -224,6 +226,8 @@
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    spark: '<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 3v4M17 5h4"/>',
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
   };
   const icon = (name, size) => '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.dot) + '</svg>';
 
@@ -409,9 +413,11 @@
   const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
-  const NO_STAMP = ['notifications', 'activity', 'people', 'teams'];
-  // Company goals and the roles chart are set by admins; everyone reads them.
-  const ADMIN_ONLY = /^(goals|roles_.*)$/;
+  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake'];
+  // Company goals, the roles chart and AI settings are set by admins; everyone reads them.
+  const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake)$/;
+  // AI suggestions (modules/ai.js) come only from the server; the person one is for may record their answer.
+  const AI_REVIEW_KEYS = ['status', 'reviewedBy', 'reviewedAt', 'reason', 'result'];
   function isAdmin() {
     if (account) return account.role === 'admin';
     try { return localStorage.getItem(LS + '_demorole') !== 'member'; } catch { return true; }
@@ -438,6 +444,7 @@
     if (coll === 'activity') return false;
     if (coll === 'people') return row.id === me();
     if (coll === 'teams' || ADMIN_ONLY.test(coll)) return false;
+    if (coll === 'ai_suggestions') return false; // answered with store.put (AI_REVIEW_KEYS), never deleted by members
     return canEdit(row);
   }
   function ownerText(row) {
@@ -457,6 +464,8 @@
     if (coll === 'teams') return 'Only admins change teams.';
     if (coll === 'goals') return 'Only admins change company goals.';
     if (/^roles_/.test(coll)) return 'Only admins change roles and duties.';
+    if (coll === 'ai_suggestions') return old && old.to === me() && next.to === me() && changedKeys(old, next).every((k) => AI_REVIEW_KEYS.includes(k)) ? '' : 'Only the person an AI suggestion is for can answer it.';
+    if (ADMIN_ONLY.test(coll) && /^ai_/.test(coll)) return 'Only admins change AI settings.';
     // A checklist step (tasks.run) goes straight to its owner: the Roles chart already decided who does it (modules/playbooks.js).
     if (!old) return next.assignee && next.assignee !== me() && !(coll === 'tasks' && next.run) ? 'Giving work to someone else needs their acceptance.' : '';
     const ch = changedKeys(old, next);
@@ -585,7 +594,7 @@
     },
     item(n) {
       const t = notifs.pending(n);
-      return '<div class="nitem' + (n.read ? '' : ' unread') + '" data-n="' + esc(n.id) + '" role="button" tabindex="0">' + avatar(n.from) + '<div class="nb"><div class="nt">' + esc(n.text) + '</div><div class="nm">' + esc(timeAgo(n.at)) + (n.answer ? ' · ' + esc(n.answer === 'accepted' ? 'You accepted' : 'You declined') : '') + '</div>' +
+      return '<div class="nitem' + (n.read ? '' : ' unread') + '" data-n="' + esc(n.id) + '" role="button" tabindex="0">' + avatar(n.from) + '<div class="nb"><div class="nt">' + esc(n.textKo && window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? n.textKo : n.text) + '</div><div class="nm">' + esc(timeAgo(n.at)) + (n.answer ? ' · ' + esc(n.answer === 'accepted' ? 'You accepted' : 'You declined') : '') + '</div>' +
         (t ? '<div class="row" style="margin-top:6px"><button type="button" class="btn sm primary" data-acc>Accept</button><button type="button" class="btn sm" data-dec>Decline</button></div>' : '') + '</div>' + (n.read ? '' : '<span class="ndot" aria-label="Unread"></span>') + '</div>';
     },
     bind(el, after) {

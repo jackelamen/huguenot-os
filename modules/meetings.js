@@ -34,7 +34,8 @@
       const { ui, store } = ctx; const e = ui.esc;
       let sel = ctx.params.id || null; let q = '';
       if (!sel && window.innerWidth > 900) { const T = ui.today(); const ms = store.list('meetings').slice().sort((x, y) => ((x.date || '') + (x.time || '')).localeCompare((y.date || '') + (y.time || ''))); const nx = ms.find((m) => (m.date || '') >= T) || ms[ms.length - 1]; if (nx) sel = nx.id; }
-      let dirty = false; let saveT = 0;
+      let dirty = false; let saveT = 0; let offAi = null;
+      const AI = () => window.HHOS_AI;
 
       function newMeeting(type) {
         const tpl = TEMPLATES[type] || {};
@@ -53,7 +54,7 @@
         if (!m) return '<div class="empty">Pick a meeting on the left, or press New meeting.</div>';
         const acts = m.actions || [];
         return `<div class="card mtg-doc"><div class="form">
-          <div class="field full"><label>Title</label><input data-f="title" value="${e(m.title)}" style="font-size:20px;font-weight:700"></div>
+          <div class="field full"><label>Title</label><input data-f="title" value="${e(m.title)}" style="font-size:20px;font-weight:700">${AI() ? AI().sourceLine(m) : ''}</div>
           <div class="field"><label>Date</label><input type="date" data-f="date" value="${e(m.date || '')}"></div>
           <div class="field"><label>Time</label><input type="time" data-f="time" value="${e(m.time || '')}"></div>
           <div class="field"><label>Type</label><select data-f="type">${TYPES.map(([v, l]) => `<option value="${v}"${m.type === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -62,6 +63,7 @@
           <div class="field full"><label>Agenda</label><textarea data-f="agenda">${e(m.agenda || '')}</textarea></div>
           <div class="field full"><label>Notes</label><textarea data-f="notes" style="min-height:200px" placeholder="What was discussed. Markdown works: **bold**, - lists, # headings">${e(m.notes || '')}</textarea></div>
           <div class="field full"><label>Decisions</label><textarea data-f="decisions" style="min-height:70px" placeholder="One decision per line">${e(m.decisions || '')}</textarea></div>
+          ${AI() ? '<div class="field full" id="mtg-ai"></div>' : ''}
           <div class="field full"><label>Action items</label><div id="acts">${acts.map((a) => `<div class="mtg-act" data-a="${e(a.id)}"><input data-af="text" value="${e(a.text || '')}" placeholder="Action"><select data-af="assignee">${ui.personOptions(a.assignee, true)}</select><input type="date" data-af="due" value="${e(a.due || '')}"><button type="button" class="btn ghost icon" data-rm aria-label="Remove">${ui.icon('x', 14)}</button>${a.taskId ? `<span class="small" style="grid-column:1/-1;margin-top:-2px">${(() => { const t = store.get('tasks', a.taskId); return t ? ui.statusPill(t.status) + ' task created' : '<span class="muted">task deleted</span>'; })()}</span>` : ''}</div>`).join('')}</div>
             <div class="row"><button type="button" class="btn sm" id="addact">${ui.icon('plus', 14)} Action item</button><button type="button" class="btn sm primary" id="mktasks">Create tasks from action items</button></div></div>
         </div><div class="row" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><span class="small muted" id="saved">Saved ${e(ui.timeAgo(m.updatedAt))}</span><span style="flex:1"></span><button class="btn sm" id="copy">Copy as text</button><button class="btn sm danger" id="del">Delete</button></div></div>`;
@@ -98,7 +100,7 @@
       function drawAll() {
         const m = sel ? store.get('meetings', sel) : null;
         el.innerHTML = `<div class="page-head"><div><h1>Meetings</h1></div>
-          <div style="position:relative"><button class="btn primary" id="nm" aria-haspopup="true" aria-expanded="false">${ui.icon('plus', 16)} New meeting</button><div class="menu-pop" id="nmenu" hidden>${TYPES.map(([v, l]) => `<button type="button" data-new="${v}">${l}${TEMPLATES[v] ? '<span class="muted">Agenda filled in</span>' : ''}</button>`).join('')}</div></div></div>
+          <div class="row" style="flex-wrap:nowrap">${AI() ? `<button class="btn" id="imp">${ui.icon('notes', 16)} ${e(ui.tr('Import notes', '회의록 가져오기'))}</button>` : ''}<div style="position:relative"><button class="btn primary" id="nm" aria-haspopup="true" aria-expanded="false">${ui.icon('plus', 16)} New meeting</button><div class="menu-pop" id="nmenu" hidden>${TYPES.map(([v, l]) => `<button type="button" data-new="${v}">${l}${TEMPLATES[v] ? '<span class="muted">Agenda filled in</span>' : ''}</button>`).join('')}</div></div></div></div>
           <div class="mtg"><div class="stack" style="gap:8px"><input type="text" id="mq" placeholder="Search notes" value="${e(q)}"><div class="mtg-list">${list()}</div></div><div>${doc(m)}</div></div>`;
         const nm = el.querySelector('#nm'), menu = el.querySelector('#nmenu');
         const shut = (ev) => { if (!ev || !nm.parentNode.contains(ev.target)) { menu.hidden = true; nm.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', shut); } };
@@ -106,13 +108,17 @@
         menu.onkeydown = (ev) => { if (ev.key === 'Escape') { shut(); nm.focus(); } };
         menu.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { shut(); newMeeting(b.dataset.new); }));
         const mq = el.querySelector('#mq'); mq.oninput = () => { q = mq.value; el.querySelector('.mtg-list').innerHTML = list(); bindList(); };
+        const imp = el.querySelector('#imp');
+        if (imp) imp.onclick = () => { if (dirty) save(); AI().importModal(sel ? store.get('meetings', sel) : null, (id) => { sel = id; history.replaceState(null, '', '#meetings/' + id); drawAll(); }); };
+        if (offAi) offAi(); offAi = null;
+        const slot = el.querySelector('#mtg-ai'); if (slot && sel) offAi = AI().panel(slot, sel);
         bindList(); bindDoc();
       }
       function bindList() { el.querySelectorAll('[data-m]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); if (dirty) save(); sel = a.dataset.m; history.replaceState(null, '', '#meetings/' + sel); drawAll(); })); }
       drawAll();
       // Live updates from teammates: refresh the list; refresh the open doc only if not typing.
       const off = store.on('meetings', () => { const l = el.querySelector('.mtg-list'); if (l) { l.innerHTML = list(); bindList(); } if (!dirty && !el.contains(document.activeElement)) drawAll(); });
-      return () => { if (dirty) save(); off(); };
+      return () => { if (dirty) save(); off(); if (offAi) offAi(); };
     },
     sample({ today, addDays }) {
       const d = (n) => addDays(today(), n);

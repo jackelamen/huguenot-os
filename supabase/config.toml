@@ -1,0 +1,10 @@
+# Supabase CLI settings for deploying the edge functions (supabase/functions).
+# Both functions check the caller themselves (a signed-in member, or the intake secret),
+# so the gateway's JWT check is off. Deploy: see docs/ai-setup.md.
+project_id = "huguenot-os"
+
+[functions.ai-meeting-extract]
+verify_jwt = false
+
+[functions.notes-intake]
+verify_jwt = false

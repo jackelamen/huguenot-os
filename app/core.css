@@ -243,6 +243,7 @@ button.tw:hover { background: var(--side-hover); color: var(--side-ink); }
 .avatar { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; background: var(--pc, #5a6a73); color: #fff; box-shadow: 0 0 0 2px var(--panel); }
 .avatar.lg { width: 36px; height: 36px; font-size: 14px; }
 .avatar.xl { width: 52px; height: 52px; font-size: 20px; }
+.avatar.ai { background: var(--violet); color: #fff; }
 .avs { display: inline-flex; }
 .avs .avatar + .avatar { margin-left: -6px; }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line-2); border-radius: var(--r-sm); font-size: 13.5px; background: color-mix(in srgb, var(--panel2) 60%, transparent); }

@@ -7,21 +7,24 @@
     badge() { return HHOS.notifs.unread() || null; },
     mount(el, ctx) {
       const { ui, store } = ctx; const N = HHOS.notifs;
-      let tab = ctx.params.id === 'requests' ? 'requests' : ctx.params.id === 'unread' ? 'unread' : 'all';
+      const AI = window.HHOS_AI;
+      let tab = ['requests', 'unread', 'ai'].includes(ctx.params.id) ? ctx.params.id : 'all';
       const draw = () => {
         const all = N.mine();
         const requests = all.filter((n) => N.pending(n));
         const unread = all.filter((n) => !n.read);
         const list = tab === 'requests' ? requests : tab === 'unread' ? unread : all;
-        const tabs = [['all', 'All', all.length], ['unread', 'Unread', unread.length], ['requests', 'Waiting on you', requests.length]];
+        const aiN = AI ? AI.myPending().length : 0;
+        const tabs = [['all', 'All', all.length], ['unread', 'Unread', unread.length], ['requests', 'Waiting on you', requests.length]].concat(AI && (aiN || tab === 'ai' || ctx.store.list('ai_suggestions').length) ? [['ai', ui.tr('AI suggestions', 'AI 제안'), aiN]] : []);
         el.innerHTML = `<div class="page-head"><div><h1>Inbox</h1></div>${unread.length ? '<button class="btn" id="readall">Mark all read</button>' : ''}</div>
           <div class="tabs" role="tablist" style="margin-bottom:16px">${tabs.map(([v, l, n]) => `<button class="tab ${tab === v ? 'on' : ''}" role="tab" aria-selected="${tab === v}" data-tab="${v}">${l}${n ? ` <span class="muted">${n}</span>` : ''}</button>`).join('')}</div>
-          <div class="card" style="padding:0">${list.length ? list.slice(0, 200).map(N.item).join('') : `<div class="empty" style="border:0">${tab === 'requests' ? 'No one is waiting on you.' : tab === 'unread' ? 'You are all caught up.' : 'Nothing here yet. When someone assigns you work, asks you to take a task, comments on your work or changes it, you will see it here.'}</div>`}</div>`;
+          <div class="card" style="padding:0" id="ibody">${tab === 'ai' ? '' : list.length ? list.slice(0, 200).map(N.item).join('') : `<div class="empty" style="border:0">${tab === 'requests' ? 'No one is waiting on you.' : tab === 'unread' ? 'You are all caught up.' : 'Nothing here yet. When someone assigns you work, asks you to take a task, comments on your work or changes it, you will see it here.'}</div>`}</div>`;
+        if (tab === 'ai' && AI) AI.inboxList(el.querySelector('#ibody'));
         el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, '', '#inbox' + (tab === 'all' ? '' : '/' + tab)); draw(); }));
         const ra = el.querySelector('#readall'); if (ra) ra.onclick = () => N.readAll();
         N.bind(el);
       };
-      return ui.live(el, ['notifications', 'tasks', 'people'], draw);
+      return ui.live(el, ['notifications', 'tasks', 'people', 'ai_suggestions'], draw);
     },
   });
 

@@ -1,0 +1,67 @@
+# AI v2.0 setup: meeting notes to suggestions
+
+What it does: notes reach a meeting (pasted, emailed to the notes inbox, or dropped in the shared Drive folder), Claude Haiku 5.5 reads them, and the meeting owner gets suggestions (tasks, decisions, CRM log entries, next steps), each with the line of the notes it came from. Nothing is created until a person presses Accept. A task given to someone else becomes the usual "asks you to take" request.
+
+Cost: about $1 to $3 a month for five people. The OS stops AI for the month at the budget in Settings > AI (default $10) and tells admins at 80%.
+
+Everything below is done once. Steps 1 to 3 can be done by Claude if the Supabase connector in Claude is connected with the company account (huguenothealthcare@gmail.com).
+
+## 1. Database
+
+Supabase > SQL editor > New query > paste all of `supabase/schema.sql` > Run. It is safe to run again. This adds the AI read and write rules (suggestions are seen only by the person they are for and admins; only the server writes them).
+
+## 2. Secrets
+
+Supabase > Edge Functions > Secrets:
+
+| Name | Value |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Already added. Never paste it in chat or in the repo. |
+| `INTAKE_SECRET` | Any long random text, for example 40 characters from a password generator. The Apps Script in step 4 sends it so only it can deliver notes. |
+
+In the Anthropic Console (company account), also set a monthly spend limit, for example $20, as a second guard.
+
+## 3. Edge functions
+
+From the repo folder, signed in to the Supabase CLI with the company account:
+
+```
+npx supabase login
+npx supabase functions deploy ai-meeting-extract notes-intake --project-ref hqqizsarsphtdzjtvggk
+```
+
+`supabase/config.toml` turns the gateway's JWT check off for both functions; each one checks its caller itself (a signed-in member who is in the meeting, or the intake secret).
+
+At this point Meetings > Import notes (paste) and the "Find action items" button work.
+
+## 4. Notes inbox and Drive folder (Google Apps Script)
+
+This runs inside the company Google account, so no Google Cloud project, password or token is needed.
+
+1. Sign in to Google as huguenothealthcare@gmail.com and open https://script.google.com > New project. Name it "Huguenot OS notes pickup".
+2. Project Settings (gear) > tick "Show appsscript.json manifest file in editor".
+3. Editor: replace `Code.gs` with `tools/apps-script/notes-intake.gs`, and `appsscript.json` with `tools/apps-script/appsscript.json`.
+4. Project Settings > Script properties > add:
+   - `INTAKE_URL` = `https://hqqizsarsphtdzjtvggk.supabase.co/functions/v1/notes-intake`
+   - `INTAKE_SECRET` = the same value as in step 2
+5. Editor > choose `setup` > Run. Google asks for permission: Review permissions > choose the company account > Advanced > Go to Huguenot OS notes pickup > Allow. (The warning appears because the script is private to the company, not published.)
+6. In Google Drive, share the new folder 회의록 수신함 with each team member as Editor.
+
+Settings > AI then shows "checked 2 minutes ago" for mail and Drive.
+
+How it decides what to take:
+- Mail: only messages sent to huguenothealthcare+notes@gmail.com, from an address on the OS sign-in list (or a person's email in Settings > Team), and only when Gmail's sender checks passed. Others get the Gmail label "OS/not imported" and show in Settings > AI > Received notes.
+- Drive: Google Docs (including Meet's "Take notes with Gemini"), .txt, .md, .vtt, .srt, .docx and PDF (converted by Google with OCR). The file owner must be a team member. A file is picked up 10 minutes after its last change.
+- Each note joins the meeting on the same day that the sender attends with a similar title, or becomes a new meeting owned by the sender.
+
+## 5. Team habit
+
+Granola (free plan): at the end of a meeting, Share > Send via email > huguenothealthcare+notes@gmail.com. Save that address as a contact. The meeting owner gets one notification when the suggestions are ready.
+
+## Where things are
+
+- `modules/ai.js`: the panel on each meeting, Inbox > AI suggestions, Import notes, Settings > AI (`#ai`).
+- `supabase/functions/_shared/core.ts`: prices, budget, quote check, meeting matching, output schema (tested by `qa/ai.test.mjs`).
+- `supabase/functions/_shared/llm.ts`: the only place a model is called. Model and budget come from Settings > AI.
+- `supabase/functions/_prompts/meeting_extract.ts`: the prompt. Bump `VERSION` when changing it; each suggestion stores the version that made it.
+- Data: `ai_suggestions`, `ai_runs`, `ai_settings`, `ai_intake` in the records table. Rules in `records_guard()` (schema.sql) and `blockedReason()` (app/core.js).
