@@ -110,14 +110,21 @@ function pollDrive() {
   try { send_({ type: 'heartbeat', source: 'drive', report: report }); } catch (e) { console.error(e); }
 }
 
-/** Plain text of a notes file. Word files and PDFs are converted with Google's own converter (with OCR), then the copy is removed. */
+/** Plain text of a notes file. Google Docs are exported as text through the Drive API (the drive permission
+    the script already has); Word files and PDFs are first converted by Google (with OCR), then the copy is removed. */
+function exportText_(id) {
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fplain',
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Drive export ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 150));
+  return res.getContentText('UTF-8').replace(/^\uFEFF/, '');
+}
 function textOf_(f) {
   var t = f.getMimeType();
-  if (t === MimeType.GOOGLE_DOCS) return DocumentApp.openById(f.getId()).getBody().getText();
+  if (t === MimeType.GOOGLE_DOCS) return exportText_(f.getId());
   if (/^text\//.test(t) || /\.(txt|md|vtt|srt)$/i.test(f.getName())) return f.getBlob().getDataAsString('UTF-8');
   if (t === MimeType.MICROSOFT_WORD || t === MimeType.PDF) {
     var copy = Drive.Files.copy({ name: 'tmp ' + f.getName(), mimeType: MimeType.GOOGLE_DOCS }, f.getId(), { ocrLanguage: 'ko' });
-    try { return DocumentApp.openById(copy.id).getBody().getText(); } finally { Drive.Files.remove(copy.id); }
+    try { return exportText_(copy.id); } finally { Drive.Files.remove(copy.id); }
   }
   throw new Error('Unsupported file type ' + t);
 }
