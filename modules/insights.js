@@ -1,6 +1,6 @@
 /* Huguenot OS · OS Insights and the morning briefing (v2.1).
    Rules detect, AI explains. The rules live in supabase/functions/_shared/insights.js and run on the
-   server every 15 minutes (insights-scan). At 07:50 KST on working days ai-morning-brief writes each
+   server every 15 minutes (edge function ai-insights). At 07:50 KST on working days the same function writes each
    member a short briefing. This module only shows them and records each person's answer.
 
    Collections (read rules in supabase/schema.sql, write rules in blockedReason() in app/core.js):
@@ -80,15 +80,15 @@
 
   // ---------------------------------------------------------------- server calls (shared mode) or local run (demo)
   let lastErr = '';
-  async function invoke(fn) {
-    const { data, error } = await H().supabase.functions.invoke(fn, { body: {} });
+  async function invoke(action) {
+    const { data, error } = await H().supabase.functions.invoke('ai-insights', { body: { action } });
     if (error) { let msg = error.message || 'error'; try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch (x) { /* keep */ } throw new Error(msg); }
     return data;
   }
   async function checkNow(btn) {
     if (btn) btn.disabled = true;
     try {
-      if (shared()) { const d = await invoke('insights-scan'); U().toast(d && d.skipped ? tr('Insights are switched off in Settings > AI.', '인사이트가 설정 > AI에서 꺼져 있습니다.') : tr(`Checked. ${d.open} open`, `확인했습니다. 열린 항목 ${d.open}건`)); }
+      if (shared()) { const d = await invoke('scan'); U().toast(d && d.skipped ? tr('Insights are switched off in Settings > AI.', '인사이트가 설정 > AI에서 꺼져 있습니다.') : tr(`Checked. ${d.open} open`, `확인했습니다. 열린 항목 ${d.open}건`)); }
       else { await localScan(true); U().toast(tr('Checked', '확인했습니다')); }
     } catch (err) { U().toast(tr('Could not check: ', '확인하지 못했습니다: ') + err.message, 'bad'); }
     if (btn) btn.disabled = false;
@@ -96,7 +96,7 @@
   async function makeBrief(btn) {
     if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = tr('Writing…', '작성 중…'); }
     try {
-      if (shared()) { await invoke('ai-morning-brief'); U().toast(tr('Your briefing is ready', '브리핑이 준비되었습니다')); }
+      if (shared()) { await invoke('brief'); U().toast(tr('Your briefing is ready', '브리핑이 준비되었습니다')); }
       else { await localScan(true); await localBrief(true); }
     } catch (err) { U().toast(tr('Could not write the briefing: ', '브리핑을 작성하지 못했습니다: ') + err.message, 'bad'); }
     if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = btn.dataset.label; }

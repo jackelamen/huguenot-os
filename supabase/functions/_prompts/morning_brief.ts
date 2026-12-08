@@ -1,4 +1,4 @@
-/* Prompt for ai-morning-brief. Bump VERSION on any change: each briefing stores the version that wrote it. */
+/* Prompt for the morning briefing (ai-insights, action brief). Bump VERSION on any change: each briefing stores the version that wrote it. */
 export const VERSION = 'morning-brief.v1';
 
 export const SYSTEM = `You write the 07:50 morning briefing for one person at Huguenot Healthcare, a small Korean pharmaceutical distributor that supplies clinics (의원). The operating system has already found every fact with plain rules. Your job is only to choose and order what matters most today, and to write it clearly.

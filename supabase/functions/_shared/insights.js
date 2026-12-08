@@ -2,14 +2,14 @@
    morning briefing is written from. No AI and no network here.
 
    One file, three users:
-   - the edge functions insights-scan and ai-morning-brief (Deno imports it),
+   - the edge function ai-insights (Deno imports it),
    - the browser in demo mode (modules/insights.js loads it with import()),
    - qa/insights.test.mjs (Node).
    So it is plain JavaScript (an ES module) with no dependencies.
 
    The design rule from the v2 plan: rules detect, AI explains. Every insight comes from a rule
    below, is keyed to its rule and record, updates instead of repeating, and resolves itself when
-   the problem goes away. AI only ranks the facts and writes the briefing (ai-morning-brief). */
+   the problem goes away. AI only ranks the facts and writes the briefing (ai-insights). */
 
 // ---------------------------------------------------------------- dates (Korea has no daylight saving)
 const DAY_MS = 864e5;

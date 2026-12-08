@@ -154,7 +154,7 @@ begin
     end if;
     raise exception 'Only the person an AI suggestion is for can answer it.' using errcode = '42501';
   end if;
-  -- OS Insights (supabase/functions/insights-scan) come only from the server. A person an insight is for may
+  -- OS Insights (supabase/functions/ai-insights) come only from the server. A person an insight is for may
   -- snooze it, dismiss it or mark it not useful, for themselves only (their own key in each map).
   if c = 'insights' then
     if tg_op = 'UPDATE' and coalesce(old.data -> 'to', '[]'::jsonb) ? me and new.data -> 'to' = old.data -> 'to'
@@ -166,7 +166,7 @@ begin
     end if;
     raise exception 'Only the people an insight is for can snooze or dismiss it, each for themselves.' using errcode = '42501';
   end if;
-  -- Morning briefings (supabase/functions/ai-morning-brief): the person it is for may only rate it.
+  -- Morning briefings (supabase/functions/ai-insights): the person it is for may only rate it.
   if c = 'ai_briefings' then
     if tg_op = 'UPDATE' and old.data ->> 'to' = me and new.data ->> 'to' = me
        and public.changed_keys(old.data, new.data) <@ array['rating'] then
