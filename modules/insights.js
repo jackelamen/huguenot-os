@@ -138,22 +138,47 @@
     if (document.getElementById('ins-css')) return;
     const s = document.createElement('style'); s.id = 'ins-css';
     s.textContent = `
-.ins-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
-.ins-brief .card-head{flex-wrap:wrap;gap:8px}
-.ins-brief .card-head h2{margin-right:auto}
-.ins-src{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-.ins-hl{font:600 17px/1.4 var(--display);margin:2px 0 12px;letter-spacing:-.005em}
-.ins-sec{margin-top:12px}
-.ins-sec:first-of-type{margin-top:0}
-.ins-sec h3{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 4px;letter-spacing:.01em}
-.ins-it{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 6px;margin:0 -6px;border-radius:8px;text-decoration:none;color:var(--ink);cursor:pointer;font-size:14px;line-height:1.45;border:0;background:none;width:calc(100% + 12px);text-align:left;font-family:inherit}
-.ins-it:hover{background:var(--panel2)}
-.ins-it .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:var(--panel2);color:var(--muted)}
-.ins-it.critical .ic{background:var(--bad-soft);color:var(--bad)}
-.ins-it.warning .ic{background:var(--warn-soft);color:var(--warn)}
-.ins-it .go{color:var(--muted);align-self:center}
-.ins-moved{margin:12px 0 0;font-size:13px;color:var(--muted)}
-.ins-co{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.ins-stack{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.ins-hero{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:28px;padding:26px 28px;border-radius:18px;overflow:hidden;
+  background:linear-gradient(135deg,#fff6ef 0%,#fffaf6 38%,#f2f5ff 100%);border:1px solid color-mix(in srgb,var(--brass) 18%,var(--line));box-shadow:var(--lift)}
+.ins-hero::after{content:"";position:absolute;right:-90px;top:-120px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--brass) 16%,transparent) 0%,transparent 70%);pointer-events:none}
+.ins-hero.empty{grid-template-columns:1fr}
+.ins-hero > .ins-lead{grid-column:1;grid-row:1}
+.ins-hero > .ins-body{grid-column:2;grid-row:1 / span 2}
+.ins-hero > .ins-foot{grid-column:1;grid-row:2;align-self:end;position:relative;z-index:1}
+.ins-lead{display:flex;flex-direction:column;min-width:0;position:relative;z-index:1}
+.ins-kick{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;font-size:13px;font-weight:650;color:var(--brass);letter-spacing:.01em}
+.ins-kick .sun{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--brass);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--brass) 35%,transparent)}
+.ins-src{font-size:12px;font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.ins-hl{font:700 23px/1.35 var(--display);letter-spacing:-.015em;margin:14px 0 0;color:var(--ink);text-wrap:balance}
+.ins-sub{margin:10px 0 0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.ins-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:20px}
+.ins-lead .ins-foot{margin-top:auto}
+.ins-body{min-width:0;position:relative;z-index:1;display:flex;flex-direction:column;gap:14px}
+.ins-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.ins-col h3{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 8px;letter-spacing:.01em}
+.ins-col h3 em{font-style:normal;font-size:11.5px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:inline-grid;place-items:center;background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.ins-col.watch h3 em{background:var(--brass);color:#fff;box-shadow:none}
+.ins-it{display:grid;grid-template-columns:28px minmax(0,1fr) 14px;gap:10px;align-items:start;padding:11px 12px;margin:0 0 8px;border-radius:12px;color:var(--ink);cursor:pointer;font-size:13.5px;line-height:1.45;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:var(--panel);width:100%;text-align:left;font-family:inherit;box-shadow:0 1px 2px rgba(18,24,40,.05);transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease}
+.ins-it:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(18,24,40,.09);border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.ins-it:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ins-it .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.ins-col.waiting .ins-it .ic{background:var(--sky-soft);color:var(--sky)}
+.ins-col.watch .ins-it .ic{background:var(--brass-soft);color:var(--brass)}
+.ins-it.critical .ic{background:var(--bad-soft)!important;color:var(--bad)!important}
+.ins-it.warning .ic{background:var(--warn-soft)!important;color:var(--warn)!important}
+.ins-it .tx{padding-top:4px}
+.ins-it .go{color:var(--muted);align-self:center;opacity:.6}
+.ins-it:hover .go{opacity:1;color:var(--accent)}
+.ins-clear{margin:auto 0;font:600 16px/1.4 var(--display);color:var(--ok)}
+.ins-co{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--ink) 14%,transparent)}
+.ins-co .lb{font-size:12.5px;font-weight:650;color:var(--muted);margin-right:2px}
+.ins-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 80%,transparent);font:500 12.5px/1.3 var(--font);color:var(--ink);cursor:pointer;text-align:left}
+.ins-chip:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent)}
+.ins-more{margin-left:auto;font-size:12.5px;font-weight:600}
+:root[data-theme="dark"] .ins-hero{background:linear-gradient(135deg,#231a16 0%,#171a22 45%,#161b2e 100%)}
+@media (max-width:1100px){.ins-hero{grid-template-columns:1fr;gap:18px}.ins-hero > .ins-lead,.ins-hero > .ins-body,.ins-hero > .ins-foot{grid-column:1;grid-row:auto}.ins-hero > .ins-foot{padding-top:4px}}
+@media (max-width:600px){.ins-hero{padding:20px 18px;border-radius:16px}.ins-hl{font-size:20px}.ins-cols{grid-template-columns:1fr}}
 .ins-rate{display:inline-flex;gap:4px}
 .ins-rate .btn.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent)}
 .ins-list{display:flex;flex-direction:column}
@@ -191,7 +216,6 @@
 .ins-who button.on{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
 .ins-who button:disabled{cursor:default}
 .ins-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:6px}
-@media(max-width:1000px){.ins-row{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.ins-rule{grid-template-columns:22px minmax(0,1fr)}.ins-rule .st{grid-column:2;text-align:left}.ins-pair{grid-template-columns:1fr}}
 `;
     document.head.appendChild(s);
@@ -230,37 +254,41 @@
     el.querySelectorAll('[data-ins-check]').forEach((b) => (b.onclick = () => checkNow(b)));
   }
 
-  /** The briefing card (Home > Me). */
+  /** The briefing card (Home > Me): a full-width hero above the rest of the page. */
+  const SUN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.1M12 19.1v2.1M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2.8 12h2.1M19.1 12h2.1M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></svg>';
   function briefCard() {
     const b = briefing(); const ko = isKo();
     const s = window.HHOS_AI ? window.HHOS_AI.settings() : {};
+    const kicker = (extra) => `<div class="ins-kick"><span class="sun">${SUN}</span><span>${e(tr('Morning briefing', '아침 브리핑'))}</span>${extra || ''}</div>`;
     if (!b) {
       const off = s.enabled === false || s.briefing === false;
-      return `<div class="card ins-brief"><div class="card-head"><h2>${e(tr('Morning briefing', '아침 브리핑'))}</h2></div>
-        <p class="small muted" style="margin:0 0 12px">${e(off ? tr('The morning briefing is switched off in Settings > AI.', '아침 브리핑이 설정 > AI에서 꺼져 있습니다.') : tr('Arrives at 07:50 on working days: today\'s meetings and deadlines, what waits on you, and the alerts that matter most.', '영업일 07:50에 도착합니다. 오늘의 회의와 마감, 나를 기다리는 일, 가장 중요한 알림을 정리합니다.'))}</p>
-        ${off ? '' : `<button class="btn sm" data-brief-make>${e(tr('Make my briefing now', '지금 브리핑 만들기'))}</button>`}</div>`;
+      return `<section class="ins-hero empty" aria-label="${e(tr('Morning briefing', '아침 브리핑'))}"><div class="ins-lead">${kicker()}
+        <p class="ins-hl">${e(off ? tr('The morning briefing is switched off.', '아침 브리핑이 꺼져 있습니다.') : tr('Your day, in one look, every working morning at 07:50.', '영업일 아침 07:50, 오늘 하루를 한눈에.'))}</p>
+        <p class="ins-sub">${e(off ? tr('An admin can turn it on in Settings > AI.', '관리자가 설정 > AI에서 켤 수 있습니다.') : tr('Today\'s meetings and deadlines, what waits on you, and the alerts that matter most.', '오늘의 회의와 마감, 나를 기다리는 일, 가장 중요한 알림을 정리합니다.'))}</p>
+        ${off ? '' : `<div class="ins-foot"><button class="btn primary" data-brief-make>${e(tr('Make my briefing now', '지금 브리핑 만들기'))}</button></div>`}</div></section>`;
     }
     const item = (it) => {
       const link = { coll: it.coll, id: it.id, href: it.href };
       const lv = it.level === 'critical' || it.level === 'warning' ? it.level : '';
-      return `<button type="button" class="ins-it ${lv}" data-brief-item="${e(JSON.stringify(link))}"><span class="ic">${U().icon(KIND_ICON[it.kind] || 'dot', 14)}</span><span>${e(ko ? it.text : it.textEn || it.text)}</span><span class="go">${U().icon('chev', 14)}</span></button>`;
+      return `<button type="button" class="ins-it ${lv}" data-brief-item="${e(JSON.stringify(link))}"><span class="ic">${U().icon(KIND_ICON[it.kind] || 'dot', 14)}</span><span class="tx">${e(ko ? it.text : it.textEn || it.text)}</span><span class="go">${U().icon('chev', 14)}</span></button>`;
     };
-    const secs = ['today', 'waiting', 'watch'].map((k) => { const list = (b.items || []).filter((i) => i.section === k); return list.length ? `<div class="ins-sec"><h3>${e(tr(SECTION[k][0], SECTION[k][1]))}</h3>${list.map(item).join('')}</div>` : ''; }).join('');
-    const co = (b.company || []).length ? `<div class="ins-co"><div class="ins-sec"><h3>${e(tr(SECTION.company[0], SECTION.company[1]))}</h3>${b.company.map((c) => item(Object.assign({}, c, { text: c.ko, textEn: c.en }))).join('')}</div></div>` : '';
+    const cols = ['today', 'waiting', 'watch'].map((k) => { const list = (b.items || []).filter((i) => i.section === k); return list.length ? `<div class="ins-col ${k}"><h3>${e(tr(SECTION[k][0], SECTION[k][1]))}<em>${list.length}</em></h3>${list.map(item).join('')}</div>` : ''; }).join('');
     const moved = b.moved && (ko ? b.moved.ko : b.moved.en);
     const r = (b.rating || {})[me()];
     const at = b.at ? new Date(b.at).toLocaleTimeString(ko ? 'ko-KR' : 'en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' }) : '';
-    return `<div class="card ins-brief"><div class="card-head"><h2>${e(tr('Morning briefing', '아침 브리핑'))}</h2>
-        <span class="ins-src">${b.ai ? U().icon('spark', 13) : ''}${e(b.ai ? tr('Ranked and written by AI', 'AI가 정리') : tr('From the OS rules', 'OS 규칙으로 정리'))}${at ? ' · ' + e(at) : ''}</span></div>
-      <p class="ins-hl">${e(ko ? b.headline : b.headlineEn || b.headline)}</p>
-      ${secs || `<p class="small muted" style="margin:0">${e(tr('Nothing needs you this morning.', '오늘 아침 챙길 일이 없습니다.'))}</p>`}
-      ${co}
-      ${moved ? `<p class="ins-moved">${e(moved)}</p>` : ''}
-      <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap;align-items:center">
-        <span class="small muted" style="margin-right:auto">${b.rest ? `<a href="#inbox/attention">${e(tr(`${b.rest} more in Needs attention`, `주의 필요에 ${b.rest}건 더`))}</a>` : e(tr('Was this briefing useful?', '이 브리핑이 도움이 되었나요?'))}</span>
-        <span class="ins-rate" role="group" aria-label="${e(tr('Rate this briefing', '브리핑 평가'))}"><button class="btn sm ${r === 'up' ? 'on' : ''}" data-brief-rate="up" data-id="${e(b.id)}" aria-pressed="${r === 'up'}">${e(tr('Useful', '도움 됨'))}</button><button class="btn sm ${r === 'down' ? 'on' : ''}" data-brief-rate="down" data-id="${e(b.id)}" aria-pressed="${r === 'down'}">${e(tr('Not useful', '도움 안 됨'))}</button></span>
-        <button class="btn sm ghost" data-brief-make>${e(tr('Refresh', '다시 만들기'))}</button>
-      </div></div>`;
+    const co = (b.company || []).map((c) => `<button type="button" class="ins-chip" data-brief-item="${e(JSON.stringify({ href: c.href }))}">${U().icon(KIND_ICON[c.kind] || 'dot', 13)}<span>${e(ko ? c.ko : c.en)}</span></button>`).join('');
+    return `<section class="ins-hero" aria-label="${e(tr('Morning briefing', '아침 브리핑'))}">
+      <div class="ins-lead">${kicker(`<span class="ins-src">${b.ai ? U().icon('spark', 12) : ''}${e(b.ai ? tr('Written by AI', 'AI 작성') : tr('From the OS rules', 'OS 규칙'))}${at ? ' · ' + e(at) : ''}</span>`)}
+        <p class="ins-hl">${e(ko ? b.headline : b.headlineEn || b.headline)}</p>
+        ${moved ? `<p class="ins-sub">${e(moved)}</p>` : ''}
+</div>
+      <div class="ins-body">${cols ? `<div class="ins-cols">${cols}</div>` : `<p class="ins-clear">${e(tr('Nothing needs you this morning.', '오늘 아침 챙길 일이 없습니다.'))}</p>`}
+        ${co || b.rest ? `<div class="ins-co">${co ? `<span class="lb">${e(tr(SECTION.company[0], SECTION.company[1]))}</span>${co}` : ''}${b.rest ? `<a class="ins-more" href="#inbox/attention">${e(tr(`${b.rest} more in Needs attention`, `주의 필요에 ${b.rest}건 더`))}</a>` : ''}</div>` : ''}
+      </div>
+      <div class="ins-foot">
+          <span class="ins-rate" role="group" aria-label="${e(tr('Rate this briefing', '브리핑 평가'))}"><button class="btn sm ${r === 'up' ? 'on' : ''}" data-brief-rate="up" data-id="${e(b.id)}" aria-pressed="${r === 'up'}">${e(tr('Useful', '도움 됨'))}</button><button class="btn sm ${r === 'down' ? 'on' : ''}" data-brief-rate="down" data-id="${e(b.id)}" aria-pressed="${r === 'down'}">${e(tr('Not useful', '도움 안 됨'))}</button></span>
+          <button class="btn sm ghost" data-brief-make>${e(tr('Refresh', '다시 만들기'))}</button>
+        </div></section>`;
   }
 
   /** The Needs attention card (Home > Me): the top five for this person. */
@@ -271,7 +299,7 @@
       ${top.length ? `<div class="ins-list">${top.map((r) => alertRow(r)).join('')}</div>` : `<div class="ins-empty">${e(tr('Nothing needs your attention. The OS checks every 15 minutes.', '주의가 필요한 일이 없습니다. OS가 15분마다 확인합니다.'))}</div>`}</div>`;
   }
   /** Home > Me: briefing and Needs attention side by side. */
-  function homeHtml() { css(); return `<div class="ins-row" data-ins-home>${briefCard()}${attentionCard()}</div>`; }
+  function homeHtml() { css(); const n = mine().length; return `<div class="ins-stack" data-ins-home>${briefCard()}${n ? attentionCard() : ''}</div>`; }
 
   // ---------------------------------------------------------------- Inbox > Needs attention
   let scope = '';
