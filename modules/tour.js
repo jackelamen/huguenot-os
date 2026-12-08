@@ -72,8 +72,8 @@
       extra: [{ when: demo, en: 'In this demo, Viewing as and Access let you see the OS as any person, as a member or an admin.', ko: '데모에서는 아래의 보는 사람과 권한으로 누구의 화면이든, 멤버나 관리자로 볼 수 있습니다.' }] },
 
     { id: 'home-me', ch: 'home', route: 'home/me', target: ['.mod-home .hello', '.mod-home .lens-q'],
-      en: { title: 'Home: your day', body: 'What is due in the next few days, the company goals and your projects, the next meeting and the latest in Channels. Start every morning here.' },
-      ko: { title: '홈: 나의 하루', body: '며칠 안에 마감되는 일, 회사 목표와 내 프로젝트, 다음 회의, 채널의 최근 대화를 보여줍니다. 매일 아침 여기서 시작하세요.' } },
+      en: { title: 'Home: your day', body: 'Only what involves you: what is due in the next few days, your projects and the goals they feed, your meetings and new messages in your channels. Start every morning here. Company shows everything.' },
+      ko: { title: '홈: 나의 하루', body: '나와 관련된 것만 보여줍니다: 며칠 안에 마감되는 일, 내 프로젝트와 그것이 기여하는 목표, 내 회의, 내가 참여한 채널의 새 글. 매일 아침 여기서 시작하세요. 회사 보기에는 전체가 나옵니다.' } },
     { id: 'home-lens', ch: 'home', route: 'home/me', target: '.mod-home .lens',
       en: { title: 'Three views of the same work', body: 'Me, Project and Company show the same data at three levels. In Project, every open project is a button at the top: click one to see it.' },
       ko: { title: '같은 일을 세 가지로 보기', body: '나, 프로젝트, 회사는 같은 데이터를 세 단계로 보여줍니다. 프로젝트 보기에서는 진행 중인 프로젝트가 위쪽에 버튼으로 나열되어 있어 눌러서 볼 수 있습니다.' } },

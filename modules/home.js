@@ -109,11 +109,18 @@
           const over = mine.filter(late);
           const soon = mine.filter((t) => t.due && t.due <= ui.addDays(T, 2)).sort((a, b) => a.due.localeCompare(b.due));
           const next = soon.length ? soon : mine.slice().sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 6);
+          const myProjects = store.list('projects').filter((x) => x.status !== 'done' && (x.owner === me || (x.members || []).includes(me) || tasks.some((t) => t.projectId === x.id && t.assignee === me && open(t))));
+          const myGoalIds = new Set(myProjects.map((x) => x.goalId).filter(Boolean));
+          goals.forEach((g) => { if (g.owner === me || (g.krs || []).some((k) => k.owner === me)) myGoalIds.add(g.id); });
+          const myTops = tops.filter((g) => myGoalIds.has(g.id));
           const myGoals = goals.filter((g) => g.owner === me);
           const myKrs = []; goals.forEach((g) => (g.krs || []).forEach((k) => { if (k.owner === me && g.owner !== me) myKrs.push([g, k]); }));
           const due = G ? myGoals.filter(G.checkinDue).length : 0;
-          const meetings = store.list('meetings').filter((m) => m.date >= T && (!(m.attendees || []).length || m.attendees.includes(me))).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 4);
-          const msgs = store.list('chat_messages').slice().sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 4);
+          const meetings = store.list('meetings').filter((m) => m.date >= T && ((m.attendees || []).includes(me) || m.owner === me || m.createdBy === me)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 4);
+          const allMsgs = store.list('chat_messages');
+          const myChans = new Set(allMsgs.filter((m) => m.author === me).map((m) => m.channelId));
+          const atMe = '@' + String(ui.personName(me, true) || '').toLowerCase();
+          const msgs = allMsgs.filter((m) => m.author !== me && (myChans.has(m.channelId) || String(m.text || '').toLowerCase().includes(atMe))).sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 4);
           const KOL = window.HHOS_I18N && window.HHOS_I18N.lang === 'ko';
           const dayStr = new Date().toLocaleDateString(KOL ? 'ko-KR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
           const bits = [];
@@ -135,25 +142,25 @@
               <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2><a class="btn sm ghost" href="#tasks">All tasks</a></div>
                 ${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : '<div class="empty">Nothing assigned to you.</div>'}
                 <form id="qa" class="row" style="margin-top:10px"><input name="title" type="text" placeholder="Quick add a task for yourself" style="flex:1"><button class="btn sm">Add</button></form></div>
-              <div class="card"><div class="card-head"><h2>${e(ui.tr('Company goals', '회사 목표'))}</h2><a class="btn sm ghost" href="#goals">${e(ui.tr('All goals', '전체 목표'))}</a></div>
-                ${tops.length ? tops.map(goalRow).join('') : `<div class="empty">${e(ui.tr('No company goals yet.', '아직 회사 목표가 없습니다.'))}</div>`}
-                ${(() => { const mineP = store.list('projects').filter((x) => x.status !== 'done' && (x.owner === me || (x.members || []).includes(me))); return mineP.length ? `<div class="small muted" style="margin:16px 0 2px">${e(ui.tr('Your projects and the goal each one feeds', '내 프로젝트와 각각이 기여하는 목표'))}</div>${mineP.map((x) => { const gg = x.goalId ? store.get('goals', x.goalId) : null; return `<a class="sp-row" href="#projects/${e(x.id)}" style="grid-template-columns:minmax(0,1fr)"><div><b><i class="pdot" style="background:${e(x.color || '#2f7fc1')};border-radius:50%;margin-right:8px"></i>${e(x.name)}</b><div class="small muted" style="padding-left:16px">${gg ? '→ ' + e(gg.title) : e(ui.tr('Not feeding a goal', '목표와 연결 안 됨'))}</div></div></a>`; }).join('')}` : ''; })()}</div>
+              <div class="card"><div class="card-head"><h2>${e(ui.tr('Goals your work feeds', '내 일이 기여하는 목표'))}</h2><a class="btn sm ghost" href="#goals">${e(ui.tr('All goals', '전체 목표'))}</a></div>
+                ${myTops.length ? myTops.map(goalRow).join('') : `<div class="empty">${e(ui.tr('None of your projects feeds a company goal yet.', '아직 내 프로젝트 중 회사 목표에 기여하는 것이 없습니다.'))}</div>`}
+                ${(() => { const mineP = myProjects; return mineP.length ? `<div class="small muted" style="margin:16px 0 2px">${e(ui.tr('Your projects and the goal each one feeds', '내 프로젝트와 각각이 기여하는 목표'))}</div>${mineP.map((x) => { const gg = x.goalId ? store.get('goals', x.goalId) : null; return `<a class="sp-row" href="#projects/${e(x.id)}" style="grid-template-columns:minmax(0,1fr)"><div><b><i class="pdot" style="background:${e(x.color || '#2f7fc1')};border-radius:50%;margin-right:8px"></i>${e(x.name)}</b><div class="small muted" style="padding-left:16px">${gg ? '→ ' + e(gg.title) : e(ui.tr('Not feeding a goal', '목표와 연결 안 됨'))}</div></div></a>`; }).join('')}` : ''; })()}</div>
             </div><div class="stack">
               <div class="card"><div class="card-head"><h2>Coming up</h2><a class="btn sm ghost" href="#meetings">Meetings</a></div>
                 <div class="feed">${meetings.length ? meetings.map((m) => `<a href="#meetings/${e(m.id)}">${ui.icon('calendar', 18)}<div style="flex:1"><b>${e(m.title)}</b><div class="small muted">${e(ui.relDay(m.date))}${m.time ? ' · ' + e(m.time) : ''}</div></div></a>`).join('') : '<div class="empty">No meetings scheduled.</div>'}</div></div>
-              <div class="card"><div class="card-head"><h2>Latest in channels</h2><a class="btn sm ghost" href="#chat">Channels</a></div>
-                <div class="feed">${msgs.length ? msgs.map((m) => { const c = store.get('chat_channels', m.channelId) || { name: '?' }; return `<a href="#chat/${e(m.channelId)}">${ui.avatar(m.author)}<div style="flex:1"><div class="small"><b>${e(ui.personName(m.author, true))}</b> <span class="muted">in #${e(c.name)} · ${e(ui.timeAgo(m.at))}</span></div><div style="overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${e(m.text)}</div></div></a>`; }).join('') : '<div class="empty">No messages yet.</div>'}</div></div>
+              <div class="card"><div class="card-head"><h2>${e(ui.tr('Your channels', '내 채널'))}</h2><a class="btn sm ghost" href="#chat">Channels</a></div>
+                <div class="feed">${msgs.length ? msgs.map((m) => { const c = store.get('chat_channels', m.channelId) || { name: '?' }; return `<a href="#chat/${e(m.channelId)}">${ui.avatar(m.author)}<div style="flex:1"><div class="small"><b>${e(ui.personName(m.author, true))}</b> <span class="muted">in #${e(c.name)} · ${e(ui.timeAgo(m.at))}</span></div><div style="overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${e(m.text)}</div></div></a>`; }).join('') : `<div class="empty">${e(ui.tr('Nothing new in channels you take part in.', '내가 참여한 채널에 새 글이 없습니다.'))}</div>`}</div></div>
               ${window.HHOS_ROLES ? (() => { const rp = window.HHOS_ROLES.people().find((x) => x.id === me); const so = window.HHOS_ROLES.signsOff(me); return `<div class="card"><div class="card-head"><h2>My duties</h2><a class="btn sm ghost" href="#roles/${e(me)}">Roles & duties</a></div>${rp && (rp.duties || []).length ? `<ol style="margin:0 0 8px;padding-left:20px;line-height:1.6">${rp.duties.map((d) => `<li>${e(d)}</li>`).join('')}</ol>` : ''}<div class="small muted">You sign off on ${so.length} activit${so.length === 1 ? 'y' : 'ies'}.</div></div>`; })() : ''}
             </div></div>`;
         }
 
         // ------------------------------------------------ Project
         function projectLens() {
-          const projects = store.list('projects').filter((p) => p.status !== 'done');
+          const projects = store.list('projects').filter((p) => p.status !== 'done' && (p.owner === me || (p.members || []).includes(me) || tasks.some((t) => t.projectId === p.id && t.assignee === me && t.status !== 'done')));
           const id = ctx.params.sub && projects.some((p) => p.id === ctx.params.sub) ? ctx.params.sub : (projects.find((p) => p.status === 'active') || projects[0] || {}).id;
           const p = id ? store.get('projects', id) : null;
           const picker = projects.length ? `<nav class="hm-pp" aria-label="${e(ui.tr('Pick a project', '프로젝트 선택'))}">${projects.map((x) => { const open = tasks.filter((t) => t.projectId === x.id && t.status !== 'done').length; return `<a href="#home/project/${e(x.id)}" class="${x.id === id ? 'on' : ''}"${x.id === id ? ' aria-current="page"' : ''}><i style="background:${e(x.color || '#2445d4')}"></i><span>${e(x.name)}</span><em>${open}</em></a>`; }).join('')}</nav>` : '';
-          if (!p) return head('Project', 'No open projects.') + '<div class="empty">No open projects. <a href="#projects">Create one in Projects</a>.</div>';
+          if (!p) return head(ui.tr('Project', '프로젝트'), '') + `<div class="empty">${e(ui.tr('You are not on any open project.', '참여 중인 진행 프로젝트가 없습니다.'))} <a href="#projects">${e(ui.tr('See all projects', '모든 프로젝트 보기'))}</a></div>`;
           const ts = tasks.filter((t) => t.projectId === p.id);
           const sp = (ui.sprints ? store.list('sprints') : []).find((s) => s.projectId === p.id && s.status === 'active');
           const spT = sp ? ts.filter((t) => t.sprintId === sp.id) : [];
