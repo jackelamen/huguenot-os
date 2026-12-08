@@ -9,7 +9,7 @@
 
   // ------------------------------------------------------------- Korean public holidays
   // Source: Korea Astronomy and Space Science Institute special-day data (특일정보), checked 7 Dec 2026,
-  // plus the 28 Apr 2026 cabinet decision that made Labour Day (5/1) and Constitution Day (7/17)
+  // plus the 28 Apr 2026 cabinet decision that made Labor Day (5/1) and Constitution Day (7/17)
   // public holidays from 2026, with substitute holidays. Lunar dates (Seollal, Chuseok, Buddha's
   // Birthday) are already converted. Extend this list each year; temporary holidays are added when declared.
   // [date, English, Korean, kind]  kind: h = holiday, s = substitute holiday, e = election day
@@ -20,7 +20,7 @@
     ['2026-02-18', 'Seollal holiday', '설날 연휴', 'h'],
     ['2026-03-01', 'Independence Movement Day', '삼일절', 'h'],
     ['2026-03-02', 'Substitute holiday (Independence Movement Day)', '대체공휴일', 's'],
-    ['2026-05-01', 'Labour Day', '노동절', 'h'],
+    ['2026-05-01', 'Labor Day', '노동절', 'h'],
     ['2026-05-05', "Children's Day", '어린이날', 'h'],
     ['2026-05-24', "Buddha's Birthday", '부처님오신날', 'h'],
     ['2026-05-25', "Substitute holiday (Buddha's Birthday)", '대체공휴일', 's'],
@@ -42,8 +42,8 @@
     ['2027-02-08', 'Seollal holiday', '설날 연휴', 'h'],
     ['2027-02-09', 'Substitute holiday (Seollal)', '대체공휴일', 's'],
     ['2027-03-01', 'Independence Movement Day', '삼일절', 'h'],
-    ['2027-05-01', 'Labour Day', '노동절', 'h'],
-    ['2027-05-03', 'Substitute holiday (Labour Day)', '대체공휴일', 's'],
+    ['2027-05-01', 'Labor Day', '노동절', 'h'],
+    ['2027-05-03', 'Substitute holiday (Labor Day)', '대체공휴일', 's'],
     ['2027-05-05', "Children's Day", '어린이날', 'h'],
     ['2027-05-13', "Buddha's Birthday", '부처님오신날', 'h'],
     ['2027-06-06', 'Memorial Day', '현충일', 'h'],

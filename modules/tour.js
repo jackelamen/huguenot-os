@@ -4,7 +4,7 @@
    Settings > Walkthrough replays the whole tour, one chapter or one step.
    Text: English is the key, Korean goes into the shared i18n table (HHOS_I18N.KO).
    Anchors: sidebar a[href="#id"], .lens, #bell, #langsw, #newtask, .page-head and a few
-   module ids. If a target is missing the step is skipped (optional) or shown centred. */
+   module ids. If a target is missing the step is skipped (optional) or shown centered. */
 (function () {
   'use strict';
   const VERSION = 1;
@@ -58,13 +58,13 @@
       en: { title: 'Your own day', body: 'Home is your daily summary. Inbox holds what needs you. Tasks lists your work. Calendar shows holidays and who is away.' },
       ko: { title: '나의 하루', body: '홈은 하루 요약입니다. 받은 알림에는 내가 처리할 일이 모입니다. 작업은 내 업무 목록, 캘린더는 공휴일과 부재 일정입니다.' } },
     { id: 'nav-sales', ch: 'start', side: true, target: navGroup(['crm', 'goals', 'invoices', 'close']), optional: true,
-      en: { title: 'Business: what the company runs on', body: 'CRM is the centre: every clinic, partner and client, each with one next action. Goals are the few company goals everything feeds. Invoice checker compares every invoice with contract prices before anyone pays. Month-end is the monthly close, step by step.' },
+      en: { title: 'Business: what the company runs on', body: 'CRM is the center: every clinic, partner and client, each with one next action. Goals are the few company goals everything feeds. Invoice checker compares every invoice with contract prices before anyone pays. Month-end is the monthly close, step by step.' },
       ko: { title: '사업: 회사가 움직이는 기반', body: 'CRM이 중심입니다. 모든 의원, 파트너, 고객이 있고 각각 다음 할 일이 하나씩 있습니다. 목표는 모든 일이 기여하는 몇 가지 회사 목표입니다. 계산서 점검은 지급 전에 모든 계산서를 계약 단가와 대조합니다. 월마감은 매달 마감을 단계별로 보여줍니다.' } },
     { id: 'nav-work', ch: 'start', side: true, target: navGroup(['projects', 'meetings', 'chat']),
       en: { title: 'Work: projects and conversation', body: 'Open projects sit under Projects with their open tasks; a sub-project folds under its parent. Meetings turn notes into action items. Channels are for conversation.' },
       ko: { title: '업무: 프로젝트와 대화', body: '진행 중인 프로젝트가 진행 중인 작업 수와 함께 프로젝트 아래에 보이고, 하위 프로젝트는 상위 프로젝트 아래에 접혀 있습니다. 회의 메모의 실행 항목은 작업이 됩니다. 채널은 대화를 위한 곳입니다.' } },
     { id: 'nav-resources', ch: 'start', side: true, target: navGroup(['roles', 'docs', 'learn']),
-      en: { title: 'Resources', body: 'Roles & duties says who does each piece of work and who signs it off. Docs & files keeps SOPs, templates and contracts in one place. Tutorials let you practise the CRM, goals and projects on the real screens without saving anything. Settings, at the bottom, has your profile and language.' },
+      en: { title: 'Resources', body: 'Roles & duties says who does each piece of work and who signs it off. Docs & files keeps SOPs, templates and contracts in one place. Tutorials let you practice the CRM, goals and projects on the real screens without saving anything. Settings, at the bottom, has your profile and language.' },
       ko: { title: '자료실', body: '역할과 책임은 각 업무를 누가 하고 누가 승인하는지 보여줍니다. 문서·파일에는 SOP, 서식, 계약서가 한곳에 있습니다. 튜토리얼에서는 실제 화면에서 CRM, 목표, 프로젝트를 저장 없이 연습할 수 있습니다. 맨 아래 설정에는 프로필과 언어가 있습니다.' } },
     { id: 'nav-admin', ch: 'start', side: true, admin: true, target: first('.side-foot select#drole', '.side-foot a[href="#settings"]'),
       en: { title: 'Admin', body: 'You are an admin. You set the company goals and the roles chart, manage people and sign-in access in Settings, and you can change anything. Members change their own work and ask before giving work to someone else.' },
@@ -85,7 +85,7 @@
       ko: { title: '빠른 추가', body: '작업을 입력하고 Enter를 누르면 오늘 마감으로 내 목록에 들어갑니다. 담당자, 마감일, 프로젝트를 정하려면 위쪽의 새 작업을 쓰세요.' } },
 
     { id: 'crm-pipeline', ch: 'crm', route: 'crm', target: ['.mod-crm .crm-bar', '.mod-crm .crm-figs'],
-      en: { title: 'CRM is the centre', body: 'Every clinic, partner and client lives here. Pick a pipeline (Existing clinics, New clinic openings, CSO partners, Marketing clients) and, with the faces on the right, whose accounts. The figures show what is open, what is trading and which company goal it feeds.' },
+      en: { title: 'CRM is the center', body: 'Every clinic, partner and client lives here. Pick a pipeline (Existing clinics, New clinic openings, CSO partners, Marketing clients) and, with the faces on the right, whose accounts. The figures show what is open, what is trading and which company goal it feeds.' },
       ko: { title: 'CRM이 중심입니다', body: '모든 의원, 파트너, 고객이 여기 있습니다. 파이프라인(기존 의원, 신규 개원, CSO 파트너, 마케팅 고객)을 고르고, 오른쪽 얼굴로 담당자를 고르세요. 숫자는 진행 중인 기회, 거래 중인 거래처, 기여하는 회사 목표를 보여줍니다.' } },
     { id: 'crm-next', ch: 'crm', route: 'crm', target: first('.mod-crm .crm-due', '.mod-crm .crm-board'), optional: true,
       en: { title: 'One next action per account', body: 'Every account carries one next action, and it is a real task on someone’s list. Overdue and due-soon actions line up here so nothing goes quiet.' },
@@ -202,7 +202,7 @@
     { id: 'done', ch: 'end', route: 'home/me',
       en: { title: 'You are ready', body: 'Start each morning on Home, keep each CRM account’s next action current, and answer requests in your Inbox. You can replay any step from Settings, Walkthrough.' },
       ko: { title: '준비가 끝났습니다', body: '매일 아침 홈에서 시작하고, CRM 거래처마다 다음 할 일을 최신으로 유지하고, 받은 알림의 요청에 답하세요. 설정 > 사용 안내에서 언제든 어느 단계든 다시 볼 수 있습니다.' },
-      extra: [{ en: 'To practise the CRM, goals and projects hands-on, open Tutorials in the sidebar.', ko: '직접 해 보며 CRM, 목표, 프로젝트를 연습하려면 사이드바의 튜토리얼을 여세요.' }] },
+      extra: [{ en: 'To practice the CRM, goals and projects hands-on, open Tutorials in the sidebar.', ko: '직접 해 보며 CRM, 목표, 프로젝트를 연습하려면 사이드바의 튜토리얼을 여세요.' }] },
   ];
 
   // UI strings for the tour card and the Settings section.

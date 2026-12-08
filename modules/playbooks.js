@@ -206,7 +206,7 @@
     if (!(opts && opts.force) && !canCancel(run)) { ui().toast('Only an admin or whoever started it can cancel a checklist', 'bad'); return; }
     runTasks(run.id).filter((t) => t.status !== 'done').forEach((t) => store().remove('tasks', t.id, { raw: true }));
     store().put('pb_runs', { id: run.id, status: 'cancelled', cancelledAt: new Date().toISOString() }, { raw: true });
-    ui().toast(tx('Checklist cancelled. Finished steps are kept.', '체크리스트를 취소했습니다. 끝난 단계는 남겨 둡니다.'));
+    ui().toast(tx('Checklist canceled. Finished steps are kept.', '체크리스트를 취소했습니다. 끝난 단계는 남겨 둡니다.'));
   }
 
   /** Remove a run as if it never started: its tasks (done or not), its start notifications and the run itself. */
