@@ -7,7 +7,8 @@
      { type: 'note', source: 'email' | 'drive', id, from, subject, date, text?, html?, url?, authResults?, fileName? }
 
    A note is accepted only from a team member's address (members list, or the email on a person),
-   and for email only when Gmail's checks passed (DKIM or SPF). It is attached to the matching
+   and for email only when Gmail's checks passed (DKIM or SPF). A Drive file owned by the company
+   account itself goes to the first admin (the folder's sharing is the gate there). It is attached to the matching
    meeting (same day, sender attends, similar title) or becomes a new meeting owned by the sender,
    then AI reads it and leaves suggestions for the owner. Every pickup is logged in ai_intake. */
 import { cleanSubject, emailOf, htmlToText, kst, matchMeeting, peopleOf, personForEmail, senderVerified, settingsOf, type Row } from '../_shared/core.ts';
@@ -55,7 +56,11 @@ async function intake(b: Row, now: Date) {
   const s = settingsOf(await db.get('ai_settings', 'main'));
   if (!s.enabled || !(b.source === 'email' ? s.intakeEmail : s.intakeDrive)) return done('skipped', { reason: 'off' });
   if (b.source === 'email' && !senderVerified(b.authResults)) return done('skipped', { reason: 'unverified' });
-  const person = personForEmail(email, await members(), peopleOf(await db.list('people')));
+  const team = await members();
+  let person = personForEmail(email, team, peopleOf(await db.list('people')));
+  // Drive: a file the company account owns (made or uploaded there) has no member as owner. Only people the
+  // folder is shared with can add files, so it goes to the first admin, who can pass the suggestions on.
+  if (!person && b.source === 'drive') { person = team.find((m) => m.active && m.role === 'admin')?.person_id || ''; log.ownerFallback = true; }
   if (!person) return done('skipped', { reason: 'unknown_sender' });
   log.person = person;
 
