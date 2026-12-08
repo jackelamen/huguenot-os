@@ -83,13 +83,13 @@
         <div class="field full"><label>Members</label><div class="prj-mem">${ctx.people.map((x) => `<label class="prj-chip"><input type="checkbox" data-mem value="${e(x.id)}"${(p.members || []).includes(x.id) ? ' checked' : ''}>${ui.avatar(x.id)}<span>${e(ui.personName(x.id, true))}</span></label>`).join('')}</div></div>
         <div class="field full"><label>Feeds company goal</label><select name="goalId"><option value="">None yet</option>${store.list('goals').filter((g) => g.id === p.goalId || !window.HHOS_GOALS || !window.HHOS_GOALS.isPast(g)).map((g) => `<option value="${e(g.id)}"${g.id === p.goalId ? ' selected' : ''}>${e(g.title)}</option>`).join('')}</select></div>
         <div class="field full"><label>What done looks like <span class="muted" style="font-weight:400">(optional)</span></label><textarea name="description" style="min-height:64px">${e(p.description || '')}</textarea></div>
-        <details class="more"${p.id ? ' open' : ''}><summary>More options <span class="muted">part of, company, status, dates, colour</span></summary><div class="form">
+        <details class="more"${p.id ? ' open' : ''}><summary>More options <span class="muted">part of, company, status, dates, color</span></summary><div class="form">
         <div class="field"><label>Part of</label><select name="parentId"><option value="">Nothing: a top-level project</option>${store.list('projects').filter((x) => x.id !== p.id && !descendants(store, p.id).has(x.id) && x.status !== 'done').map((x) => `<option value="${e(x.id)}"${x.id === p.parentId ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>
         ${HHOS.teams.list().length ? `<div class="field"><label>Team</label><select name="teamId">${HHOS.teams.options(p.teamId)}</select></div>` : ''}
         <div class="field"><label>Company</label><select name="company">${COMPANIES.map(([v, l]) => `<option value="${v}"${p.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select name="status">${PSTATUS.map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
-        <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#2445d4')}" style="min-height:40px;padding:2px"></div>
+        <div class="field"><label>Color</label><input type="color" name="color" value="${e(p.color || '#2445d4')}" style="min-height:40px;padding:2px"></div>
         ${ui.sprints ? `<div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>` : ''}
         </div></details>
       </div>`,

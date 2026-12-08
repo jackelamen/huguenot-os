@@ -49,7 +49,7 @@
       setup(S) { S.before = ids('crm_accounts'); },
       steps: [
         { id: 'crm-intro',
-          en: { title: 'Practise the CRM', body: 'You will add a clinic and take it from first contact to trading. This is practice mode: everything you do disappears when the tutorial ends, and nobody is notified.' },
+          en: { title: 'Practice the CRM', body: 'You will add a clinic and take it from first contact to trading. This is practice mode: everything you do disappears when the tutorial ends, and nobody is notified.' },
           ko: { title: 'CRM 연습', body: '의원을 하나 추가해서 첫 연락부터 거래 시작까지 진행해 봅니다. 연습 모드입니다. 여기서 한 일은 튜토리얼이 끝나면 모두 사라지고, 누구에게도 알림이 가지 않습니다.' } },
         { id: 'crm-bar', route: 'crm', target: ['.mod-crm .crm-bar'],
           en: { title: 'Four pipelines', body: 'Existing clinics, New clinic openings, CSO partners and Marketing clients. Each button shows how many are open. The faces on the right filter by owner.' },
@@ -107,10 +107,10 @@
       },
       steps: [
         { id: 'goals-intro', when: admin,
-          en: { title: 'Practise company goals', body: 'You will set a goal, link a project to it, finish a task and watch the goal move. Practice mode: nothing is saved and nobody is notified.' },
+          en: { title: 'Practice company goals', body: 'You will set a goal, link a project to it, finish a task and watch the goal move. Practice mode: nothing is saved and nobody is notified.' },
           ko: { title: '회사 목표 연습', body: '목표를 정하고, 프로젝트를 연결하고, 작업을 끝내 목표가 움직이는 것을 봅니다. 연습 모드라 아무것도 저장되지 않고 알림도 가지 않습니다.' } },
         { id: 'goals-intro-m', when: () => !admin(),
-          en: { title: 'Practise company goals', body: 'Admins set the company goals. Your part is to make sure your work feeds one, and to finish it. You will link a project to a goal and watch the goal move. Practice mode: nothing is saved and nobody is notified.' },
+          en: { title: 'Practice company goals', body: 'Admins set the company goals. Your part is to make sure your work feeds one, and to finish it. You will link a project to a goal and watch the goal move. Practice mode: nothing is saved and nobody is notified.' },
           ko: { title: '회사 목표 연습', body: '회사 목표는 관리자가 정합니다. 내 몫은 내 일이 목표에 기여하게 하고, 그 일을 끝내는 것입니다. 프로젝트를 목표에 연결하고 목표가 움직이는 것을 봅니다. 연습 모드라 아무것도 저장되지 않고 알림도 가지 않습니다.' } },
         { id: 'goals-page', route: 'goals', target: ['.mod-goals .page-head'],
           en: { title: 'Company goals', body: 'A few big-picture goals for the year or the quarter. Nobody types progress in: it comes from the projects, CRM pipelines and checklists that feed each goal.' },
@@ -163,7 +163,7 @@
       setup(S) { S.before = ids('projects'); },
       steps: [
         { id: 'prj-intro',
-          en: { title: 'Practise projects and tasks', body: 'You will create a project, add two tasks and finish one. Practice mode: nothing is saved and nobody is notified.' },
+          en: { title: 'Practice projects and tasks', body: 'You will create a project, add two tasks and finish one. Practice mode: nothing is saved and nobody is notified.' },
           ko: { title: '프로젝트와 작업 연습', body: '프로젝트를 만들고, 작업 두 개를 추가하고, 하나를 끝내 봅니다. 연습 모드라 아무것도 저장되지 않고 알림도 가지 않습니다.' } },
         { id: 'prj-new', do: true, route: 'projects', target: '.mod-projects #np', done: () => modalOpen(),
           en: { title: 'Start a project', body: 'Click New project.' },
@@ -211,7 +211,7 @@
   const UI_KO = {
     'Tutorials': '튜토리얼', 'Practice mode': '연습 모드', 'Nothing you do here is saved': '여기서 한 일은 저장되지 않습니다', 'Exit': '나가기',
     'Your turn': '직접 해 보세요', 'Done': '완료', 'Next': '다음', 'Back': '이전', 'Finish': '마침', 'Skip this step': '이 단계 건너뛰기',
-    'Show me where': '위치 보기', 'Close the tutorial': '튜토리얼 닫기', 'Start': '시작', 'Practise again': '다시 연습',
+    'Show me where': '위치 보기', 'Close the tutorial': '튜토리얼 닫기', 'Start': '시작', 'Practice again': '다시 연습',
     'Finished': '완료함', 'Not started': '시작 전', 'Started': '진행함',
     'Learn the main workflows by doing them on the real screens. Tutorials run in practice mode: nothing you do is saved and nobody is notified.': '실제 화면에서 직접 해 보며 주요 업무 흐름을 익힙니다. 튜토리얼은 연습 모드로 진행되어 여기서 한 일은 저장되지 않고 누구에게도 알림이 가지 않습니다.',
     'Tutorial finished. Practice changes were thrown away.': '튜토리얼을 마쳤습니다. 연습한 내용은 지웠습니다.',
@@ -516,7 +516,7 @@
           return `<div class="card tut-row"><span class="tut-ic" style="--tc:${tu.tone || 'var(--accent)'}">${ctx.ui.icon(tu.icon || 'learn', 22)}</span>
             <div><h2>${esc(t(tu.en.title))}</h2><p>${esc(t(tu.en.desc))}</p>
               <div class="tut-meta"><span>${esc(tp('{n} min', { n: tu.minutes }))}</span><span>·</span><span>${esc(tp('{n} steps', { n }))}</span><span>·</span>${done ? `<span class="okc">✓ ${esc(t('Finished'))}</span>` : `<span>${esc(t(st ? 'Started' : 'Not started'))}</span>`}</div></div>
-            <button class="btn ${done ? '' : 'primary'}" data-tut="${esc(tu.id)}">${esc(t(done ? 'Practise again' : 'Start'))}</button></div>`;
+            <button class="btn ${done ? '' : 'primary'}" data-tut="${esc(tu.id)}">${esc(t(done ? 'Practice again' : 'Start'))}</button></div>`;
         }).join('')}</div>
         <p class="tut-foot">${esc(t('For a tour of every page, use Settings, Walkthrough.'))}${admin() ? '' : ' ' + esc(t('Admins see extra steps for setting goals.'))}</p>`;
       el.querySelectorAll('[data-tut]').forEach((b) => (b.onclick = () => start(b.dataset.tut, { returnTo: 'learn' })));

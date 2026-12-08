@@ -122,7 +122,7 @@
         ui.modal({
           title: isNew ? 'New team' : 'Edit ' + t.name, saveLabel: isNew ? 'Create team' : 'Save',
           body: `<div class="form"><div class="field"><label>Name</label><input name="name" required value="${e(t.name || '')}" placeholder="e.g. Sales"></div>
-            <div class="field"><label>Colour</label><select name="color">${TEAM_COLORS.map(([v, l]) => `<option value="${v}"${t.color === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+            <div class="field"><label>Color</label><select name="color">${TEAM_COLORS.map(([v, l]) => `<option value="${v}"${t.color === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             <div class="field"><label>Lead</label><select name="lead">${ui.personOptions(t.lead, true)}</select></div>
             <div class="field full"><label>People on this team</label><div class="row" style="gap:6px 16px">${HHOS.people().map((p) => `<label class="row" style="gap:6px;color:var(--ink);font-weight:400"><input type="checkbox" data-m="${e(p.id)}" ${(t.members || []).includes(p.id) ? 'checked' : ''}> ${ui.avatar(p.id)} ${e(ui.personName(p.id))}</label>`).join('')}</div></div>
             <p class="small muted field full" style="margin:0">Give projects and objectives this team in their own forms. Tasks follow their project's team.</p></div>`,
@@ -195,7 +195,7 @@
           title: isNew ? 'Add person' : 'Edit ' + p.name,
           body: `<div class="form"><div class="field"><label>Name</label><input name="name" required value="${e(p.name || '')}"></div><div class="field"><label>Korean name</label><input name="ko" value="${e(p.ko || '')}"></div>
             <div class="field"><label>Job title</label><input name="role" value="${e(p.role || '')}"></div>
-            ${HHOS.isAdmin() ? `<div class="field"><label>Id</label><input name="id" value="${e(p.id || '')}" ${isNew ? '' : 'readonly'} placeholder="short, lowercase"></div>` : `<input type="hidden" name="id" value="${e(p.id || '')}">`}<div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#4f5b66')}" style="padding:2px"></div>
+            ${HHOS.isAdmin() ? `<div class="field"><label>Id</label><input name="id" value="${e(p.id || '')}" ${isNew ? '' : 'readonly'} placeholder="short, lowercase"></div>` : `<input type="hidden" name="id" value="${e(p.id || '')}">`}<div class="field"><label>Color</label><input type="color" name="color" value="${e(p.color || '#4f5b66')}" style="padding:2px"></div>
             <div class="field full"><label>Note</label><input name="note" value="${e(p.note || '')}" placeholder="e.g. Joins Feb 2027"></div></div>`,
           onSave(f) {
             const d = ui.formData(f); if (!d.name) return false;

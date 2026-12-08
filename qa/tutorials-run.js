@@ -25,7 +25,7 @@ const role = process.argv[2] || 'admin', lang = process.argv[3] || 'en', shots =
   async function run(id, fn) { await pg.goto('http://app.local/#learn'); await pg.waitForSelector('.mod-learn [data-tut]'); await pg.click(`[data-tut=${id}]`); await fn(); await pg.waitForFunction(() => !HHOS_TUTORIALS.running); await pg.waitForTimeout(400); console.log(id, 'done; steps', n, 'store', await snap()); n = 0; }
 
   await run('crm', async () => {
-    await step(T('Practise the CRM', 'CRM 연습')); await shot('crm-01-intro'); await next();
+    await step(T('Practice the CRM', 'CRM 연습')); await shot('crm-01-intro'); await next();
     await step(T('Four pipelines', '네 개의')); await shot('crm-02-bar'); await next();
     await step(T('Add an account', '거래처 추가')); await shot('crm-03-add'); await pg.click('.mod-crm [data-a=account]');
     await step(T('Name it', '이름을')); await pg.fill('.crm-modal [name=name]', '연습 의원'); await shot('crm-04-form'); await pg.click('.crm-modal button.primary');
@@ -39,7 +39,7 @@ const role = process.argv[2] || 'admin', lang = process.argv[3] || 'en', shots =
     await step(T('CRM loop', '기본 흐름')); await next();
   });
   await run('projects', async () => {
-    await step(T('Practise projects', '프로젝트와 작업 연습')); await next();
+    await step(T('Practice projects', '프로젝트와 작업 연습')); await next();
     await step(T('Start a project', '프로젝트 시작')); await pg.click('.mod-projects #np');
     await step(T('Name, people', '이름, 사람')); await pg.fill('.overlay [name=name]', '연습 프로젝트'); await shot('prj-01-form'); await pg.click('.overlay button[type=submit]');
     await step(T('Add a task', '작업 추가')); await shot('prj-02-add'); await pg.click('.mod-projects #nt');
@@ -54,12 +54,12 @@ const role = process.argv[2] || 'admin', lang = process.argv[3] || 'en', shots =
   });
   await run('goals', async () => {
     if (role === 'admin') {
-      await step(T('Practise company goals', '회사 목표 연습')); await next();
+      await step(T('Practice company goals', '회사 목표 연습')); await next();
       await step(T('Company goals', '회사 목표')); await next();
       await step(T('Set a goal', '목표 정하기')); await pg.click('.mod-goals #ng');
       await step(T('One sentence', '한 문장')); await pg.fill('.overlay [name=title]', '10 new clinics trading'); await pg.click('.overlay label:has([data-proj][value=tut_prj])'); await shot('goal-01-form'); await pg.click('.overlay button[type=submit]');
     } else {
-      await step(T('Practise company goals', '회사 목표 연습')); await shot('goal-m-01'); await next();
+      await step(T('Practice company goals', '회사 목표 연습')); await shot('goal-m-01'); await next();
       await step(T('Company goals', '회사 목표')); await next();
       await step(T('Work that feeds nothing', '목표와 연결되지')); await shot('goal-m-02-loose'); await next();
       await step(T('Open your project', '내 프로젝트')); await pg.click('.mod-projects #ep');

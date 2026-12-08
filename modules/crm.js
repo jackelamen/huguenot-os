@@ -558,7 +558,7 @@
       if (!(from && from.won) || (to && to.won)) return '';
       const r = PB.onCrmLeave(saved); let note = r.removed.length ? ' The set-up checklist it started was removed.' : '';
       r.kept.forEach((run) => { const pg = PB.progress(run);
-        if (confirm(tr(`${saved.name} has a set-up checklist with ${pg.done} of ${pg.total} steps done.\n\nOK: cancel the remaining steps (finished steps are kept).\nCancel: keep the checklist.`, `${saved.name}의 등록 체크리스트가 ${pg.total}단계 중 ${pg.done}단계 끝났습니다.\n\n확인: 남은 단계를 취소합니다 (끝난 단계는 유지).\n취소: 체크리스트를 그대로 둡니다.`))) { PB.cancel(run, { force: true }); note += ' Remaining checklist steps were cancelled.'; } });
+        if (confirm(tr(`${saved.name} has a set-up checklist with ${pg.done} of ${pg.total} steps done.\n\nOK: cancel the remaining steps (finished steps are kept).\nCancel: keep the checklist.`, `${saved.name}의 등록 체크리스트가 ${pg.total}단계 중 ${pg.done}단계 끝났습니다.\n\n확인: 남은 단계를 취소합니다 (끝난 단계는 유지).\n취소: 체크리스트를 그대로 둡니다.`))) { PB.cancel(run, { force: true }); note += ' Remaining checklist steps were canceled.'; } });
       return note;
     }
     // Next action <-> Tasks: one linked task per account (a.nextTaskId), kept in sync on save.
