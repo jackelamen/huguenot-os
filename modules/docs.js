@@ -33,7 +33,9 @@
   async function storeFile(ctx, file) {
     const sb = window.HHOS.supabase;
     if (sb) {
-      const path = ctx.ui.uid() + '/' + file.name.replace(/[^\w.\-가-힣]+/g, '_');
+      // Storage keys allow ASCII only, so a Korean file name would fail; the real name is kept on the doc row.
+      const ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name) || [])[1];
+      const path = ctx.ui.uid() + '/' + (file.name.replace(/[^\w.\-]+/g, '_').replace(/^[_.]+/, '').slice(-80) || 'file' + (ext ? '.' + ext : ''));
       const { error } = await sb.storage.from('files').upload(path, file);
       if (error) throw error;
       return { path };

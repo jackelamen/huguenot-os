@@ -178,6 +178,17 @@ begin
     raise exception 'Only admins change AI settings.' using errcode = '42501';
   end if;
 
+  -- Task files (app/attachments.js): the uploader (by) owns the row. Anyone may clear the files of a task
+  -- that no longer exists, so deleting a task takes its files with it.
+  if c = 'task_files' then
+    if tg_op = 'INSERT' and coalesce(new.data ->> 'by', '') <> me then
+      raise exception 'Files are added in your own name.' using errcode = '42501';
+    end if;
+    if tg_op = 'DELETE' and not exists (select 1 from public.records r where r.coll = 'tasks' and r.id = old.data ->> 'taskId') then
+      return old;
+    end if;
+  end if;
+
   if tg_op = 'INSERT' then
     -- Checklist steps (tasks with a run id, modules/playbooks.js) go straight to the owner the Roles chart names.
     if c = 'tasks' and coalesce(new.data ->> 'run', '') <> '' then return new; end if;
@@ -233,14 +244,22 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- ---------------------------------------------------------------- files
-insert into storage.buckets (id, name, public) values ('files', 'files', false)
-on conflict (id) do nothing;
+-- Private bucket: files open only through links signed for a signed-in member. 25 MB per file.
+insert into storage.buckets (id, name, public, file_size_limit) values ('files', 'files', false, 26214400)
+on conflict (id) do update set public = false, file_size_limit = 26214400;
 drop policy if exists "team files read"   on storage.objects;
 drop policy if exists "team files write"  on storage.objects;
 drop policy if exists "team files delete" on storage.objects;
 create policy "team files read"   on storage.objects for select to authenticated using (bucket_id = 'files' and public.is_member());
 create policy "team files write"  on storage.objects for insert to authenticated with check (bucket_id = 'files' and public.can_write());
-create policy "team files delete" on storage.objects for delete to authenticated using (bucket_id = 'files' and public.can_write());
+-- A file is removed by whoever uploaded it or an admin. Task files (tasks/<taskId>/...) may also be removed
+-- by anyone once their task is deleted, so the task's files go with it.
+create policy "team files delete" on storage.objects for delete to authenticated using (
+  bucket_id = 'files' and public.can_write() and (
+    owner_id = auth.uid()::text or public.is_admin()
+    or (name like 'tasks/%' and not exists (select 1 from public.records r where r.coll = 'tasks' and r.id = split_part(name, '/', 2)))
+  )
+);
 
 -- ---------------------------------------------------------------- bootstrap
 -- Add the first admin (use your own email and person id), then add everyone else in the app:

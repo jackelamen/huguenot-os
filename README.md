@@ -43,6 +43,10 @@ To share data across the team and turn on accounts:
 
 AI reads meeting notes and suggests tasks, decisions and CRM updates; a person accepts each one. The browser part is `modules/ai.js` (panel on each meeting, Inbox > AI suggestions, Settings > AI at `#ai`). The server part is two Supabase Edge Functions in `supabase/functions` (Claude Haiku 5.5 through the `llm()` helper, budget guard, quote check), and notes arrive by email or a Drive folder through `tools/apps-script/notes-intake.gs`, which runs in the company Google account. Setup and deploy steps: `docs/ai-setup.md`. Server tests: `node --experimental-strip-types qa/ai.test.mjs`.
 
+## Files on tasks
+
+`app/attachments.js` adds a Files area to every task (picker, drag and drop, paste, photo viewer). Rows are in `task_files` (`taskId`, `name`, `size`, `type`, `path`, `by`); the files are in the private Storage bucket `files` under `tasks/<taskId>/`, opened through one-hour signed links. The uploader or an admin removes a file; a deleted task takes its files with it (rules in `records_guard()` and the bucket policies in `supabase/schema.sql`). Practice mode never uploads. Plain-language notes: `docs/task-files.md`.
+
 ## Walkthrough for new members
 
 `modules/tour.js` runs a step-by-step tour of the real screens on each person's first visit. Progress is saved per person in `tour_progress` (row id = person id). Settings > Walkthrough replays the whole tour, one chapter or one step. Admin-only steps are shown to admins only. Steps anchor on existing selectors (sidebar `a[href="#id"]`, `.lens`, `#bell`, `#langsw`, `#newtask`, `.page-head`); if you rename one, update `STEPS` in tour.js. Tour text is English with Korean added to the shared i18n table.

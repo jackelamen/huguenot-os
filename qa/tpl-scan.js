@@ -2,7 +2,7 @@
 const fs = require('fs'); const vm = require('vm'); const ROOT = require('path').resolve(__dirname, '..');
 const ctx = { document: { readyState: 'complete', addEventListener() {}, body: null, title: '', documentElement: {} }, localStorage: { getItem: () => 'ko', setItem() {} }, navigator: { language: 'ko' }, MutationObserver: function () { this.observe = () => {}; } }; ctx.window = ctx; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(ROOT + '/app/i18n.js', 'utf8'), ctx); const t = ctx.HHOS_I18N.t;
-const files = ['app/core.js', ...fs.readdirSync(ROOT + '/modules').filter((f) => f.endsWith('.js') && f !== 'tour.js').map((f) => 'modules/' + f)];
+const files = ['app/core.js', 'app/attachments.js', ...fs.readdirSync(ROOT + '/modules').filter((f) => f.endsWith('.js') && f !== 'tour.js').map((f) => 'modules/' + f)];
 let total = 0;
 for (const f of files) {
   const src = fs.readFileSync(ROOT + '/' + f, 'utf8'); const res = new Set();

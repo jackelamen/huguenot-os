@@ -211,7 +211,7 @@
         <div class="board" style="--cols:${cols.length}">${cols.map(([s, l]) => {
           const ts = tasks.filter((t) => (t.status || 'todo') === s).sort((a, b) => (a.order || 0) - (b.order || 0));
           return `<div class="col" data-col="${s}"><div class="col-h"><span>${e(l)}</span><span class="n">${ts.length}</span></div>
-            ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${ui.points && t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
+            ${ts.map((t) => `<div class="kc" draggable="true" data-id="${e(t.id)}"><div>${e(t.title)}</div><div class="ft"><span class="prio ${e(t.priority || 'low')}"></span>${ui.points && t.points != null && t.points !== '' ? `<span class="pts">${e(t.points)} pt</span>` : ''}${ui.dueHtml(t)}${(t.comments || []).length ? `<span class="due">💬 ${(t.comments || []).length}</span>` : ''}${window.HHOS_FILES ? window.HHOS_FILES.badge(t.id) : ''}${ui.avatar(t.assignee)}</div></div>`).join('')}
             ${s === 'todo' || s === 'backlog' ? `<form class="qa" data-qa="${s}"><input placeholder="+ Add a task" aria-label="Quick add task"></form>` : ''}</div>`;
         }).join('')}</div>`;
       const ssel = pb.querySelector('#ss'); if (ssel) ssel.onchange = (ev) => { state.sprint = ev.target.value; draw(); };
