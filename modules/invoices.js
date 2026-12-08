@@ -185,6 +185,34 @@
 .inv-lh{margin:22px 0 10px;align-items:baseline;gap:10px}.inv-lh h3{margin:0;font-size:16px}
 .inv-c{font-size:13px;font-weight:600}.inv-c.bad{color:var(--bad)}.inv-c.warn{color:var(--warn)}
 @media(max-width:700px){.inv-sum{grid-template-columns:1fr}}
+.inv-bar{gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.inv-chips{display:flex;gap:6px;flex-wrap:wrap}.inv-chips button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 11px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.inv-chips button em,.seg button em{font-style:normal;color:var(--muted);font-size:12px}.inv-chips button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.inv-sd{width:8px;height:8px;border-radius:50%;background:var(--line-2);display:inline-block;flex:none}.inv-sd.bad{background:var(--bad)}.inv-sd.warn{background:var(--warn)}.inv-sd.ok{background:var(--ok)}
+.inv-grp{margin-bottom:22px}.inv-gh{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-size:14px}.inv-gh span{color:var(--muted);font-size:13px}.inv-gh .inv-gh-sum{margin-left:auto;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.inv-rows{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--lift);overflow:hidden}
+.inv-r,.inv-pr{all:unset;box-sizing:border-box;display:grid;grid-template-columns:76px minmax(0,1.6fr) minmax(0,1fr) 110px 150px;gap:14px;align-items:center;width:100%;padding:13px 18px;border-top:1px solid var(--line);cursor:pointer}
+.inv-pr{grid-template-columns:76px minmax(0,1.6fr) minmax(0,1fr) 150px}
+.inv-r:first-child,.inv-pr:first-child{border-top:0}.inv-r:hover,.inv-pr:hover{background:var(--panel2)}.inv-r:focus-visible,.inv-pr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.inv-tag{justify-self:start;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px}.inv-tag.ar{background:var(--sky-soft);color:var(--sky)}.inv-tag.ap{background:var(--accent-soft);color:var(--accent)}
+.inv-r-m{display:flex;flex-direction:column;gap:2px;min-width:0}.inv-r-m b{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.inv-r-m small,.inv-r-d small,.inv-r-a small,.inv-pr-h small{color:var(--muted);font-size:12.5px}
+.inv-r-d{display:flex;flex-direction:column;gap:2px}.inv-r-d b{font-weight:500;font-size:13.5px}.inv-r-d b.bad{color:var(--bad);font-weight:650}.inv-r-d b.warn{color:var(--warn);font-weight:600}
+.inv-r-f{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.inv-r-a{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.inv-r-a b{font:650 16px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.inv-pr-h{display:flex;flex-direction:column;gap:2px}.inv-pr-h small.nx{color:var(--accent);font-weight:600}
+.inv-hint{margin:0;color:var(--muted);font-size:13.5px;max-width:720px}
+.inv-age-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.inv-age{display:flex;flex-direction:column;gap:14px}.inv-age-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.inv-age-h h3{margin:0 0 2px;font-size:16px}.inv-age-h>b{font:650 26px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.inv-age-k{font-size:13px;color:var(--muted)}.inv-age-k.bad{color:var(--bad);font-weight:600}
+.inv-stack{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--panel2);gap:2px}.inv-stack i{display:block;height:100%;min-width:3px}
+.b0{background:var(--sky)}.b1{background:#e0a21b}.b2{background:#e46f2c}.b3{background:var(--bad)}.b4{background:#7d1b12}
+.inv-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}.inv-legend span{display:inline-flex;align-items:center;gap:6px}.inv-legend i{width:8px;height:8px;border-radius:2px}.inv-legend b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.inv-legend .z{opacity:.55}
+.inv-age-rows{border-top:1px solid var(--line)}.inv-age-th,.inv-age-r{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 120px;gap:14px;align-items:center}
+.inv-age-th{font-size:12px;color:var(--muted);padding:10px 0 4px}.inv-age-th span:last-child{text-align:right}
+.inv-age-r{padding:10px 0;border-top:1px solid var(--line)}.inv-age-th+.inv-age-r{border-top:0}.inv-age-r .nm{display:flex;flex-direction:column;min-width:0}.inv-age-r .nm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.inv-age-r .nm small{font-size:12px;color:var(--muted)}.inv-age-r .nm small.bad{color:var(--bad);font-weight:600}
+.inv-age-r .am{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}.inv-age-r .inv-stack{height:8px}
+@media(max-width:1100px){.inv-age-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.inv-r{grid-template-columns:auto minmax(0,1fr) auto}.inv-r .inv-r-d,.inv-r .inv-r-f{grid-column:2}.inv-r .inv-r-a{grid-row:1;grid-column:3}.inv-pr{grid-template-columns:auto minmax(0,1fr) auto}.inv-pr .inv-pr-h{grid-column:2}.inv-pr .inv-r-a{grid-row:1;grid-column:3}}
 @media(max-width:600px){.inv-flag{grid-template-columns:auto minmax(0,1fr)}.inv-flag>:last-child{grid-column:2}}.inv-flag .s{font-size:12px;color:var(--muted)}
 .inv-list{display:flex;flex-direction:column;gap:8px}
 .inv table.tbl td.n,.inv table.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -198,13 +226,21 @@
 .inv-g .field,.inv-set .field{display:flex;flex-direction:column;gap:4px}
 .inv label{font-size:12px;color:var(--muted)}
 .inv-modal label{font-size:12px;color:var(--muted)}
-.inv input,.inv select,.inv textarea,.inv-modal input,.inv-modal select,.inv-modal textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);box-sizing:border-box;width:100%}
+.inv input,.inv select,.inv textarea,.inv-modal input,.inv-modal select,.inv-modal textarea{font:inherit;padding:7px 9px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--panel);color:var(--ink);box-sizing:border-box;width:100%}
 .inv-lines input{padding:5px 7px}
 .inv-lines td{padding:3px}
 .inv-modal .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.inv-drop{border:2px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted)}
+.inv-drop{border:2px dashed var(--line-2);border-radius:var(--radius);padding:30px 22px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:4px;background:var(--panel2)}.inv-drop b{color:var(--ink);font-size:15px}.inv-drop.on{border-color:var(--accent);background:var(--accent-soft)}
+.inv-pick{color:var(--accent);cursor:pointer;font-weight:600}
+.inv-imp{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}.inv-imp-side h3{margin:0 0 8px;font-size:15px}.inv-imp-side p{font-size:13.5px;margin:0 0 10px}
+.inv-hdrs{display:flex;flex-wrap:wrap;gap:6px}.inv-hdrs span{font-size:12.5px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+@media(max-width:900px){.inv-imp{grid-template-columns:1fr}}
 .inv-drop.on{border-color:var(--accent);color:var(--ink)}
-.inv-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.inv-setf{display:flex;flex-direction:column;gap:16px;max-width:860px}.inv-setf h3{margin:0 0 6px;font-size:16px}
+.inv-sr{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.inv-setf h3+.inv-sr{border-top:0}
+.inv-sr b{display:block;font-weight:600;font-size:14px}.inv-sr small{color:var(--muted);font-size:13px}
+.inv-u{display:flex;align-items:center;gap:8px}.inv-u em{font-style:normal;color:var(--muted);font-size:13px;min-width:26px}
+@media(max-width:640px){.inv-sr{grid-template-columns:1fr}}
 .inv textarea.csv{min-height:140px;font-family:ui-monospace,monospace;font-size:12px}
 `;
     document.head.appendChild(s);
@@ -353,21 +389,42 @@
     // ----- All invoices -----
     function vAll(b, D) {
       const { invs, flags, s, t } = D;
-      b.innerHTML = `<div class="row" style="margin-bottom:10px"><select data-dir style="width:auto"><option value="">Receivable + payable</option><option value="ar"${st.dir === 'ar' ? ' selected' : ''}>${dirLabel('ar')}</option><option value="ap"${st.dir === 'ap' ? ' selected' : ''}>${dirLabel('ap')}</option></select>
-        <select data-st style="width:auto"><option value="">Any status</option>${['Open', 'Part paid', 'Overdue', 'Paid', 'Void'].map((x) => `<option${st.status === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
-        <button class="btn ghost" data-exp style="margin-left:auto">Export flags CSV</button></div><div class="inv-wrap" data-t></div>`;
-      b.querySelector('[data-dir]').onchange = (e) => { st.dir = e.target.value; renderBody(); };
-      b.querySelector('[data-st]').onchange = (e) => { st.status = e.target.value; renderBody(); };
+      const fd = (d) => (ui.fmtDate ? ui.fmtDate(d) : d);
+      const KO = { Overdue: '연체', 'Part paid': '일부 지급', Open: '미결', Paid: '지급 완료', Void: '무효' };
+      const ORDER = ['Overdue', 'Part paid', 'Open', 'Paid', 'Void'];
+      const base = invs.filter((i) => (!st.dir || i.dir === st.dir) && matchQ(i));
+      const groups = ORDER.map((k) => [k, base.filter((i) => status(i, s, t)[0] === k).sort((x, y) => String(y.issueDate).localeCompare(String(x.issueDate)))]).filter(([, r]) => r.length);
+      const dirN = (d) => invs.filter((i) => (!d || i.dir === d) && matchQ(i)).length;
+      b.innerHTML = `<div class="row inv-bar"><div class="seg" role="tablist">${[['', trR('All', '전체')], ['ar', dirLabel('ar')], ['ap', dirLabel('ap')]].map(([v, l]) => `<button data-dir="${v}" class="${st.dir === v ? 'on' : ''}">${l} <em>${dirN(v)}</em></button>`).join('')}</div>
+        <div class="inv-chips">${groups.map(([k, r]) => `<button data-st="${k}" class="${st.status === k ? 'on' : ''}"><i class="inv-sd ${status(r[0], s, t)[1]}"></i>${trR(k, KO[k])} <em>${r.length}</em></button>`).join('')}</div>
+        <button class="btn ghost sm" data-exp style="margin-left:auto">${trR('Export flags CSV', '경고 CSV 내보내기')}</button></div><div data-t></div>`;
+      b.querySelectorAll('[data-dir]').forEach((x) => (x.onclick = () => { st.dir = x.dataset.dir; renderBody(); }));
+      b.querySelectorAll('[data-st]').forEach((x) => (x.onclick = () => { st.status = st.status === x.dataset.st ? '' : x.dataset.st; renderBody(); }));
       b.querySelector('[data-exp]').onclick = () => exportFlags(D);
-      const rows = invs.filter((i) => (!st.dir || i.dir === st.dir) && (!st.status || status(i, s, t)[0] === st.status) && matchQ(i))
-        .sort((x, y) => String(y.issueDate).localeCompare(String(x.issueDate)));
-      if (!rows.length) { b.querySelector('[data-t]').innerHTML = '<div class="empty">No invoices match.</div>'; return; }
-      b.querySelector('[data-t]').innerHTML = `<table class="tbl"><thead><tr><th>Type</th><th>Party</th><th>No.</th><th>Issued</th><th>Due</th><th class="n">Total</th><th class="n">Open</th><th>Status</th><th>Flags</th></tr></thead><tbody>
-        ${rows.map((i) => { const [sl, sc] = status(i, s, t); const fl = (flags.get(i.id) || []).filter((f) => !f.dismissed && f.sev !== 'info');
-          return `<tr class="clk" data-id="${esc(i.id)}"><td>${i.dir === 'ap' ? '매입' : '매출'}</td><td>${esc(partyName(i))}</td><td>${esc(i.number || '')}</td><td>${esc(i.issueDate || '')}</td>
-          <td>${esc(dueOf(i, s))}${i.dueDate ? '' : ' <span class="inv-note">(est.)</span>'}</td><td class="n">${krw(i.total)}</td><td class="n">${balance(i) > 0 ? krw(balance(i)) : '–'}</td>
-          <td><span class="pill ${sc}">${sl}</span></td><td>${fl.length ? `<span class="pill ${fl.some((f) => f.sev === 'bad') ? 'bad' : 'warn'}">${fl.length}</span>` : ''}</td></tr>`; }).join('')}</tbody></table>`;
-      b.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => editInvoice(tr.dataset.id)));
+      const shown = groups.filter(([k]) => !st.status || st.status === k);
+      const T = b.querySelector('[data-t]');
+      if (!shown.length) { T.innerHTML = `<div class="empty">${trR('No invoices match.', '맞는 계산서가 없습니다.')}</div>`; return; }
+      const row = (i) => {
+        const [sl] = status(i, s, t); const bal = balance(i); const due = dueOf(i, s);
+        const fl = (flags.get(i.id) || []).filter((f) => !f.dismissed && f.sev !== 'info'); const bad = fl.some((f) => f.sev === 'bad');
+        const late = due ? days(due, t) : null;
+        let dueTxt = '', dueCls = '';
+        if (sl === 'Paid') dueTxt = trR('Paid in full', '지급 완료');
+        else if (sl === 'Void') dueTxt = trR('Void', '무효');
+        else if (late == null) dueTxt = trR('No due date', '만기일 없음');
+        else if (late > 0) { dueTxt = trR(`${late} days overdue`, `${late}일 연체`); dueCls = 'bad'; }
+        else if (late === 0) { dueTxt = trR('Due today', '오늘 만기'); dueCls = 'warn'; }
+        else { dueTxt = trR(`Due in ${-late} days`, `${-late}일 후 만기`); if (-late <= s.dueSoonDays) dueCls = 'warn'; }
+        return `<button class="inv-r" data-id="${esc(i.id)}">
+          <span class="inv-tag ${i.dir === 'ap' ? 'ap' : 'ar'}">${esc(dirLabel(i.dir))}</span>
+          <span class="inv-r-m"><b>${esc(partyName(i) || trR('(no party)', '(거래처 없음)'))}</b><small>${esc(i.number || trR('no number', '번호 없음'))} · ${trR('issued', '발행')} ${esc(fd(i.issueDate))}</small></span>
+          <span class="inv-r-d"><b class="${dueCls}">${dueTxt}</b>${due && sl !== 'Paid' && sl !== 'Void' ? `<small>${esc(fd(due))}${i.dueDate ? '' : ' ' + trR('(est.)', '(추정)')}</small>` : ''}</span>
+          <span class="inv-r-f">${fl.length ? `<i class="inv-sd ${bad ? 'bad' : 'warn'}"></i>${trR(fl.length + (fl.length === 1 ? ' issue' : ' issues'), '경고 ' + fl.length + '건')}` : ''}</span>
+          <span class="inv-r-a"><b>${krw(sl === 'Paid' || sl === 'Void' ? i.total : bal)}</b>${sl === 'Part paid' ? `<small>${trR('of', '전체')} ${krw(i.total)}</small>` : ''}</span></button>`;
+      };
+      T.innerHTML = shown.map(([k, r]) => `<div class="inv-grp"><div class="inv-gh"><i class="inv-sd ${status(r[0], s, t)[1]}"></i><b>${trR(k, KO[k])}</b><span>${r.length}</span><span class="inv-gh-sum">${krw(r.reduce((a, i) => a + (k === 'Paid' || k === 'Void' ? (num(i.total) || 0) : Math.max(0, balance(i))), 0))}</span></div>
+        <div class="inv-rows">${r.map(row).join('')}</div></div>`).join('');
+      T.querySelectorAll('[data-id]').forEach((x) => (x.onclick = () => editInvoice(x.dataset.id)));
     }
     function exportFlags(D) {
       const q = (v) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
@@ -379,33 +436,50 @@
     // ----- Aging -----
     function vAging(b, D) {
       const { invs, s, t } = D;
-      const buckets = [['Not yet due', -Infinity, 0], ['1–30', 1, 30], ['31–60', 31, 60], ['61–90', 61, 90], ['90+', 91, Infinity]];
-      const section = (dir, title) => {
+      const buckets = [[trR('Not yet due', '만기 전'), -Infinity, 0, 'b0'], [trR('1–30 days late', '1–30일 연체'), 1, 30, 'b1'], [trR('31–60 days', '31–60일'), 31, 60, 'b2'], [trR('61–90 days', '61–90일'), 61, 90, 'b3'], [trR('Over 90 days', '90일 초과'), 91, Infinity, 'b4']];
+      const sum = (a) => a.reduce((x, c) => x + c, 0);
+      const stack = (v, tot) => `<span class="inv-stack">${v.map((x, j) => (x ? `<i class="${buckets[j][3]}" style="width:${(x / tot) * 100}%" title="${esc(buckets[j][0])}: ${krw(x)}"></i>` : '')).join('')}</span>`;
+      const section = (dir, title, who) => {
         const m = new Map();
         invs.filter((i) => !i.void && i.dir === dir && balance(i) > s.tolerance).forEach((i) => {
-          const k = partyName(i) || '(no party)'; const late = dueOf(i, s) ? days(dueOf(i, s), t) : 0;
+          const k = partyName(i) || trR('(no party)', '(거래처 없음)'); const late = dueOf(i, s) ? days(dueOf(i, s), t) : 0;
           const row = m.get(k) || m.set(k, buckets.map(() => 0)).get(k);
           const bi = buckets.findIndex(([, lo, hi]) => late >= lo && late <= hi); row[bi < 0 ? 0 : bi] += balance(i);
         });
-        const rows = [...m.entries()].sort((x, y) => y[1].reduce((a, c) => a + c, 0) - x[1].reduce((a, c) => a + c, 0));
-        const tot = buckets.map((_, j) => rows.reduce((a, r) => a + r[1][j], 0));
-        return `<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">${title}</h3>${rows.length ? `<div class="inv-wrap"><table class="tbl"><thead><tr><th>Party</th>${buckets.map((x) => `<th class="n">${x[0]}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
-          ${rows.map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map((x, j) => `<td class="n" style="${j >= 2 && x ? 'color:var(--bad)' : ''}">${x ? krw(x) : ''}</td>`).join('')}<td class="n"><b>${krw(v.reduce((a, c) => a + c, 0))}</b></td></tr>`).join('')}
-          <tr><td><b>Total</b></td>${tot.map((x) => `<td class="n"><b>${x ? krw(x) : ''}</b></td>`).join('')}<td class="n"><b>${krw(tot.reduce((a, c) => a + c, 0))}</b></td></tr></tbody></table></div>` : '<div class="inv-note">Nothing open.</div>'}</div>`;
+        const rows = [...m.entries()].sort((x, y) => sum(y[1].slice(1)) - sum(x[1].slice(1)) || sum(y[1]) - sum(x[1]));
+        const tot = buckets.map((_, j) => rows.reduce((a, r) => a + r[1][j], 0)); const T = sum(tot); const lateT = T - tot[0];
+        if (!rows.length) return `<div class="card inv-age"><div class="inv-age-h"><h3>${title}</h3></div><div class="inv-note">${trR('Nothing open.', '미결 없음.')}</div></div>`;
+        return `<div class="card inv-age"><div class="inv-age-h"><div><h3>${title}</h3><span class="inv-age-k ${lateT ? 'bad' : ''}">${lateT ? trR(`${krw(lateT)} is late`, `${krw(lateT)} 연체`) : trR('Nothing late', '연체 없음')}</span></div><b>${krw(T)}</b></div>
+          ${stack(tot, T)}
+          <div class="inv-legend">${buckets.map((bk, j) => `<span class="${tot[j] ? '' : 'z'}"><i class="${bk[3]}"></i>${esc(bk[0])} <b>${tot[j] ? krw(tot[j]) : '–'}</b></span>`).join('')}</div>
+          <div class="inv-age-rows"><div class="inv-age-th"><span>${who}</span><span></span><span>${trR('Open', '미결')}</span></div>${rows.map(([k, v]) => { const worst = v.reduce((w, x, j) => (x ? j : w), 0); const tv = sum(v);
+            return `<div class="inv-age-r"><span class="nm"><b>${esc(k)}</b><small class="${worst ? 'bad' : ''}">${worst ? esc(buckets[worst][0]) : esc(buckets[0][0])}</small></span>${stack(v, tv)}<span class="am">${krw(tv)}</span></div>`; }).join('')}</div></div>`;
       };
-      b.innerHTML = section('ar', trR('Receivables by days past due', '연체일별 미수금')) + section('ap', trR('Payables by days past due', '연체일별 미지급금'))
-        + `<p class="inv-note">${trR(`Days past due are counted from the due date, or from default terms (${s.arTerms === 'eonm' ? 'end of next month' : s.arTerms + ' days'}) when no due date is on file.`, `연체일은 만기일부터 셉니다. 만기일이 없으면 기본 결제 조건(${s.arTerms === 'eonm' ? '익월 말' : s.arTerms + '일'})을 기준으로 합니다.`)}</p>`;
+      b.innerHTML = `<div class="inv-age-grid">${section('ar', trR('Owed to us', '받을 돈'), trR('Customer', '거래처'))}${section('ap', trR('We owe', '줄 돈'), trR('Supplier', '공급처'))}</div>
+        <p class="inv-note">${trR(`Late days count from the due date, or from default terms (${s.arTerms === 'eonm' ? 'end of next month' : s.arTerms + ' days'}) when there is none.`, `연체일은 만기일부터 셉니다. 만기일이 없으면 기본 결제 조건(${s.arTerms === 'eonm' ? '익월 말' : s.arTerms + '일'})을 기준으로 합니다.`)}</p>`;
     }
 
     // ----- Contract prices -----
     function vPrices(b, D) {
-      const rows = D.prices.slice().sort((x, y) => String(x.product).localeCompare(String(y.product), 'ko') || String(y.effectiveFrom || '').localeCompare(String(x.effectiveFrom || '')));
-      b.innerHTML = `<p class="inv-note">Contract unit prices (단가계약). Invoice lines are checked against the latest price in effect on the invoice date, so add a new row when a 약가변경 takes effect instead of editing the old one. Leave the party blank for a price that applies to everyone.</p>
-        <div class="row" style="margin:8px 0"><button class="btn primary" data-add>+ Price</button></div><div class="inv-wrap" data-t></div>`;
+      const fd = (d) => (ui.fmtDate ? ui.fmtDate(d) : d);
+      const t = today();
+      const pName = (p) => (p.accountId ? (store.get('crm_accounts', p.accountId) || {}).name : p.party) || trR('Everyone', '모든 거래처');
+      const m = new Map();
+      D.prices.filter((p) => !st.q || [p.product, pName(p), p.note].join(' ').toLowerCase().includes(st.q.toLowerCase())).forEach((p) => { const k = [p.product, p.dir, pName(p)].join('|'); (m.get(k) || m.set(k, []).get(k)).push(p); });
+      const groups = [...m.values()].map((arr) => arr.sort((x, y) => String(y.effectiveFrom || '').localeCompare(String(x.effectiveFrom || ''))))
+        .sort((x, y) => String(x[0].product).localeCompare(String(y[0].product), 'ko'));
+      b.innerHTML = `<div class="row inv-bar"><p class="inv-hint">${trR('Each invoice line is checked against the price in effect on its date. When a 약가변경 takes effect, add a new price; keep the old one.', '계산서의 각 품목은 발행일에 유효한 단가와 비교합니다. 약가변경이 있으면 기존 단가는 두고 새 단가를 추가하세요.')}</p>
+        <button class="btn primary" data-add style="margin-left:auto">${ui.icon ? ui.icon('plus', 16) : '+'} ${trR('Price', '단가')}</button></div><div data-t></div>`;
       b.querySelector('[data-add]').onclick = () => editPrice(null);
-      b.querySelector('[data-t]').innerHTML = rows.length ? `<table class="tbl"><thead><tr><th>Product</th><th>Type</th><th>Party</th><th class="n">Unit price</th><th>Effective from</th><th>Note</th></tr></thead><tbody>
-        ${rows.map((p) => `<tr class="clk" data-id="${esc(p.id)}"><td>${esc(p.product)}</td><td>${p.dir === 'ar' ? '매출' : '매입'}</td><td>${esc(p.accountId ? (store.get('crm_accounts', p.accountId) || {}).name : p.party || 'All')}</td><td class="n">${krw(p.unit)}</td><td>${esc(p.effectiveFrom || '')}</td><td>${esc(p.note || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No contract prices yet.</div>';
-      b.querySelectorAll('tr.clk').forEach((tr) => (tr.onclick = () => editPrice(tr.dataset.id)));
+      const T = b.querySelector('[data-t]');
+      if (!groups.length) { T.innerHTML = `<div class="empty">${trR('No contract prices yet. Add the unit prices from your 단가계약 so every invoice line gets checked.', '아직 계약 단가가 없습니다. 단가계약의 단가를 추가하면 계산서 품목마다 점검합니다.')}</div>`; return; }
+      T.innerHTML = `<div class="inv-rows">${groups.map((g) => { const cur = g.find((p) => !p.effectiveFrom || p.effectiveFrom <= t) || g[g.length - 1]; const next = g.filter((p) => p.effectiveFrom && p.effectiveFrom > t); const old = g.filter((p) => p !== cur && !next.includes(p));
+        return `<button class="inv-pr" data-id="${esc(cur.id)}">
+          <span class="inv-tag ${cur.dir === 'ar' ? 'ar' : 'ap'}">${cur.dir === 'ar' ? trR('Sale', '매출') : trR('Purchase', '매입')}</span>
+          <span class="inv-r-m"><b>${esc(cur.product)}</b><small>${esc(pName(cur))}${cur.note ? ' · ' + esc(cur.note) : ''}</small></span>
+          <span class="inv-pr-h">${next.map((p) => `<small class="nx">${trR('From', '')} ${esc(fd(p.effectiveFrom))}${trR('', '부터')} ${krw(p.unit)}</small>`).join('')}${old.slice(0, 2).map((p) => `<small>${trR('Was', '이전')} ${krw(p.unit)}${p.effectiveFrom ? ` · ${esc(fd(p.effectiveFrom))}` : ''}</small>`).join('')}</span>
+          <span class="inv-r-a"><b>${krw(cur.unit)}</b><small>${cur.effectiveFrom ? trR('since ', '') + esc(fd(cur.effectiveFrom)) + trR('', '부터') : trR('no start date', '시작일 없음')}</small></span></button>`; }).join('')}</div>`;
+      T.querySelectorAll('[data-id]').forEach((x) => (x.onclick = () => editPrice(x.dataset.id)));
     }
     function editPrice(id) {
       const p = id ? store.get('inv_prices', id) : { dir: 'ap' };
@@ -426,12 +500,15 @@
 
     // ----- Import -----
     function vImport(b) {
-      b.innerHTML = `<div class="card"><p style="margin-top:0">${trR('Import invoices from a CSV or a sheet copy-paste: one row per line item, rows with the same number, party and date become one invoice. Korean headers such as 거래처, 품목, 수량, 단가, 공급가액, 세액, 합계 are recognised.', 'CSV 파일이나 스프레드시트에서 복사한 내용으로 계산서를 가져옵니다. 품목마다 한 행이며, 번호·거래처·날짜가 같은 행은 계산서 하나로 묶입니다. 거래처, 품목, 수량, 단가, 공급가액, 세액, 합계 같은 한국어 머리글을 인식합니다.')}</p>
-        <div class="row" style="margin-bottom:10px"><label>Default type when a row doesn't say <select data-dd style="width:auto"><option value="ap">${dirLabel('ap')}</option><option value="ar">${dirLabel('ar')}</option></select></label>
-          <button class="btn ghost" data-tpl style="margin-left:auto">Download template</button></div>
-        <div class="inv-drop" data-drop>Drop a .csv file here, or <label style="color:var(--accent);cursor:pointer;text-decoration:underline">choose a file<input type="file" accept=".csv,.txt,.tsv" hidden data-file></label></div>
-        <p class="inv-note">Or paste rows (CSV or tab-separated from Excel / Google Sheets):</p><textarea class="csv" data-paste placeholder="direction,invoice_no,counterparty,issue_date,..."></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn primary" data-go>Preview import</button></div><div data-prev style="margin-top:12px"></div></div>`;
+      b.innerHTML = `<div class="inv-imp"><div class="card inv-imp-main">
+        <div class="inv-drop" data-drop><b>${trR('Drop a CSV file here', 'CSV 파일을 여기에 놓으세요')}</b><span>${trR('or', '또는')} <label class="inv-pick">${trR('choose a file', '파일 선택')}<input type="file" accept=".csv,.txt,.tsv" hidden data-file></label></span></div>
+        <label class="inv-note" style="display:block;margin:14px 0 6px">${trR('Or paste rows copied from Excel or Google Sheets', '또는 엑셀이나 구글 시트에서 복사한 행을 붙여 넣으세요')}</label><textarea class="csv" data-paste placeholder="direction,invoice_no,counterparty,issue_date,..."></textarea>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-go>${trR('Preview import', '가져오기 미리 보기')}</button></div><div data-prev style="margin-top:14px"></div></div>
+        <aside class="card inv-imp-side"><h3>${trR('What the file needs', '파일 형식')}</h3>
+          <p>${trR('One row per line item. Rows with the same number, party and date become one invoice.', '품목마다 한 행입니다. 번호, 거래처, 날짜가 같은 행은 계산서 하나로 묶습니다.')}</p>
+          <p class="inv-note" style="margin-bottom:6px">${trR('Korean headers are read too:', '한국어 머리글도 읽습니다:')}</p><div class="inv-hdrs">${['거래처', '품목', '수량', '단가', '공급가액', '세액', '합계'].map((h) => `<span>${h}</span>`).join('')}</div>
+          <div class="field" style="margin-top:14px"><label>${trR('When a row does not say', '행에 구분이 없을 때')}</label><select data-dd><option value="ap">${dirLabel('ap')}</option><option value="ar">${dirLabel('ar')}</option></select></div>
+          <button class="btn" data-tpl style="margin-top:12px;width:100%">${trR('Download template', '양식 내려받기')}</button></aside></div>`;
       b.querySelector('[data-tpl]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/csv;charset=utf-8' })); a.download = 'huguenot-invoice-template.csv'; a.click(); };
       const drop = b.querySelector('[data-drop]'); const ta = b.querySelector('[data-paste]');
       const load = (file) => { const r = new FileReader(); r.onload = () => { ta.value = r.result; preview(); }; r.readAsText(file, 'utf-8'); };
@@ -458,16 +535,19 @@
     function vSettings(b) {
       const s = settings();
       const terms = (v) => `<option value="eonm"${v === 'eonm' ? ' selected' : ''}>End of next month</option>${[30, 45, 60, 90].map((d) => `<option value="${d}"${String(v) === String(d) ? ' selected' : ''}>${d} days</option>`).join('')}`;
-      b.innerHTML = `<form class="card"><div class="inv-set">
-        <div class="field"><label>Receivable terms when no due date</label><select name="arTerms">${terms(s.arTerms)}</select></div>
-        <div class="field"><label>Payable terms when no due date</label><select name="apTerms">${terms(s.apTerms)}</select></div>
-        <div class="field"><label>Rounding tolerance (₩)</label><input name="tolerance" value="${esc(s.tolerance)}"></div>
-        <div class="field"><label>Possible-duplicate window (days)</label><input name="dupWindowDays" value="${esc(s.dupWindowDays)}"></div>
-        <div class="field"><label>"Due soon" window (days)</label><input name="dueSoonDays" value="${esc(s.dueSoonDays)}"></div>
-        <div class="field"><label>VAT rate (%)</label><input name="vat" value="${esc(s.vatRate * 100)}"></div>
-        <div class="field"><label>Co-sign needed above (₩, payables)</label><input name="coSignAbove" value="${esc(s.coSignAbove ?? '')}" placeholder="not set"></div></div>
-        <div class="row" style="margin-top:12px"><button class="btn primary">Save settings</button></div>
-        <p class="inv-note">These defaults are first guesses. Tell us the real payment terms per customer and supplier and we can store them on each account instead.</p></form>`;
+      b.innerHTML = `<form class="inv-setf">
+        <section class="card"><h3>${trR('Payment terms', '결제 조건')}</h3>
+          <div class="inv-sr"><div><b>${trR('Receivables, when no due date', '매출, 만기일이 없을 때')}</b><small>${trR('Used to work out when a customer is late.', '거래처 연체 여부를 계산할 때 씁니다.')}</small></div><select name="arTerms">${terms(s.arTerms)}</select></div>
+          <div class="inv-sr"><div><b>${trR('Payables, when no due date', '매입, 만기일이 없을 때')}</b><small>${trR('Used to plan what we must pay and when.', '언제 얼마를 지급할지 계획할 때 씁니다.')}</small></div><select name="apTerms">${terms(s.apTerms)}</select></div>
+          <div class="inv-sr"><div><b>${trR('"Due soon" window', '"곧 만기" 기간')}</b><small>${trR('Payables due within this many days show on Review.', '이 기간 안에 만기인 매입은 검토 탭에 나옵니다.')}</small></div><span class="inv-u"><input name="dueSoonDays" value="${esc(s.dueSoonDays)}"><em>${trR('days', '일')}</em></span></div>
+        </section>
+        <section class="card"><h3>${trR('Checks', '점검')}</h3>
+          <div class="inv-sr"><div><b>${trR('VAT rate', '부가세율')}</b><small>${trR('Each invoice\'s VAT is checked against this rate.', '계산서마다 세액을 이 비율로 점검합니다.')}</small></div><span class="inv-u"><input name="vat" value="${esc(s.vatRate * 100)}"><em>%</em></span></div>
+          <div class="inv-sr"><div><b>${trR('Rounding tolerance', '반올림 허용 오차')}</b><small>${trR('Differences up to this amount are not flagged.', '이 금액까지의 차이는 경고하지 않습니다.')}</small></div><span class="inv-u"><input name="tolerance" value="${esc(s.tolerance)}"><em>₩</em></span></div>
+          <div class="inv-sr"><div><b>${trR('Possible-duplicate window', '중복 의심 기간')}</b><small>${trR('Same party and amount within this many days is flagged.', '이 기간 안에 거래처와 금액이 같으면 경고합니다.')}</small></div><span class="inv-u"><input name="dupWindowDays" value="${esc(s.dupWindowDays)}"><em>${trR('days', '일')}</em></span></div>
+          <div class="inv-sr"><div><b>${trR('Co-sign needed above', '공동 승인 기준 금액')}</b><small>${trR('Payables above this need 송정우 to co-sign. Not set yet.', '이 금액을 넘는 매입은 송정우 대표의 공동 승인이 필요합니다. 아직 정하지 않았습니다.')}</small></div><span class="inv-u"><input name="coSignAbove" value="${esc(s.coSignAbove ?? '')}" placeholder="${trR('not set', '미정')}"><em>₩</em></span></div>
+        </section>
+        <div class="row" style="gap:12px;align-items:center"><button class="btn primary">${trR('Save settings', '설정 저장')}</button><span class="inv-note">${trR('These are first guesses until Gwangsu and Jungwoo confirm the real terms.', '광수, 정우 대표님이 실제 조건을 확인하기 전까지의 추정값입니다.')}</span></div></form>`;
       b.querySelector('form').onsubmit = (e) => { e.preventDefault(); const fd = new FormData(e.target);
         store.put('inv_settings', { id: 'settings', arTerms: fd.get('arTerms'), apTerms: fd.get('apTerms'), tolerance: num(fd.get('tolerance')) ?? 10, dupWindowDays: num(fd.get('dupWindowDays')) ?? 7, dueSoonDays: num(fd.get('dueSoonDays')) ?? 7, vatRate: (num(fd.get('vat')) ?? 10) / 100, coSignAbove: num(fd.get('coSignAbove')) });
         toast('Settings saved'); };

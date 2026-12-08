@@ -216,6 +216,8 @@
     'Agenda filled in': '안건 자동 작성', 'Create tasks from action items': '실행 항목으로 작업 만들기', 'Pick a meeting on the left, or press New meeting.': '왼쪽에서 회의를 고르거나 새 회의를 누르세요.',
     'Delete one section': '섹션 하나 삭제', 'Hide notes': '메모 숨기기', 'status, priority, team, goal': '상태, 우선순위, 팀, 목표', 'Open tasks': '진행 중인 작업',
     // UI sweep, 8 Dec 2026
+    'Clears all work in every section above, keeps people and sign-in access, then loads the sample company so you can demo or onboard someone.': '위 모든 섹션의 작업을 지우고 사람과 로그인 권한은 남긴 뒤, 시연이나 신규 안내용 예시 회사를 불러옵니다.',
+    '30 days': '30일', '45 days': '45일', '60 days': '60일', '90 days': '90일',
     'Jan': '1월',
     'Feb': '2월',
     'Mar': '3월',
