@@ -54,6 +54,8 @@
   const cache = new Map();
   const listeners = new Map();
   let sb = null; // supabase client
+  // Practice mode (tutorials): writes stay in memory only and are thrown away when it ends.
+  let practice = false;
   const emit = (coll) => { (listeners.get(coll) || []).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); (listeners.get('*') || []).forEach((f) => f(coll)); };
   function lsRead(coll) { try { return JSON.parse(localStorage.getItem(LS + coll) || '[]'); } catch { return []; } }
   function lsWrite(coll) {
@@ -87,7 +89,7 @@
       cache.set(coll, existing ? rows.map((r) => (r.id === saved.id ? saved : r)) : rows.concat([saved]));
       emit(coll);
       const undo = () => { const cur = store.list(coll); cache.set(coll, existing ? cur.map((r) => (r.id === saved.id ? existing : r)) : cur.filter((r) => r.id !== saved.id)); emit(coll); };
-      if (sb) {
+      if (practice) { /* practice: memory only */ } else if (sb) {
         const { id, ...data } = saved;
         sb.from('records').upsert({ coll, id, data, updated_at: now }).then(({ error }) => { if (error) { undo(); fail(friendlyError(error.message)); } });
       } else lsWrite(coll);
@@ -100,7 +102,7 @@
       if (!(opts && opts.raw) && old && !canChange(coll, old)) { toastOnce('Only ' + ownerText(old) + ' or an admin can delete this.'); return; }
       cache.set(coll, store.list(coll).filter((r) => r.id !== id));
       emit(coll);
-      if (sb) sb.from('records').delete().eq('coll', coll).eq('id', id).then(({ error }) => { if (error) { if (old) { cache.set(coll, store.list(coll).concat([old])); emit(coll); } fail(friendlyError(error.message)); } });
+      if (practice) { /* practice: memory only */ } else if (sb) sb.from('records').delete().eq('coll', coll).eq('id', id).then(({ error }) => { if (error) { if (old) { cache.set(coll, store.list(coll).concat([old])); emit(coll); } fail(friendlyError(error.message)); } });
       else lsWrite(coll);
       if (old && !(opts && opts.raw)) { try { afterRemove(coll, old); } catch (e) { console.error(e); } }
     },
@@ -117,10 +119,37 @@
       return out;
     },
     exportAll() { const o = {}; store.collections().forEach((c) => (o[c] = store.list(c))); return o; },
+    /** Practice mode for tutorials. start(): from now on nothing is saved. end(): drop every practice
+        change and read the real data again (Supabase or this browser). */
+    practice: {
+      get on() { return practice; },
+      start() { practice = true; },
+      async end() {
+        if (!practice) return;
+        const colls = Array.from(cache.keys());
+        if (sb) {
+          const fresh = new Map(); let from = 0; const size = 1000;
+          try {
+            for (;;) {
+              const { data, error } = await sb.from('records').select('coll,id,data').range(from, from + size - 1);
+              if (error) throw error;
+              data.forEach((r) => { if (!fresh.has(r.coll)) fresh.set(r.coll, []); fresh.get(r.coll).push(Object.assign({}, r.data, { id: r.id })); });
+              if (data.length < size) break;
+              from += size;
+            }
+          } catch (e) { practice = false; toast('Could not reload team data. Reload the page.', 'bad'); return; }
+          practice = false;
+          new Set(colls.concat(Array.from(fresh.keys()))).forEach((c) => { cache.set(c, fresh.get(c) || []); emit(c); });
+        } else {
+          practice = false;
+          colls.forEach((c) => { cache.set(c, lsRead(c)); emit(c); });
+        }
+      },
+    },
   };
 
   window.addEventListener('storage', (e) => {
-    if (sb || !e.key || !e.key.startsWith(LS)) return;
+    if (sb || practice || !e.key || !e.key.startsWith(LS)) return;
     const coll = e.key.slice(LS.length);
     if (cache.has(coll)) { cache.set(coll, lsRead(coll)); emit(coll); }
   });
@@ -196,6 +225,7 @@
 
   // ---------------------------------------------------------------- icons (lucide, MIT)
   const ICONS = {
+    learn: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
     home: '<path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
     check: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     board: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
@@ -810,7 +840,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     home: ['', 10], inbox: ['', 20], tasks: ['', 30], calendar: ['', 40],
     crm: ['Business', 10], goals: ['Business', 20], invoices: ['Business', 30], close: ['Business', 40],
     projects: ['Work', 10], team: ['Work', 15], meetings: ['Work', 20], chat: ['Work', 30],
-    roles: ['Resources', 10], docs: ['Resources', 20],
+    roles: ['Resources', 10], docs: ['Resources', 20], learn: ['Resources', 30],
   };
   const GROUP_ORDER = ['', 'Business', 'Work', 'Resources', 'Other'];
   const navOf = (m) => NAV[m.id] || [m.group === 'You' ? '' : m.group === 'Sales & finance' ? 'Business' : m.group || 'Other', m.order || 50];

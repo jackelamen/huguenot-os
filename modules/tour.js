@@ -63,9 +63,9 @@
     { id: 'nav-work', ch: 'start', side: true, target: navGroup(['projects', 'meetings', 'chat']),
       en: { title: 'Work: projects and conversation', body: 'Open projects sit under Projects with their open tasks; a sub-project folds under its parent. Meetings turn notes into action items. Channels are for conversation.' },
       ko: { title: '업무: 프로젝트와 대화', body: '진행 중인 프로젝트가 진행 중인 작업 수와 함께 프로젝트 아래에 보이고, 하위 프로젝트는 상위 프로젝트 아래에 접혀 있습니다. 회의 메모의 실행 항목은 작업이 됩니다. 채널은 대화를 위한 곳입니다.' } },
-    { id: 'nav-resources', ch: 'start', side: true, target: navGroup(['roles', 'docs']),
-      en: { title: 'Resources', body: 'Roles & duties says who does each piece of work and who signs it off. Docs & files keeps SOPs, templates and contracts in one place. Settings, at the bottom, has your profile and language.' },
-      ko: { title: '자료실', body: '역할과 책임은 각 업무를 누가 하고 누가 승인하는지 보여줍니다. 문서·파일에는 SOP, 서식, 계약서가 한곳에 있습니다. 맨 아래 설정에는 프로필과 언어가 있습니다.' } },
+    { id: 'nav-resources', ch: 'start', side: true, target: navGroup(['roles', 'docs', 'learn']),
+      en: { title: 'Resources', body: 'Roles & duties says who does each piece of work and who signs it off. Docs & files keeps SOPs, templates and contracts in one place. Tutorials let you practise the CRM, goals and projects on the real screens without saving anything. Settings, at the bottom, has your profile and language.' },
+      ko: { title: '자료실', body: '역할과 책임은 각 업무를 누가 하고 누가 승인하는지 보여줍니다. 문서·파일에는 SOP, 서식, 계약서가 한곳에 있습니다. 튜토리얼에서는 실제 화면에서 CRM, 목표, 프로젝트를 저장 없이 연습할 수 있습니다. 맨 아래 설정에는 프로필과 언어가 있습니다.' } },
     { id: 'nav-admin', ch: 'start', side: true, admin: true, target: first('.side-foot select#drole', '.side-foot a[href="#settings"]'),
       en: { title: 'Admin', body: 'You are an admin. You set the company goals and the roles chart, manage people and sign-in access in Settings, and you can change anything. Members change their own work and ask before giving work to someone else.' },
       ko: { title: '관리자', body: '나는 관리자입니다. 회사 목표와 역할표를 정하고, 설정에서 사람과 로그인 권한을 관리하며, 무엇이든 바꿀 수 있습니다. 멤버는 자기 업무만 바꾸고, 다른 사람에게 일을 줄 때는 먼저 요청합니다.' },
@@ -201,7 +201,8 @@
 
     { id: 'done', ch: 'end', route: 'home/me',
       en: { title: 'You are ready', body: 'Start each morning on Home, keep each CRM account’s next action current, and answer requests in your Inbox. You can replay any step from Settings, Walkthrough.' },
-      ko: { title: '준비가 끝났습니다', body: '매일 아침 홈에서 시작하고, CRM 거래처마다 다음 할 일을 최신으로 유지하고, 받은 알림의 요청에 답하세요. 설정 > 사용 안내에서 언제든 어느 단계든 다시 볼 수 있습니다.' } },
+      ko: { title: '준비가 끝났습니다', body: '매일 아침 홈에서 시작하고, CRM 거래처마다 다음 할 일을 최신으로 유지하고, 받은 알림의 요청에 답하세요. 설정 > 사용 안내에서 언제든 어느 단계든 다시 볼 수 있습니다.' },
+      extra: [{ en: 'To practise the CRM, goals and projects hands-on, open Tutorials in the sidebar.', ko: '직접 해 보며 CRM, 목표, 프로젝트를 연습하려면 사이드바의 튜토리얼을 여세요.' }] },
   ];
 
   // UI strings for the tour card and the Settings section.
@@ -609,7 +610,7 @@
     const off = HHOS.store.on(COLL, () => { if (!box.isConnected) { off(); return; } if (!run) mountSettings(box); });
   }
 
-  window.HHOS_TOUR = { start, autoStart, mountSettings, steps: stepsFor, chapters: CHAPTERS, progress, get running() { return !!run; } };
+  window.HHOS_TOUR = { css: ensureCss, start, autoStart, mountSettings, steps: stepsFor, chapters: CHAPTERS, progress, get running() { return !!run; } };
   document.addEventListener('hhos:ready', autoStart);
 
   // ------------------------------------------------------------------ sample requests and mentions for the demo
