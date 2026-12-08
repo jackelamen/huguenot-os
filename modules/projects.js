@@ -143,8 +143,8 @@
       if (state.company) ps = ps.filter((p) => p.company === state.company || p.company === 'both');
       ps.sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (a.due || '9').localeCompare(b.due || '9'));
       el.innerHTML = `<div class="page-head"><div><h1>Projects</h1><p>${ps.filter((p) => p.status === 'active').length} active · ${ps.filter((p) => p.status === 'planned').length} planned</p></div>
-        <select id="pf" style="width:auto"><option value="open">Open projects</option><option value="all"${state.filter === 'all' ? ' selected' : ''}>All projects</option></select>
-        <select id="pc" style="width:auto"><option value="">Both companies</option>${COMPANIES.slice(0, 2).map(([v, l]) => `<option value="${v}"${state.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <div class="seg" role="group">${[['open', ui.tr('Open', '진행 중')], ['all', ui.tr('All', '전체')]].map(([v, l]) => `<button data-pf="${v}" class="${(state.filter || 'open') === v ? 'on' : ''}">${e(l)}</button>`).join('')}</div>
+        <div class="seg" role="group">${[['', ui.tr('Both companies', '두 회사')], ['healthcare', ui.tr('Healthcare', '헬스케어')], ['equity', ui.tr('Equity Partners', '에퀴티 파트너스')]].map(([v, l]) => `<button data-pc="${v}" class="${(state.company || '') === v ? 'on' : ''}">${e(l)}</button>`).join('')}</div>
         <button class="btn primary" id="np">${ui.icon('plus', 16)} New project</button></div>
         ${ps.length ? '<div class="prj-cards">' + ps.map((p) => {
           const ts = store.list('tasks').filter((t) => t.projectId === p.id);
@@ -162,8 +162,8 @@
             <div><div class="bar ok"><i style="width:${pr.pct}%"></i></div><div class="row small muted" style="justify-content:space-between;margin-top:6px"><span>${pr.pct}% ${e(ui.tr('done', '완료'))}</span><span>${sp ? 'Sprint: ' + e(sp.name) + ' · ' : ''}${p.due ? e(ui.tr('target ', '목표일 ')) + e(ui.fmtDate(p.due)) : ''}</span></div></div></a>`;
         }).join('') + '</div>' : '<div class="empty">No projects yet. Create one to start a board.</div>'}`;
       el.querySelector('#np').onclick = () => projectModal(ctx, null);
-      el.querySelector('#pf').onchange = (ev) => { state.filter = ev.target.value; draw(); };
-      el.querySelector('#pc').onchange = (ev) => { state.company = ev.target.value; draw(); };
+      el.querySelectorAll('[data-pf]').forEach((b) => (b.onclick = () => { state.filter = b.dataset.pf; draw(); }));
+      el.querySelectorAll('[data-pc]').forEach((b) => (b.onclick = () => { state.company = b.dataset.pc; draw(); }));
     };
     return ui.live(el, ['projects', 'tasks', 'sprints', 'goals', 'people'], draw);
   }
@@ -205,7 +205,7 @@
       const pr = progress(tasks);
       pb.innerHTML = `<div class="row" style="margin-bottom:12px">
         ${ui.sprints ? '' : '<!--'}<select id="ss" style="width:auto">${sprints.filter((s) => s.status !== 'done').map((s) => `<option value="${e(s.id)}"${s.id === state.sprint ? ' selected' : ''}>${e(s.name)}${s.status === 'active' ? ' (active)' : ''}</option>`).join('')}<option value="all"${state.sprint === 'all' ? ' selected' : ''}>All tasks</option></select>${ui.sprints ? '' : '-->'}
-        <select id="sa" style="width:auto"><option value="">Everyone</option>${ctx.people.map((x) => `<option value="${e(x.id)}"${state.assignee === x.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>
+        <div class="avf" role="group" aria-label="${e(ui.tr('Assignee', '담당자'))}"><button data-sa="" class="txt ${state.assignee ? '' : 'on'}">${e(ui.tr('Everyone', '전체'))}</button>${ctx.people.filter((x) => all.some((t) => t.assignee === x.id)).map((x) => `<button data-sa="${e(x.id)}" class="${state.assignee === x.id ? 'on' : ''}" title="${e(x.name)}" aria-label="${e(x.name)}">${ui.avatar(x.id)}</button>`).join('')}</div>
         ${sp ? `<span class="small muted">${e(ui.fmtDate(sp.start))} to ${e(ui.fmtDate(sp.end))} · ${Math.max(0, ui.daysBetween(ui.today(), sp.end))} days left · ${pr.done}/${pr.total} ${ui.points ? 'pts' : 'tasks done'}</span><div class="bar ok" style="width:140px"><i style="width:${pr.pct}%"></i></div>` : ''}
         ${sp && sp.goal ? `<span class="small" style="flex-basis:100%"><b>Sprint goal:</b> ${e(sp.goal)}</span>` : ''}</div>
         <div class="board" style="--cols:${cols.length}">${cols.map(([s, l]) => {
@@ -215,7 +215,7 @@
             ${s === 'todo' || s === 'backlog' ? `<form class="qa" data-qa="${s}"><input placeholder="+ Add a task" aria-label="Quick add task"></form>` : ''}</div>`;
         }).join('')}</div>`;
       const ssel = pb.querySelector('#ss'); if (ssel) ssel.onchange = (ev) => { state.sprint = ev.target.value; draw(); };
-      pb.querySelector('#sa').onchange = (ev) => { state.assignee = ev.target.value; draw(); };
+      pb.querySelectorAll('[data-sa]').forEach((b) => (b.onclick = () => { state.assignee = b.dataset.sa; draw(); }));
       pb.querySelectorAll('.kc').forEach((c) => {
         c.onclick = () => ui.taskModal(store.get('tasks', c.dataset.id));
         c.ondragstart = (ev) => { dragId = c.dataset.id; c.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', dragId); };

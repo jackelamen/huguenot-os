@@ -97,7 +97,6 @@
         el.innerHTML = html;
         ui.bindTaskRows(el);
         const qa = el.querySelector('#qa'); if (qa) qa.onsubmit = (ev) => { ev.preventDefault(); const v = ev.target.title.value.trim(); if (v) ui.addTask({ title: v, assignee: me, due: T }); };
-        const ps = el.querySelector('#pick'); if (ps) ps.onchange = () => ui.go('home/project/' + ps.value);
         // Activity feed: mounted after each redraw; keeps its own filters across redraws.
         if (feedOff) { feedOff(); feedOff = null; }
         const fe = el.querySelector('[data-feed]');
@@ -153,7 +152,7 @@
           const projects = store.list('projects').filter((p) => p.status !== 'done');
           const id = ctx.params.sub && projects.some((p) => p.id === ctx.params.sub) ? ctx.params.sub : (projects.find((p) => p.status === 'active') || projects[0] || {}).id;
           const p = id ? store.get('projects', id) : null;
-          const picker = projects.length ? `<select id="pick" style="width:auto;margin-bottom:16px" aria-label="Project">${projects.map((x) => `<option value="${e(x.id)}"${x.id === id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select>` : '';
+          const picker = projects.length ? `<nav class="hm-pp" aria-label="${e(ui.tr('Pick a project', '프로젝트 선택'))}">${projects.map((x) => { const open = tasks.filter((t) => t.projectId === x.id && t.status !== 'done').length; return `<a href="#home/project/${e(x.id)}" class="${x.id === id ? 'on' : ''}"${x.id === id ? ' aria-current="page"' : ''}><i style="background:${e(x.color || '#2445d4')}"></i><span>${e(x.name)}</span><em>${open}</em></a>`; }).join('')}</nav>` : '';
           if (!p) return head('Project', 'No open projects.') + '<div class="empty">No open projects. <a href="#projects">Create one in Projects</a>.</div>';
           const ts = tasks.filter((t) => t.projectId === p.id);
           const sp = (ui.sprints ? store.list('sprints') : []).find((s) => s.projectId === p.id && s.status === 'active');
