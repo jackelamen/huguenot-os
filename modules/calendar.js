@@ -85,6 +85,8 @@
   const overlaps = (a, from, to) => a.start <= to && (a.end || a.start) >= from;
   function company(from, to) { return HHOS.store.list('cal_events').filter((x) => x.start && overlaps(x, from, to)); }
   function companyClosed(d) { return company(d, d).find((x) => x.kind === 'closed') || null; }
+  const KOL = () => !!(window.HHOS_I18N && window.HHOS_I18N.lang === 'ko');
+  const hName = (h) => (KOL() ? h.ko : h.en);
   function holidayOn(d) { return HOL.get(d) || null; }
   function awayOn(d, personId) { return HHOS.store.list('cal_away').filter((a) => a.start && overlaps(a, d, d) && (!personId || a.person === personId)); }
   /** Working days between a and b inclusive: skips weekends, public holidays and company closed days. Half days count 0.5. */
@@ -296,12 +298,12 @@
         const bg = days.map((d, i) => {
           const h = hol(d), cl = I.events.find((x) => x.kind === 'closed' && overlaps(x, d, d));
           const cls = [i >= 5 ? 'wkend' : '', h ? 'hol' : '', cl ? 'closed' : '', d.slice(0, 7) !== monthKey ? 'out' : '', d === I.T ? 'today' : ''].join(' ');
-          return `<div class="cal-bg ${cls}" style="grid-column:${i + 1}" data-day="${d}" role="button" tabindex="-1" aria-label="${e(ui.fmtDate(d))}${h ? ', ' + e(h.en) : ''}"></div>`;
+          return `<div class="cal-bg ${cls}" style="grid-column:${i + 1}" data-day="${d}" role="button" tabindex="-1" aria-label="${e(ui.fmtDate(d))}${h ? ', ' + e(hName(h)) : ''}"></div>`;
         }).join('');
         const dn = days.map((d, i) => {
           const h = hol(d), cl = I.events.find((x) => x.kind === 'closed' && overlaps(x, d, d));
           const cls = [h || i === 6 ? 'hol' : '', d.slice(0, 7) !== monthKey ? 'out' : '', d === I.T ? 'today' : ''].join(' ');
-          const lab = h ? `<small title="${e(h.en)} · ${e(h.ko)}">${e(h.kind === 's' ? 'Substitute holiday' : h.en)}</small>` : cl ? `<small class="closed">Company closed</small>` : '';
+          const lab = h ? `<small title="${e(h.en)} · ${e(h.ko)}">${e(h.kind === 's' && !KOL() ? 'Substitute holiday' : hName(h))}</small>` : cl ? `<small class="closed">Company closed</small>` : '';
           return `<div class="cal-dn ${cls}" style="grid-column:${i + 1}"><b>${+d.slice(8)}</b>${lab}</div>`;
         }).join('');
         const bars = segs.map((g) => {
@@ -333,7 +335,7 @@
           const it = itHtml(d, I, 0);
           if (!h && !aw.length && !ev.length && !it && d !== I.T) continue;
           const wd = WD[dow(d)];
-          out += `<div class="cal-lday ${d === I.T ? 'today' : ''}"><div class="cal-ld ${h || dow(d) === 6 ? 'hol' : ''}"><b>${+d.slice(8)} ${wd}</b>${h ? `<span class="small" style="color:var(--cal-hol)">${e(h.en)}</span>` : ''}</div><div class="cal-lr">
+          out += `<div class="cal-lday ${d === I.T ? 'today' : ''}"><div class="cal-ld ${h || dow(d) === 6 ? 'hol' : ''}"><b>${+d.slice(8)} ${wd}</b>${h ? `<span class="small" style="color:var(--cal-hol)">${e(hName(h))}</span>` : ''}</div><div class="cal-lr">
             ${ev.map((x) => `<button type="button" class="cal-away ev" data-ev="${e(x.id)}">${e(x.title)}${x.kind === 'closed' ? ' · company closed' : ''}</button>`).join('')}
             ${aw.map((a) => `<button type="button" class="cal-away" style="--pc:${e(personColor(a.person))}" data-away="${e(a.id)}">${e(awayLabel(a))}${a.note ? ' · ' + e(a.note) : ''}</button>`).join('')}
             ${it || (h || aw.length || ev.length ? '' : '<span class="small muted">Nothing scheduled</span>')}</div></div>`;
@@ -365,7 +367,7 @@
         const I = itemsFor(d, d); const h = HOL.get(d); const { m, t } = dayItems(d, I);
         const aw = store.list('cal_away').filter((a) => a.start && overlaps(a, d, d)); const ev = company(d, d);
         const sec = (title, html) => html ? `<div class="cal-day-sec"><h3>${title}</h3>${html}</div>` : '';
-        const body = (h ? `<p style="margin:0 0 14px"><span class="pill" style="color:var(--cal-hol);border-color:currentColor;background:none">${e(h.kind === 's' ? 'Substitute holiday' : 'Public holiday')}</span> <b>${e(h.en)}</b> <span class="muted">${e(h.ko)}</span></p>` : '') +
+        const body = (h ? `<p style="margin:0 0 14px"><span class="pill" style="color:var(--cal-hol);border-color:currentColor;background:none">${e(h.kind === 's' ? 'Substitute holiday' : 'Public holiday')}</span> <b>${e(hName(h))}</b>${KOL() ? '' : ` <span class="muted">${e(h.ko)}</span>`}</p>` : '') +
           sec('Company', ev.map((x) => `<div class="cal-who"><a href="#" data-ev="${e(x.id)}">${e(x.title)}</a>${x.kind === 'closed' ? '<span class="pill">closed</span>' : ''}</div>`).join('')) +
           sec('Away', aw.map((a) => `<div class="cal-who">${ui.avatar(a.person)}<a href="#" data-away="${e(a.id)}">${e(ui.personName(a.person))}</a><span class="muted small">${e(a.half ? (a.half === 'am' ? 'Morning off' : 'Afternoon off') : kindLabel(a.kind))}${a.note ? ' · ' + e(a.note) : ''}</span></div>`).join('')) +
           sec('Meetings', m.map((x) => `<div class="cal-who"><span class="muted small" style="width:44px">${e(x.time || '')}</span><a href="#meetings/${e(x.id)}" data-close>${e(x.title)}</a></div>`).join('')) +
@@ -407,7 +409,7 @@
             </div>
           </div>
           <div class="cal-layout"><div>${pref.view === 'list' ? listHtml() : monthHtml()}
-            <p class="cal-note">${noHol ? `<b style="color:var(--warn)">Public holidays for ${y} are not in the calendar yet.</b> ` : ''}Korean public holidays, including lunar dates and substitute holidays, are built in for ${HOL_YEARS.join(' and ')}. Everyone can see who is away. Click a day to see it in full.</p></div>
+            <p class="cal-note">${noHol ? `<b style="color:var(--warn)">${e(KOL() ? `${y}년 공휴일이 아직 캘린더에 없습니다.` : `Public holidays for ${y} are not in the calendar yet.`)}</b> ` : ''}${e(KOL() ? `${HOL_YEARS.join('년, ')}년 공휴일(음력 명절과 대체공휴일 포함)이 들어 있습니다. 누가 부재 중인지 모두 볼 수 있습니다. 날짜를 누르면 자세히 볼 수 있습니다.` : `Korean public holidays, including lunar dates and substitute holidays, are built in for ${HOL_YEARS.join(' and ')}. Everyone can see who is away. Click a day to see it in full.`)}</p></div>
             ${sideHtml()}</div></div>`;
         bind();
       }

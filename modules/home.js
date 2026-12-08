@@ -164,9 +164,9 @@
           const g = p.goalId ? store.get('goals', p.goalId) : null;
           const people = Array.from(new Set(ts.filter(open).map((t) => t.assignee).filter(Boolean)));
           const done = ts.filter((t) => t.status === 'done').length;
-          return head(e(p.name), `Owned by ${e(ui.personName(p.owner))}${p.due ? ', target ' + e(ui.fmtDate(p.due)) : ''}. <a href="#projects/${e(p.id)}">Open the board</a>.`) + picker + `
+          return head(e(p.name), `${e(ui.tr(`Owned by ${ui.personName(p.owner)}${p.due ? ', target ' + ui.fmtDate(p.due) : ''}.`, `담당 ${ui.personName(p.owner)}${p.due ? ' · 목표일 ' + ui.fmtDate(p.due) : ''}.`))} <a href="#projects/${e(p.id)}">${e(ui.tr('Open the board', '보드 열기'))}</a>`) + picker + `
             <div class="kpis figs">
-              <div class="kpi"><div class="v">${ts.length ? Math.round((done / ts.length) * 100) : 0}%</div><div class="l">Tasks done (${done} of ${ts.length})</div></div>
+              <div class="kpi"><div class="v">${ts.length ? Math.round((done / ts.length) * 100) : 0}%</div><div class="l">${e(ui.tr(`Tasks done (${done} of ${ts.length})`, `완료한 작업 (${ts.length}개 중 ${done}개)`))}</div></div>
               <div class="kpi ${lateT.length ? 'bad' : ''}"><div class="v">${lateT.length}</div><div class="l">Late tasks</div></div>
               ${ui.sprints ? `<div class="kpi"><div class="v">${sp ? spPct + '%' : '–'}</div><div class="l">${sp ? e(sp.name) + ', ' + Math.max(0, ui.daysBetween(T, sp.end)) + ' days left' : 'No sprint running'}</div></div>` : `<div class="kpi"><div class="v">${ts.filter(open).length}</div><div class="l">Open tasks</div></div>`}
               <div class="kpi"><div class="v">${people.length}</div><div class="l">People with open work</div></div>

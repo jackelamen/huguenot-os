@@ -28,7 +28,8 @@
   const days = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
   const eonm = (d) => { const x = new Date(d + 'T00:00:00Z'); const e = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 2, 0)); return e.toISOString().slice(0, 10); };
   const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s\-_/.#]/g, '');
-  const dirLabel = (d) => (d === 'ap' ? 'Payable 매입' : 'Receivable 매출');
+  const trR = (en, ko) => (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? ko : en);
+  const dirLabel = (d) => (d === 'ap' ? trR('Payable', '매입') : trR('Receivable', '매출'));
 
 
   const INV_QUESTIONS = [
@@ -43,15 +44,15 @@
     const doc = store.get(coll, 'review') || { id: 'review', answers: {} };
     const open = qs.filter((q) => !String((doc.answers || {})[q.id] || '').trim()).length;
     const el = document.createElement('details'); el.className = 'card'; el.open = false; el.style.marginBottom = '14px';
-    el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${open} 미답변 · unanswered</span>` : '<span class="pill ok">답변 완료 · answered</span>'}</summary>
-      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다. · The first version uses guesses. Answer below and we will update it.</p>
-      ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(q.ko)}</b></div><div style="font-size:12px;color:var(--muted)">${esc(q.en)}</div>
+    el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${esc(trR(open + ' unanswered', open + '개 미답변'))}</span>` : `<span class="pill ok">${esc(trR('Answered', '답변 완료'))}</span>`}</summary>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">${esc(trR('The first version uses guesses. Answer below and we will update it.', '첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다.'))}</p>
+      ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(trR(q.en, q.ko))}</b></div>
         <textarea data-q="${esc(q.id)}" style="font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);min-height:54px;resize:vertical">${esc((doc.answers || {})[q.id] || '')}</textarea></div>`).join('')}
-      <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">답변자 · Answered by</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
-        <button class="btn" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
+      <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">${esc(trR('Answered by', '답변자'))}</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
+        <button class="btn" data-save>${esc(trR('Save answers', '답변 저장'))}</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">${esc(trR('Last saved', '마지막 저장'))} ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
     el.querySelector('[data-save]').onclick = () => {
       doc.answers = Object.assign({}, doc.answers); el.querySelectorAll('[data-q]').forEach((t) => (doc.answers[t.dataset.q] = t.value.trim()));
-      doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast('저장되었습니다 · Answers saved');
+      doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast(trR('Answers saved', '답변을 저장했습니다'));
     };
     return el;
   }
@@ -289,7 +290,7 @@
     // ----- Review -----
     function vReview(b, D) {
       const { invs, flags, s, t } = D;
-      const rq = reviewCard('inv_review', '검토 질문 · Questions for 광수 and 정우', INV_QUESTIONS);
+      const rq = reviewCard('inv_review', trR('Questions for Gwangsu and Jungwoo', '검토 질문: 광수, 정우 대표님께'), INV_QUESTIONS);
       const live = invs.filter((i) => !i.void);
       const ar = live.filter((i) => i.dir !== 'ap'), ap = live.filter((i) => i.dir === 'ap');
       const sumBal = (arr) => arr.reduce((x, i) => x + Math.max(0, balance(i)), 0);
@@ -300,7 +301,7 @@
       const seenDup = new Set(); all = all.filter((x) => { if (x.f.code !== 'DUP_NUMBER') return true; const k = x.f.msg; if (seenDup.has(k)) return false; seenDup.add(k); return true; });
       const counts = { bad: 0, warn: 0, info: 0 }; all.forEach((x) => { if (!x.f.dismissed) counts[x.f.sev]++; });
       b.innerHTML = `<div class="inv-kpis">
-        <div class="inv-kpi"><span>Receivables open (미수금)</span><b>${krw(sumBal(ar))}</b></div>
+        <div class="inv-kpi"><span>${trR('Receivables open', '미수금')}</span><b>${krw(sumBal(ar))}</b></div>
         <div class="inv-kpi"><span>Receivables overdue</span><b style="color:${overdue(ar).length ? 'var(--bad)' : 'inherit'}">${krw(sumBal(overdue(ar)))}</b><span>${overdue(ar).length} invoices</span></div>
         <div class="inv-kpi"><span>Payables open</span><b>${krw(sumBal(ap))}</b></div>
         <div class="inv-kpi"><span>Payables due in ${s.dueSoonDays} days</span><b>${krw(sumBal(apSoon))}</b><span>${apSoon.length} invoices</span></div>
@@ -333,7 +334,7 @@
     // ----- All invoices -----
     function vAll(b, D) {
       const { invs, flags, s, t } = D;
-      b.innerHTML = `<div class="row" style="margin-bottom:10px"><select data-dir style="width:auto"><option value="">Receivable + payable</option><option value="ar"${st.dir === 'ar' ? ' selected' : ''}>Receivable 매출</option><option value="ap"${st.dir === 'ap' ? ' selected' : ''}>Payable 매입</option></select>
+      b.innerHTML = `<div class="row" style="margin-bottom:10px"><select data-dir style="width:auto"><option value="">Receivable + payable</option><option value="ar"${st.dir === 'ar' ? ' selected' : ''}>${dirLabel('ar')}</option><option value="ap"${st.dir === 'ap' ? ' selected' : ''}>${dirLabel('ap')}</option></select>
         <select data-st style="width:auto"><option value="">Any status</option>${['Open', 'Part paid', 'Overdue', 'Paid', 'Void'].map((x) => `<option${st.status === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
         <button class="btn ghost" data-exp style="margin-left:auto">Export flags CSV</button></div><div class="inv-wrap" data-t></div>`;
       b.querySelector('[data-dir]').onchange = (e) => { st.dir = e.target.value; renderBody(); };
@@ -373,8 +374,8 @@
           ${rows.map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map((x, j) => `<td class="n" style="${j >= 2 && x ? 'color:var(--bad)' : ''}">${x ? krw(x) : ''}</td>`).join('')}<td class="n"><b>${krw(v.reduce((a, c) => a + c, 0))}</b></td></tr>`).join('')}
           <tr><td><b>Total</b></td>${tot.map((x) => `<td class="n"><b>${x ? krw(x) : ''}</b></td>`).join('')}<td class="n"><b>${krw(tot.reduce((a, c) => a + c, 0))}</b></td></tr></tbody></table></div>` : '<div class="inv-note">Nothing open.</div>'}</div>`;
       };
-      b.innerHTML = section('ar', 'Receivables by days past due (미수금)') + section('ap', 'Payables by days past due (미지급금)')
-        + `<p class="inv-note">Days past due are counted from the due date, or from default terms (${s.arTerms === 'eonm' ? 'end of next month' : s.arTerms + ' days'}) when no due date is on file.</p>`;
+      b.innerHTML = section('ar', trR('Receivables by days past due', '연체일별 미수금')) + section('ap', trR('Payables by days past due', '연체일별 미지급금'))
+        + `<p class="inv-note">${trR(`Days past due are counted from the due date, or from default terms (${s.arTerms === 'eonm' ? 'end of next month' : s.arTerms + ' days'}) when no due date is on file.`, `연체일은 만기일부터 셉니다. 만기일이 없으면 기본 결제 조건(${s.arTerms === 'eonm' ? '익월 말' : s.arTerms + '일'})을 기준으로 합니다.`)}</p>`;
     }
 
     // ----- Contract prices -----
@@ -406,8 +407,8 @@
 
     // ----- Import -----
     function vImport(b) {
-      b.innerHTML = `<div class="card"><p style="margin-top:0">Import invoices from a CSV or a sheet copy-paste: one row per line item, rows with the same number, party and date become one invoice. Korean headers such as 거래처, 품목, 수량, 단가, 공급가액, 세액, 합계 are recognised.</p>
-        <div class="row" style="margin-bottom:10px"><label>Default type when a row doesn't say <select data-dd style="width:auto"><option value="ap">Payable 매입</option><option value="ar">Receivable 매출</option></select></label>
+      b.innerHTML = `<div class="card"><p style="margin-top:0">${trR('Import invoices from a CSV or a sheet copy-paste: one row per line item, rows with the same number, party and date become one invoice. Korean headers such as 거래처, 품목, 수량, 단가, 공급가액, 세액, 합계 are recognised.', 'CSV 파일이나 스프레드시트에서 복사한 내용으로 계산서를 가져옵니다. 품목마다 한 행이며, 번호·거래처·날짜가 같은 행은 계산서 하나로 묶입니다. 거래처, 품목, 수량, 단가, 공급가액, 세액, 합계 같은 한국어 머리글을 인식합니다.')}</p>
+        <div class="row" style="margin-bottom:10px"><label>Default type when a row doesn't say <select data-dd style="width:auto"><option value="ap">${dirLabel('ap')}</option><option value="ar">${dirLabel('ar')}</option></select></label>
           <button class="btn ghost" data-tpl style="margin-left:auto">Download template</button></div>
         <div class="inv-drop" data-drop>Drop a .csv file here, or <label style="color:var(--accent);cursor:pointer;text-decoration:underline">choose a file<input type="file" accept=".csv,.txt,.tsv" hidden data-file></label></div>
         <p class="inv-note">Or paste rows (CSV or tab-separated from Excel / Google Sheets):</p><textarea class="csv" data-paste placeholder="direction,invoice_no,counterparty,issue_date,..."></textarea>
@@ -426,7 +427,7 @@
         const existing = store.list('inv_invoices');
         const tmp = existing.concat(invs.map((x, i) => Object.assign({ id: '_new' + i }, x)));
         const fl = checkAll(tmp, store.list('inv_prices'), settings(), today());
-        P.innerHTML = `<p><b>${invs.length}</b> invoices from ${rows.length} rows. Flags shown are what the checker will raise after import.</p>
+        P.innerHTML = `<p>${trR(`<b>${invs.length}</b> invoices from ${rows.length} rows. Flags shown are what the checker will raise after import.`, `${rows.length}행에서 계산서 <b>${invs.length}</b>건. 표시된 경고는 가져온 뒤 점검에서 나올 항목입니다.`)}</p>
           <div class="inv-wrap"><table class="tbl"><thead><tr><th>Type</th><th>Party</th><th>No.</th><th>Issued</th><th class="n">Lines</th><th class="n">Total</th><th>Flags</th></tr></thead><tbody>
           ${invs.map((x, i) => { const f = (fl.get('_new' + i) || []).filter((y) => y.sev !== 'info'); return `<tr><td>${x.dir === 'ap' ? '매입' : '매출'}</td><td>${esc(x.party)}${x.accountId ? ' <span class="pill ok">CRM</span>' : ''}</td><td>${esc(x.number)}</td><td>${esc(x.issueDate)}</td><td class="n">${x.lines.length}</td><td class="n">${krw(x.total)}</td><td>${f.map((y) => `<span class="pill ${y.sev}" title="${esc(y.msg)}">${esc(y.code)}</span>`).join(' ')}</td></tr>`; }).join('')}</tbody></table></div>
           <div class="row" style="margin-top:10px"><button class="btn primary" data-commit>Import ${invs.length} invoices</button></div>`;
@@ -472,7 +473,7 @@
       const form = modalShell(id ? `Invoice ${inv.number || ''}` : 'New invoice', `
         ${fl.length ? `<div class="inv-list">${fl.map((f) => `<div class="inv-flag ${f.sev}" style="grid-template-columns:auto 1fr"><span class="pill ${f.sev === 'info' ? '' : f.sev}">${SEV[f.sev]}</span><div class="t">${esc(f.msg)}${f.dismissed ? ' <span class="inv-note">(dismissed)</span>' : ''}</div></div>`).join('')}</div>` : id ? '<div class="pill ok" style="align-self:flex-start">All checks pass</div>' : ''}
         <div class="inv-g">
-          <div class="field"><label>Type</label><select name="dir"><option value="ar"${inv.dir !== 'ap' ? ' selected' : ''}>Receivable 매출 (we billed)</option><option value="ap"${inv.dir === 'ap' ? ' selected' : ''}>Payable 매입 (we were billed)</option></select></div>
+          <div class="field"><label>Type</label><select name="dir"><option value="ar"${inv.dir !== 'ap' ? ' selected' : ''}>${trR('Receivable (we billed)', '매출 (우리가 발행)')}</option><option value="ap"${inv.dir === 'ap' ? ' selected' : ''}>${trR('Payable (we were billed)', '매입 (우리가 받음)')}</option></select></div>
           <div class="field"><label>Party (CRM account)</label><select name="accountId"><option value="">Not in CRM</option>${accs.map((a) => `<option value="${esc(a.id)}"${a.id === inv.accountId ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
           <div class="field"><label>Or party name</label><input name="party" value="${esc(inv.party || '')}"></div>
           <div class="field"><label>Invoice no.</label><input name="number" value="${esc(inv.number || '')}"></div>

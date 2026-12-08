@@ -362,15 +362,15 @@
     const doc = store.get(coll, 'review') || { id: 'review', answers: {} };
     const open = qs.filter((q) => !String((doc.answers || {})[q.id] || '').trim()).length;
     const el = document.createElement('details'); el.className = 'card'; el.open = false; el.style.marginBottom = '14px';
-    el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${open} 미답변 · unanswered</span>` : '<span class="pill ok">답변 완료 · answered</span>'}</summary>
-      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다. · The first version uses guesses. Answer below and we will update it.</p>
-      ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(q.ko)}</b></div><div style="font-size:12px;color:var(--muted)">${esc(q.en)}</div>
+    el.innerHTML = `<summary style="cursor:pointer;font-weight:600">${esc(title)} ${open ? `<span class="pill warn">${esc(tr(open + ' unanswered', open + '개 미답변'))}</span>` : `<span class="pill ok">${esc(tr('Answered', '답변 완료'))}</span>`}</summary>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">${esc(tr('The first version uses guesses. Answer below and we will update it.', '첫 버전은 추정값으로 설정되어 있습니다. 아래에 답을 남겨 주시면 반영하겠습니다.'))}</p>
+      ${qs.map((q) => `<div style="margin-top:12px;display:flex;flex-direction:column;gap:4px"><div style="font-size:14px"><b>${esc(tr(q.en, q.ko))}</b></div>
         <textarea data-q="${esc(q.id)}" style="font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:54px;resize:vertical">${esc((doc.answers || {})[q.id] || '')}</textarea></div>`).join('')}
-      <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">답변자 · Answered by</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
-        <button class="btn" data-save>답변 저장 · Save answers</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">Last saved ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
+      <div class="row" style="margin-top:10px;align-items:center"><select data-by style="font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto"><option value="">${esc(tr('Answered by', '답변자'))}</option>${people.map((p) => `<option value="${esc(p.id)}"${p.id === doc.by ? ' selected' : ''}>${esc(p.ko || p.name)}</option>`).join('')}</select>
+        <button class="btn" data-save>${esc(tr('Save answers', '답변 저장'))}</button>${doc.updatedAt ? `<span style="font-size:12px;color:var(--muted)">${esc(tr('Last saved', '마지막 저장'))} ${esc(String(doc.updatedAt).slice(0, 10))}</span>` : ''}</div>`;
     el.querySelector('[data-save]').onclick = () => {
       doc.answers = Object.assign({}, doc.answers); el.querySelectorAll('[data-q]').forEach((t) => (doc.answers[t.dataset.q] = t.value.trim()));
-      doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast('저장되었습니다 · Answers saved');
+      doc.by = el.querySelector('[data-by]').value; store.put(coll, doc); ui.toast && ui.toast(tr('Answers saved', '답변을 저장했습니다'));
     };
     return el;
   }
@@ -509,7 +509,7 @@
       n.textContent = tr('Drag a card to change its stage. Every change can be undone for 10 seconds.', '카드를 끌어 단계를 바꿉니다. 모든 변경은 10초 안에 되돌릴 수 있습니다.');
       body.appendChild(n);
       // Open questions for Gwangsu and Jungwoo sit below the work, not in front of it.
-      body.appendChild(reviewCard('crm_review', '검토 질문 · Questions for 광수 and 정우', CRM_QUESTIONS));
+      body.appendChild(reviewCard('crm_review', tr('Questions for Gwangsu and Jungwoo', '검토 질문: 광수, 정우 대표님께'), CRM_QUESTIONS));
     }
     // ----- Undo: every CRM change shows a 10-second "Undo" toast. Deleted accounts also go to Recently deleted for 30 days. -----
     const snap = (coll, id) => { const r = id && store.get(coll, id); return r ? JSON.parse(JSON.stringify(r)) : null; };
@@ -543,7 +543,7 @@
     function showTrash() {
       const rows = trashRows();
       const bg = document.createElement('div'); bg.className = 'crm-modal-bg';
-      bg.innerHTML = `<div class="crm-modal"><h3>Recently deleted accounts</h3><div class="crm-note">Kept for ${TRASH_DAYS} days, with their contacts and activity.</div>
+      bg.innerHTML = `<div class="crm-modal"><h3>${esc(tr('Recently deleted accounts', '최근 삭제한 거래처'))}</h3><div class="crm-note">${esc(tr(`Kept for ${TRASH_DAYS} days, with their contacts and activity.`, `담당자, 활동과 함께 ${TRASH_DAYS}일 동안 보관합니다.`))}</div>
         ${rows.length ? rows.map((r) => `<div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(r.account.name)}</b> <span class="crm-note">deleted ${esc(String(r.deletedAt).slice(0, 10))}${r.deletedBy ? ' by ' + esc(personName(r.deletedBy)) : ''}</span></span><button class="btn" data-restore="${esc(r.id)}">Restore</button></div>`).join('') : '<div class="empty">Nothing here.</div>'}
         <div class="acts"><button class="btn ghost" data-c>Close</button></div></div>`;
       const close = () => bg.remove();
@@ -558,7 +558,7 @@
       if (!(from && from.won) || (to && to.won)) return '';
       const r = PB.onCrmLeave(saved); let note = r.removed.length ? ' The set-up checklist it started was removed.' : '';
       r.kept.forEach((run) => { const pg = PB.progress(run);
-        if (confirm(`${saved.name} has a set-up checklist with ${pg.done} of ${pg.total} steps done.\n\nOK: cancel the remaining steps (finished steps are kept).\nCancel: keep the checklist.`)) { PB.cancel(run, { force: true }); note += ' Remaining checklist steps were cancelled.'; } });
+        if (confirm(tr(`${saved.name} has a set-up checklist with ${pg.done} of ${pg.total} steps done.\n\nOK: cancel the remaining steps (finished steps are kept).\nCancel: keep the checklist.`, `${saved.name}의 등록 체크리스트가 ${pg.total}단계 중 ${pg.done}단계 끝났습니다.\n\n확인: 남은 단계를 취소합니다 (끝난 단계는 유지).\n취소: 체크리스트를 그대로 둡니다.`))) { PB.cancel(run, { force: true }); note += ' Remaining checklist steps were cancelled.'; } });
       return note;
     }
     // Next action <-> Tasks: one linked task per account (a.nextTaskId), kept in sync on save.
@@ -569,10 +569,10 @@
     }
     function nxStatus(a, nx) {
       if (!a.nextAction) return esc(tr('No next action yet. Every account should have one.', '아직 다음 할 일이 없습니다. 모든 거래처에 하나씩 있어야 합니다.'));
-      if (nx.done) return `<span class="pill ok">Done</span> “${esc(a.nextAction)}” was completed in Tasks. Add the next step above.`;
+      if (nx.done) return `<span class="pill ok">${esc(tr('Done', '완료'))}</span> ${esc(tr(`“${a.nextAction}” was completed in Tasks. Add the next step above.`, `“${a.nextAction}” 작업이 완료되었습니다. 위에 다음 단계를 추가하세요.`))}`;
       const who = a.owner ? personName(a.owner) : 'you';
-      if (nx.task && nx.task.proposedAssignee) return `✓ Saved. Sent to ${esc(personName(nx.task.proposedAssignee))} to accept in Tasks${a.nextDue ? `, due ${esc(a.nextDue)}` : ''}. <a data-opentask style="color:var(--accent);cursor:pointer;text-decoration:underline">Open task</a>`;
-      return `${nx.late ? '<span class="pill bad">Overdue</span> ' : '✓ '}In ${esc(who)}’s Tasks${a.nextDue ? `, due ${esc(a.nextDue)}` : ''}. ${nx.task ? '<a data-opentask style="color:var(--accent);cursor:pointer;text-decoration:underline">Open task</a>' : ''}`;
+      if (nx.task && nx.task.proposedAssignee) return `✓ ${esc(tr(`Saved. Sent to ${personName(nx.task.proposedAssignee)} to accept in Tasks${a.nextDue ? `, due ${a.nextDue}` : ''}.`, `저장했습니다. ${personName(nx.task.proposedAssignee)}님에게 수락 요청을 보냈습니다${a.nextDue ? ` (마감 ${a.nextDue})` : ''}.`))} <a data-opentask style="color:var(--accent);cursor:pointer;text-decoration:underline">Open task</a>`;
+      return `${nx.late ? `<span class="pill bad">${esc(tr('Overdue', '기한 지남'))}</span> ` : '✓ '}${esc(tr(`In ${who}’s Tasks${a.nextDue ? `, due ${a.nextDue}` : ''}.`, `${a.owner ? who + '님의' : '내'} 작업 목록에 있습니다${a.nextDue ? ` (마감 ${a.nextDue})` : ''}.`))} ${nx.task ? '<a data-opentask style="color:var(--accent);cursor:pointer;text-decoration:underline">Open task</a>' : ''}`;
     }
     function saveNext(a0, text, due) {
       if (ui.canEdit && !ui.canEdit(a0, 'crm_accounts')) { ui.toast && ui.toast(`Only ${ui.ownerText ? ui.ownerText(a0) : 'the owner'} or an admin can change this account's next action.`, 'bad'); return; }
@@ -854,7 +854,7 @@
     function addToLane(pid) {
       const P = PIPELINES[pid];
       const cand = L.accounts().filter((a) => !entry(a, pid) && (!ui.canEdit || ui.canEdit(a, 'crm_accounts'))).sort((x, y) => x.name.localeCompare(y.name, 'ko'));
-      modal(`Add to ${P.label} (${P.ko})`, `
+      modal(tr(`Add to ${P.label}`, `${P.ko}에 추가`), `
         <div class="field full"><label>Account</label><select name="acc">${opt(cand.map((a) => [a.id, a.name + (a.nameEn ? ' · ' + a.nameEn : '')]), '')}</select>
           <span class="crm-note">Not listed? Create it first with “+ Account”, then add it here.</span></div>
         <div class="field"><label>Stage</label><select name="stage">${opt(P.stages.map((x) => [x.id, x.label]), P.stages[0].id)}</select></div>
@@ -909,7 +909,9 @@
       const t = a.nextTaskId && store.get('tasks', a.nextTaskId);
       const parts = [`${cs.length} contact${cs.length === 1 ? '' : 's'}`, `${acts.length} activity entr${acts.length === 1 ? 'y' : 'ies'}`];
       if (t && t.status !== 'done') parts.push('its open next-action task');
-      if (!confirm(`Delete ${a.name}?\n\nThis also deletes ${parts.join(', ')}. You can restore it from Accounts, Recently deleted, for ${TRASH_DAYS} days.${invs.length ? `\n\n${invs.length} invoice${invs.length === 1 ? '' : 's'} in the invoice checker will keep the name but no longer link here.` : ''}`)) return false;
+      const msg = tr(`Delete ${a.name}?\n\nThis also deletes ${parts.join(', ')}. You can restore it from Accounts, Recently deleted, for ${TRASH_DAYS} days.${invs.length ? `\n\n${invs.length} invoice${invs.length === 1 ? '' : 's'} in the invoice checker will keep the name but no longer link here.` : ''}`,
+        `${a.name}을(를) 삭제할까요?\n\n담당자 ${cs.length}명과 활동 ${acts.length}건${t && t.status !== 'done' ? ', 진행 중인 다음 할 일 작업' : ''}도 함께 삭제됩니다. ${TRASH_DAYS}일 동안 거래처 > 최근 삭제에서 복원할 수 있습니다.${invs.length ? `\n\n계산서 점검의 계산서 ${invs.length}건은 이름은 남지만 더 이상 이 거래처와 연결되지 않습니다.` : ''}`);
+      if (!confirm(msg)) return false;
       const tid = 'trash_' + id + '_' + Date.now().toString(36);
       store.put('crm_trash', { id: tid, deletedAt: new Date().toISOString(), deletedBy: ctx.me || '', account: snap('crm_accounts', id), contacts: cs.map((c) => snap('crm_contacts', c.id)), acts: acts.map((x) => snap('crm_activities', x.id)), task: t && t.status !== 'done' ? snap('tasks', t.id) : null }, { raw: true });
       invs.forEach((i) => { if (!i.party) store.put('inv_invoices', { id: i.id, party: a.name }); });
