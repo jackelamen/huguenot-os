@@ -256,6 +256,7 @@
     'Only admins change the team list.': '팀원 목록은 관리자만 바꿀 수 있습니다.',
     'Only admins change teams.': '팀은 관리자만 바꿀 수 있습니다.',
     'Only admins change company goals.': '회사 목표는 관리자만 바꿀 수 있습니다.',
+    'Only the people an insight is for can snooze or dismiss it, each for themselves.': '알림을 받은 사람만 자기 몫을 미루거나 숨길 수 있습니다.', 'Briefings are written by the OS. You can rate yours.': '브리핑은 OS가 작성합니다. 내 브리핑은 평가만 할 수 있습니다.',
     'Only admins change roles and duties.': '역할과 책임은 관리자만 바꿀 수 있습니다.',
     'Giving work to someone else needs their acceptance.': '다른 사람에게 일을 넘기려면 그 사람의 수락이 필요합니다.',
     'Who created an item cannot be changed.': '항목을 만든 사람은 바꿀 수 없습니다.',

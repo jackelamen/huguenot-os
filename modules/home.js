@@ -96,6 +96,7 @@
         else html = companyLens();
         el.innerHTML = html;
         ui.bindTaskRows(el);
+        const ins = el.querySelector('[data-ins-home]'); if (ins && window.HHOS_INSIGHTS) HHOS_INSIGHTS.bind(ins);
         const qa = el.querySelector('#qa'); if (qa) qa.onsubmit = (ev) => { ev.preventDefault(); const v = ev.target.title.value.trim(); if (v) ui.addTask({ title: v, assignee: me, due: T }); };
         // Activity feed: mounted after each redraw; keeps its own filters across redraws.
         if (feedOff) { feedOff(); feedOff = null; }
@@ -137,7 +138,7 @@
             if (meetings[0]) bits.push(`next meeting ${nextMtg}`);
           }
           const empty = KOL ? '앞으로 이틀간 마감 없음' : 'nothing due in the next two days';
-          return head(`${e(dayStr)}`, `<span data-no-i18n>${e(p.name.split(' ')[0])}: ${bits.length ? bits.join(' · ') : empty}${KOL ? '' : '.'}</span>`) + `
+          return head(`${e(dayStr)}`, `<span data-no-i18n>${e(p.name.split(' ')[0])}: ${bits.length ? bits.join(' · ') : empty}${KOL ? '' : '.'}</span>`) + (window.HHOS_INSIGHTS ? HHOS_INSIGHTS.homeHtml() : '') + `
             <div class="home-grid"><div class="stack">
               <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2><a class="btn sm ghost" href="#tasks">All tasks</a></div>
                 ${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : '<div class="empty">Nothing assigned to you.</div>'}
@@ -238,7 +239,7 @@
                 ${(() => { const list = G ? goals.map((g) => [g, G.health(g)]).filter(([g, h]) => h.key === 'off' || h.key === 'risk' || G.checkinDue(g)) : []; return list.length ? list.map(([g, h]) => `<a class="prow" href="#goals/${e(g.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${e(g.title)}</b><span class="small muted" style="display:block">${e(ui.personName(g.owner, true))}${G.checkinDue(g) ? ' · check-in due' : ''}</span></span>${h.key === 'off' || h.key === 'risk' ? hTag(g) : '<span></span>'}</a>`).join('') : '<div class="empty">Every objective is on track and checked in.</div>'; })()}</div></div></div>`;
         }
       };
-      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people'], draw);
+      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people', 'insights', 'ai_briefings', 'ai_settings'], draw);
       return () => { off(); if (feedOff) feedOff(); };
     },
   });

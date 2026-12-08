@@ -34,7 +34,7 @@ export async function caller(req: Request): Promise<(Member & { isAdmin: boolean
   return m ? Object.assign(m, { isAdmin: m.role === 'admin' }) : null;
 }
 
-export const db: Db = {
+export const db: Db & { remove(coll: string, id: string): Promise<void> } = {
   async get(coll, id) {
     const { data, error } = await admin().from('records').select('id,data').eq('coll', coll).eq('id', id).maybeSingle();
     if (error) throw error;
@@ -56,6 +56,10 @@ export const db: Db = {
     const { error } = await admin().from('records').upsert({ coll, id, data: Object.assign({}, data, { updatedAt: new Date().toISOString() }) });
     if (error) throw error;
   },
+  async remove(coll, id) {
+    const { error } = await admin().from('records').delete().eq('coll', coll).eq('id', id);
+    if (error) throw error;
+  },
   async admins() {
     return (await members()).filter((m) => m.active && m.role === 'admin').map((m) => m.person_id);
   },
@@ -63,9 +67,17 @@ export const db: Db = {
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-intake-secret',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-intake-secret, x-cron-secret',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
+
+/** pg_cron calls carry x-cron-secret; the database checks it against the vault (public.ai_cron_ok). */
+export async function fromCron(req: Request): Promise<boolean> {
+  const secret = req.headers.get('x-cron-secret') || '';
+  if (secret.length < 32) return false;
+  const { data, error } = await admin().rpc('ai_cron_ok', { secret });
+  return !error && data === true;
 }

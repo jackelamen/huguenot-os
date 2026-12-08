@@ -20,7 +20,7 @@
   const e = (s) => U().esc(s);
   const tr = (en, ko) => U().tr(en, ko);
   const ko = () => !!(window.HHOS_I18N && window.HHOS_I18N.lang === 'ko');
-  const DEFAULTS = { enabled: true, meetings: true, intakeEmail: true, intakeDrive: true, monthlyBudgetUsd: 10, model: 'claude-haiku-5-5', inboxAddress: 'huguenothealthcare+notes@gmail.com', driveFolder: '회의록 수신함' };
+  const DEFAULTS = { enabled: true, meetings: true, intakeEmail: true, intakeDrive: true, insights: true, briefing: true, monthlyBudgetUsd: 10, model: 'claude-haiku-5-5', inboxAddress: 'huguenothealthcare+notes@gmail.com', driveFolder: '회의록 수신함' };
   const SETUP_DOC = 'https://github.com/jackelamen/huguenot-os/blob/main/docs/ai-setup.md';
 
   function settings() { return Object.assign({}, DEFAULTS, S().get('ai_settings', 'main') || {}); }
@@ -332,7 +332,7 @@
       const st = settings(); const pk = pickup(); const admin = H().isAdmin(); const sp = spend();
       const since = monthStart();
       const runs = store.list('ai_runs').slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
-      const monthRuns = runs.filter((r) => String(r.at) >= since);
+      const monthRuns = runs.filter((r) => String(r.at) >= since && r.kind !== 'morning_brief');
       const sugs = store.list('ai_suggestions').filter((s) => String(s.at || '') >= since);
       const answered = sugs.filter((s) => s.status !== 'pending' && s.status !== 'superseded');
       const kept = answered.filter((s) => s.status === 'accepted' || s.status === 'edited').length;
@@ -350,10 +350,13 @@
           ${sw('meetings', 'Meeting suggestions', '회의 제안', 'Read meeting notes and suggest tasks, decisions and CRM updates, each with the line it came from.', '회의록을 읽고 근거 문장과 함께 작업, 결정, CRM 기록을 제안합니다.')}
           ${sw('intakeEmail', 'Notes inbox (email)', '회의록 메일함', 'Pick up notes emailed to the notes inbox by a team member, every 5 minutes.', '팀원이 회의록 메일함으로 보낸 회의록을 5분마다 가져옵니다.')}
           ${sw('intakeDrive', 'Shared Drive folder', '공유 드라이브 폴더', 'Pick up notes files dropped in the shared folder, every 15 minutes.', '공유 폴더에 넣은 회의록 파일을 15분마다 가져옵니다.')}
+          ${sw('insights', 'Needs attention (OS Insights)', '주의 필요 (OS 인사이트)', 'Plain rules check tasks, meetings, CRM, invoices, projects and goals every 15 minutes. No AI and no cost.', '15분마다 작업, 회의, CRM, 계산서, 프로젝트, 목표를 규칙으로 확인합니다. AI와 비용이 없습니다.')}
+          ${sw('briefing', 'Morning briefing', '아침 브리핑', 'At 07:50 on working days AI ranks what matters and writes each member a short briefing. Off: the OS writes a plain one.', '영업일 07:50에 AI가 중요한 일을 골라 구성원마다 짧은 브리핑을 씁니다. 끄면 OS가 기본 브리핑을 씁니다.')}
           <div class="ai-sw" style="align-items:center"><span style="flex:1"><b>${e(tr('Monthly budget', '월 예산'))}</b><span>${e(tr('AI stops for the month when this is reached. Admins are told at 80%.', '이 금액에 도달하면 그 달에는 AI가 멈춥니다. 80%에 도달하면 관리자에게 알립니다.'))}</span>
             <div class="ai-bar"><i class="${pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : ''}" style="width:${pct}%"></i></div></span>
             <span class="row" style="gap:6px;flex-wrap:nowrap">$<input type="number" min="1" max="500" step="1" data-budget value="${e(st.monthlyBudgetUsd)}" ${admin ? '' : 'disabled'} style="width:90px" aria-label="${e(tr('Monthly budget in US dollars', '월 예산 (달러)'))}"></span></div>
         </div>
+        <div data-ins-settings></div>
         <div class="card"><div class="card-head"><h2>${e(tr('Where notes come from', '회의록이 들어오는 곳'))}</h2><a class="btn sm ghost" href="${SETUP_DOC}" target="_blank" rel="noopener">${e(tr('Setup guide', '설정 안내'))}</a></div>
           <div class="ai-log">
             <div><span class="ic">${ui.icon('mail', 15)}</span><span><b>${e(tr('Email the notes', '메일로 보내기'))}</b> <code data-no-i18n>${e(st.inboxAddress)}</code><small>${e(tr('Granola: Share > Send via email. Only team members\' addresses are read.', 'Granola: 공유 > 이메일로 보내기. 팀원 주소에서 온 메일만 읽습니다.'))}</small></span><time>${e(checked(pk.email))}</time></div>
@@ -365,16 +368,17 @@
             const who = x.person ? ui.personName(x.person, true) : x.sender || '';
             return `<div><span class="ic">${ui.icon(x.source === 'drive' ? 'folder' : 'mail', 15)}</span><span>${ok && x.meetingId ? `<a href="#meetings/${e(x.meetingId)}"><b>${e(x.subject || tr('Untitled', '제목 없음'))}</b></a>` : `<b>${e(x.subject || tr('Untitled', '제목 없음'))}</b>`}<small>${e(who)} · ${ok ? (x.matched ? e(tr('added to an existing meeting', '기존 회의에 추가')) : e(tr('new meeting', '새 회의'))) + (x.created != null ? ' · ' + e(tr(`${x.created} suggestions`, `제안 ${x.created}건`)) : '') : `<span style="color:var(--warn)">${e(tr('Not imported', '가져오지 않음'))}: ${e(why ? tr(why[0], why[1]) : x.reason || x.status)}</span>`}${ok && why ? ` · <span style="color:var(--warn)">${e(tr('AI did not read it', 'AI가 읽지 않음'))}: ${e(tr(why[0], why[1]))}</span>` : ''}</small></span><time>${e(ui.timeAgo(x.at))}</time></div>`;
           }).join('')}</div>` : `<div class="empty">${e(tr('Nothing received yet.', '아직 받은 회의록이 없습니다.'))}</div>`}</div>
-        <div class="card"><div class="card-head"><h2>${e(tr('Recent AI calls', '최근 AI 호출'))}</h2></div>${runs.length ? `<div class="ai-log">${runs.slice(0, 20).map((r) => { const m = r.meetingId && store.get('meetings', r.meetingId); return `<div><span class="ic" style="${r.ok ? '' : 'color:var(--bad)'}">${ui.icon('spark', 15)}</span><span><b>${e(m ? m.title : r.kind || '')}</b><small>${r.ok ? e(tr(`${r.created || 0} suggestions`, `제안 ${r.created || 0}건`)) + (r.dropped ? ' · ' + e(tr(`${r.dropped} left out for having no quote`, `근거 없는 ${r.dropped}건 제외`)) : '') : `<span style="color:var(--bad)">${e(r.error || r.code || 'error')}</span>`} · ${e(String((r.inputTokens || 0) + (r.outputTokens || 0)))} tokens · ${e('$' + (Number(r.costUsd) || 0).toFixed(4))}</small></span><time>${e(ui.timeAgo(r.at))}</time></div>`; }).join('')}</div>` : `<div class="empty">${e(tr('No AI calls yet.', '아직 AI 호출이 없습니다.'))}</div>`}
+        <div class="card"><div class="card-head"><h2>${e(tr('Recent AI calls', '최근 AI 호출'))}</h2></div>${runs.length ? `<div class="ai-log">${runs.slice(0, 20).map((r) => { const m = r.meetingId && store.get('meetings', r.meetingId); return `<div><span class="ic" style="${r.ok ? '' : 'color:var(--bad)'}">${ui.icon('spark', 15)}</span><span><b>${e(m ? m.title : r.kind === 'morning_brief' ? tr(`Morning briefing for ${ui.personName(r.person, true)}`, `${ui.personName(r.person, true)} 아침 브리핑`) : r.kind || '')}</b><small>${r.ok ? e(r.kind === 'morning_brief' ? tr(`${r.created || 0} items`, `${r.created || 0}개 항목`) : tr(`${r.created || 0} suggestions`, `제안 ${r.created || 0}건`)) + (r.dropped ? ' · ' + e(tr(`${r.dropped} left out for having no quote`, `근거 없는 ${r.dropped}건 제외`)) : '') : `<span style="color:var(--bad)">${e(r.error || r.code || 'error')}</span>`} · ${e(String((r.inputTokens || 0) + (r.outputTokens || 0)))} tokens · ${e('$' + (Number(r.costUsd) || 0).toFixed(4))}</small></span><time>${e(ui.timeAgo(r.at))}</time></div>`; }).join('')}</div>` : `<div class="empty">${e(tr('No AI calls yet.', '아직 AI 호출이 없습니다.'))}</div>`}
           ${Object.keys(reasons).length ? `<p class="small muted" style="margin:14px 0 0">${e(tr('Why suggestions were dismissed this month', '이번 달 제안을 무시한 이유'))}: ${Object.entries(reasons).map(([k, n]) => { const r = REASONS.find((x) => x[0] === k); return e(r ? tr(r[1], r[2]) : tr('no reason', '이유 없음')) + ' ' + n; }).join(', ')}</p>` : ''}
           <p class="small muted" style="margin:14px 0 0">${e(tr('Model', '모델'))}: <span data-no-i18n>${e(st.model)}</span>. ${e(tr('Meeting notes are sent to Anthropic\'s paid API, which does not train on them.', '회의록은 Anthropic 유료 API로 전송되며 학습에 사용되지 않습니다.'))}</p></div>` : ''}
       </div>`;
+      const insEl = el.querySelector('[data-ins-settings]'); if (insEl && window.HHOS_INSIGHTS) HHOS_INSIGHTS.settingsCards(insEl);
       if (!admin) return;
       const save = (patch) => store.put('ai_settings', Object.assign({ id: 'main' }, patch));
       el.querySelectorAll('[data-sw]').forEach((c) => (c.onchange = () => save({ [c.dataset.sw]: c.checked })));
       const b = el.querySelector('[data-budget]'); if (b) b.onchange = () => { const v = Math.max(1, Math.min(500, Math.round(Number(b.value) || 10))); save({ monthlyBudgetUsd: v }); };
     };
-    return ui.live(el, ['ai_settings', 'ai_runs', 'ai_intake', 'ai_suggestions', 'meetings'], draw);
+    return ui.live(el, ['ai_settings', 'ai_runs', 'ai_intake', 'ai_suggestions', 'meetings', 'insights', 'ai_briefings'], draw);
   }
 
   HHOS.register({

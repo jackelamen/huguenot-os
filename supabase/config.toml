@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.notes-intake]
 verify_jwt = false
+
+[functions.insights-scan]
+verify_jwt = false
+
+[functions.ai-morning-brief]
+verify_jwt = false

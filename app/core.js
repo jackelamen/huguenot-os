@@ -443,11 +443,15 @@
   const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
-  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake'];
+  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings'];
   // Company goals, the roles chart and AI settings are set by admins; everyone reads them.
   const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake)$/;
   // AI suggestions (modules/ai.js) come only from the server; the person one is for may record their answer.
   const AI_REVIEW_KEYS = ['status', 'reviewedBy', 'reviewedAt', 'reason', 'result'];
+  // OS Insights (modules/insights.js) come only from the server; a person one is for may snooze, dismiss or
+  // mark it not useful, each for themselves (their own key in each map). A briefing's person may rate it.
+  const INSIGHT_KEYS = ['snoozed', 'dismissed', 'notUseful'];
+  const sameButMine = (a, b) => { const x = Object.assign({}, a || {}), y = Object.assign({}, b || {}); delete x[me()]; delete y[me()]; const k = (o) => JSON.stringify(Object.keys(o).sort().map((i) => [i, o[i]])); return k(x) === k(y); };
   function isAdmin() {
     if (account) return account.role === 'admin';
     try { return localStorage.getItem(LS + '_demorole') !== 'member'; } catch { return true; }
@@ -475,6 +479,7 @@
     if (coll === 'people') return row.id === me();
     if (coll === 'teams' || ADMIN_ONLY.test(coll)) return false;
     if (coll === 'ai_suggestions') return false; // answered with store.put (AI_REVIEW_KEYS), never deleted by members
+    if (coll === 'insights' || coll === 'ai_briefings') return false; // written by the server, answered with store.put
     return canEdit(row);
   }
   function ownerText(row) {
@@ -495,6 +500,8 @@
     if (coll === 'goals') return 'Only admins change company goals.';
     if (/^roles_/.test(coll)) return 'Only admins change roles and duties.';
     if (coll === 'ai_suggestions') return old && old.to === me() && next.to === me() && changedKeys(old, next).every((k) => AI_REVIEW_KEYS.includes(k)) ? '' : 'Only the person an AI suggestion is for can answer it.';
+    if (coll === 'insights') return old && (old.to || []).includes(me()) && JSON.stringify(next.to) === JSON.stringify(old.to) && changedKeys(old, next).every((k) => INSIGHT_KEYS.includes(k)) && INSIGHT_KEYS.every((k) => sameButMine(old[k], next[k])) ? '' : 'Only the people an insight is for can snooze or dismiss it, each for themselves.';
+    if (coll === 'ai_briefings') return old && old.to === me() && next.to === me() && changedKeys(old, next).every((k) => k === 'rating') ? '' : 'Briefings are written by the OS. You can rate yours.';
     if (ADMIN_ONLY.test(coll) && /^ai_/.test(coll)) return 'Only admins change AI settings.';
     // A checklist step (tasks.run) goes straight to its owner: the Roles chart already decided who does it (modules/playbooks.js).
     if (!old) return next.assignee && next.assignee !== me() && !(coll === 'tasks' && next.run) ? 'Giving work to someone else needs their acceptance.' : '';

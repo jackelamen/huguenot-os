@@ -70,11 +70,14 @@ drop policy if exists "team update" on public.records;
 drop policy if exists "team delete" on public.records;
 -- Notifications are private to the person they are for (and whoever sent them).
 -- AI suggestions are seen by their reviewer (to) and admins; the AI usage log and the notes intake log by admins.
+-- Insights are seen by the people they are for (to[]) and admins; a briefing by its person and admins.
 create policy "team read"   on public.records for select to authenticated using (
   public.is_member() and case
     when coll = 'notifications'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
     when coll = 'ai_suggestions' then data->>'to' = public.my_person() or public.is_admin()
     when coll in ('ai_runs', 'ai_intake') then public.is_admin()
+    when coll = 'insights'       then coalesce(data -> 'to', '[]'::jsonb) ? public.my_person() or public.is_admin()
+    when coll = 'ai_briefings'   then data->>'to' = public.my_person() or public.is_admin()
     else true end);
 create policy "team insert" on public.records for insert to authenticated with check (public.can_write());
 create policy "team update" on public.records for update to authenticated using (public.can_write()) with check (public.can_write());
@@ -150,6 +153,26 @@ begin
       return new;
     end if;
     raise exception 'Only the person an AI suggestion is for can answer it.' using errcode = '42501';
+  end if;
+  -- OS Insights (supabase/functions/insights-scan) come only from the server. A person an insight is for may
+  -- snooze it, dismiss it or mark it not useful, for themselves only (their own key in each map).
+  if c = 'insights' then
+    if tg_op = 'UPDATE' and coalesce(old.data -> 'to', '[]'::jsonb) ? me and new.data -> 'to' = old.data -> 'to'
+       and public.changed_keys(old.data, new.data) <@ array['snoozed', 'dismissed', 'notUseful']
+       and coalesce(new.data -> 'snoozed', '{}'::jsonb) - me = coalesce(old.data -> 'snoozed', '{}'::jsonb) - me
+       and coalesce(new.data -> 'dismissed', '{}'::jsonb) - me = coalesce(old.data -> 'dismissed', '{}'::jsonb) - me
+       and coalesce(new.data -> 'notUseful', '{}'::jsonb) - me = coalesce(old.data -> 'notUseful', '{}'::jsonb) - me then
+      return new;
+    end if;
+    raise exception 'Only the people an insight is for can snooze or dismiss it, each for themselves.' using errcode = '42501';
+  end if;
+  -- Morning briefings (supabase/functions/ai-morning-brief): the person it is for may only rate it.
+  if c = 'ai_briefings' then
+    if tg_op = 'UPDATE' and old.data ->> 'to' = me and new.data ->> 'to' = me
+       and public.changed_keys(old.data, new.data) <@ array['rating'] then
+      return new;
+    end if;
+    raise exception 'Briefings are written by the OS. You can rate yours.' using errcode = '42501';
   end if;
   if c in ('ai_runs', 'ai_settings', 'ai_intake') then
     raise exception 'Only admins change AI settings.' using errcode = '42501';

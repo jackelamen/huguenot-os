@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
   meetings: true, // read meeting notes and suggest tasks, decisions and CRM updates
   intakeEmail: true, // notes inbox (Gmail), picked up by the Apps Script in tools/apps-script
   intakeDrive: true, // shared Drive folder 회의록 수신함
+  insights: true, // OS Insights: plain rules, no AI and no cost (supabase/functions/_shared/insights.js)
+  briefing: true, // morning briefing at 07:50 KST, ranked and written by AI
   monthlyBudgetUsd: 10,
   model: DEFAULT_MODEL,
   inboxAddress: 'huguenothealthcare+notes@gmail.com',

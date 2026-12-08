@@ -27,7 +27,7 @@ export const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export async function loadSettings(db: Db): Promise<Settings> { return settingsOf(await db.get('ai_settings', 'main')); }
 
 /** Throws when AI is off or this month's budget is spent. Returns the spend so far. */
-export async function guard(db: Db, s: Settings, feature: 'meetings' | 'intakeEmail' | 'intakeDrive', now = new Date()): Promise<number> {
+export async function guard(db: Db, s: Settings, feature: 'meetings' | 'intakeEmail' | 'intakeDrive' | 'briefing', now = new Date()): Promise<number> {
   if (!s.enabled) throw new AiError('ai_off', 'AI is switched off in Settings > AI.', 403);
   if (!s[feature]) throw new AiError('feature_off', 'This AI feature is switched off in Settings > AI.', 403);
   const since = monthStartIso(now);
