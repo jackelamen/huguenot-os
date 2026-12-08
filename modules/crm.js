@@ -124,10 +124,10 @@
 .crm-gp{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .crm-gp .bar{flex:1;height:5px}
 .crm-due{display:flex;gap:8px;align-items:stretch;overflow-x:auto;padding:2px 2px 10px;margin-bottom:6px}
-.crm-due-h{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650;align-self:center;white-space:nowrap;padding-right:4px}
+.crm-due-h{font-size:13px;color:var(--muted);font-weight:600;align-self:center;white-space:nowrap;padding-right:4px}
 .crm-due-h em{font-style:normal;color:var(--ink)}
-.crm-due button{display:flex;gap:9px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px 7px 8px;cursor:pointer;font:inherit;min-width:200px;max-width:280px;box-shadow:var(--lift);border-left:3px solid var(--warn)}
-.crm-due button.late{border-left-color:var(--bad)}
+.crm-due button{display:flex;gap:9px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px 7px 8px;cursor:pointer;font:inherit;min-width:200px;max-width:280px;box-shadow:var(--lift)}
+.crm-due button.late{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .crm-due button:hover{border-color:var(--line-2)}
 .crm-due button b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crm-due button small{display:block;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -281,8 +281,8 @@
 .crm-card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 .crm-card-h h3{margin:0;font-size:15.5px;font-weight:700}
 .crm-card-h h3 em{font-style:normal;color:var(--muted);font-weight:600;margin-left:4px}
-.crm-next{border-left:4px solid var(--sky)}
-.crm-next.late{border-left-color:var(--bad)}.crm-next.none{border-left-color:var(--warn)}
+.crm-next{background:color-mix(in srgb,var(--accent-soft) 45%,var(--panel))}
+
 .crm-next-f{display:grid;grid-template-columns:1fr 160px auto;gap:8px}
 .crm-next-f input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);color:var(--ink);min-height:40px}
 .crm-next-s{font-size:13px;color:var(--muted);margin-top:10px}
@@ -399,7 +399,7 @@
     const render = () => {
       root.innerHTML = '';
       const top = document.createElement('div'); top.className = 'crm-top';
-      top.innerHTML = `<div class="crm-title"><h2>CRM</h2><p>${esc(tr('Every clinic, partner and client in one place. Each account carries one next action, and that action is a task on someone’s list.', '모든 의원, 파트너, 고객을 한곳에서 관리합니다. 거래처마다 다음 할 일이 하나 있고, 그 일은 담당자의 작업 목록에 들어갑니다.'))}</p></div><input class="crm-q" type="search" placeholder="Search accounts, contacts…" value="${esc(state.q)}">
+      top.innerHTML = `<div class="crm-title"><h2>CRM</h2></div><input class="crm-q" type="search" placeholder="Search accounts, contacts…" value="${esc(state.q)}">
         <button class="btn" data-a="contact">${ui.icon ? ui.icon('plus', 16) : '+'} Contact</button><button class="btn primary" data-a="account">${ui.icon ? ui.icon('plus', 16) : '+'} Account</button>`;
       root.appendChild(top);
       const qi = top.querySelector('.crm-q');
@@ -456,11 +456,11 @@
       const goals = store.list('goals').filter((g) => (g.pipelines || []).includes(pid) && (!G || G.active(g)));
       const late = accs.filter((a) => mineF(a) && nextState(a).late && !(E(a).st || {}).lost);
       const k = document.createElement('div'); k.className = 'figs crm-figs';
-      k.innerHTML = `<div><span class="fig-n">${open.filter(mineF).length}</span><span class="fig-l">${esc(tr('Open opportunities', '진행 중인 기회'))}</span></div>
-        <div><span class="fig-n">${money(sum(open.filter(mineF)))}</span><span class="fig-l">${esc(tr(K.openVal, '예상 금액 (진행 중)'))}</span></div>
-        <div><span class="fig-n">${won.filter(mineF).length}</span><span class="fig-l">${esc(tr(K.won, '성사'))}</span></div>
-        <div><span class="fig-n">${money(sum(won.filter(mineF)))}</span><span class="fig-l">${esc(tr(K.wonVal, '실제 금액 (성사)'))}</span></div>
-        ${goals.length ? `<a href="#goals/${esc(goals[0].id)}" class="crm-goal"><span class="fig-l" style="margin:0 0 4px">${esc(tr('Feeds company goal', '기여하는 회사 목표'))}</span><b>${esc(goals[0].title)}</b><span class="crm-gp"><span class="bar"><i style="width:${G ? G.goalPct(goals[0]) : 0}%"></i></span>${G ? G.goalPct(goals[0]) : 0}%</span></a>` : `<div><span class="fig-n"${late.length ? ' style="color:var(--bad)"' : ''}>${late.length}</span><span class="fig-l">${esc(tr('Overdue next actions', '기한 지난 다음 할 일'))}</span></div>`}`;
+      const oV = sum(open.filter(mineF)), wV = sum(won.filter(mineF));
+      k.innerHTML = `<div><span class="fig-n">${open.filter(mineF).length}</span><span class="fig-l">${esc(tr('Open opportunities', '진행 중인 기회'))}${oV ? ' · ' + esc(tr(krw(oV) + ' expected a month', '월 ' + krw(oV) + ' 예상')) : ''}</span></div>
+        <div><span class="fig-n">${won.filter(mineF).length}</span><span class="fig-l">${esc(tr(K.won, '성사'))}${wV ? ' · ' + esc(tr(krw(wV) + ' a month', '월 ' + krw(wV))) : ''}</span></div>
+        <div><span class="fig-n"${late.length ? ' style="color:var(--bad)"' : ''}>${late.length}</span><span class="fig-l">${esc(tr('Next actions overdue', '기한 지난 다음 할 일'))}</span></div>
+        ${goals.length ? `<a href="#goals/${esc(goals[0].id)}" class="crm-goal"><span class="fig-l" style="margin:0 0 4px">${esc(tr('Feeds company goal', '기여하는 회사 목표'))}</span><b>${esc(goals[0].title)}</b><span class="crm-gp"><span class="bar"><i style="width:${G ? G.goalPct(goals[0]) : 0}%"></i></span>${G ? G.goalPct(goals[0]) : 0}%</span></a>` : ''}`;
       body.appendChild(k);
 
       // 3 · next actions that need doing now: overdue and due this week

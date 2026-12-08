@@ -12,7 +12,7 @@
     s.textContent = `
 .prj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .prj-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;cursor:pointer;display:flex;flex-direction:column;gap:12px;text-decoration:none;color:inherit;box-shadow:var(--lift);position:relative;overflow:hidden}
-.prj-card::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--pc,var(--line))}
+.prj-card .pdot{width:10px;height:10px;border-radius:3px;background:var(--pc,var(--line));flex:none;margin-top:5px}
 .prj-card:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
 .prj-card h3{font-size:16px}
 .prj-card .big{font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
@@ -89,15 +89,14 @@
         <div class="field"><label>Company</label><select name="company">${COMPANIES.map(([v, l]) => `<option value="${v}"${p.company === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Status</label><select name="status">${PSTATUS.map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Start</label><input type="date" name="start" value="${e(p.start || '')}"></div>
-        <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#173849')}" style="min-height:40px;padding:2px"></div>
-        <div class="field"><label>Short key</label><input name="key" maxlength="6" placeholder="Made from the name" value="${e(p.key || '')}"></div>
+        <div class="field"><label>Colour</label><input type="color" name="color" value="${e(p.color || '#2445d4')}" style="min-height:40px;padding:2px"></div>
         ${ui.sprints ? `<div class="field"><label>Sprint length (days)</label><input type="number" name="sprintDays" min="5" max="30" value="${e(p.sprintDays || 14)}"></div>` : ''}
         </div></details>
       </div>`,
       onSave(f) {
         const d = ui.formData(f); if (!d.name) return false;
         delete d.mem;
-        if (!d.key) d.key = d.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'PRJ';
+
         d.members = Array.from(f.querySelectorAll('[data-mem]:checked')).map((i) => i.value).filter((v) => v !== d.owner);
         const before = new Set(p.members || []);
         const saved = store.put('projects', Object.assign({}, p, d));
@@ -155,9 +154,9 @@
           const late = ts.filter((t) => t.status !== 'done' && t.due && t.due < ui.today()).length;
           const par = p.parentId ? store.get('projects', p.parentId) : null;
           const gl = p.goalId ? store.get('goals', p.goalId) : null;
-          return `<a class="prj-card" href="#projects/${e(p.id)}" style="--pc:${e(p.color || '#173849')}">
+          return `<a class="prj-card" href="#projects/${e(p.id)}" style="--pc:${e(p.color || '#2445d4')}">
             ${par ? `<div class="parent">${ui.icon('chev', 12)}${e(par.name)}</div>` : ''}
-            <div class="row" style="flex-wrap:nowrap;align-items:flex-start"><h3 style="flex:1">${e(p.name)}</h3><span class="pill ${st[2]}">${st[1]}</span></div>
+            <div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:10px"><span class="pdot"></span><h3 style="flex:1">${e(p.name)}</h3>${p.status === 'active' ? '' : `<span class="pill ${st[2]}">${st[1]}</span>`}</div>
             ${gl ? `<div class="small muted" style="display:flex;gap:6px;align-items:flex-start">${ui.icon('target', 14)}<span>${e(gl.title)}</span></div>` : ''}
             <div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:auto"><div><span class="big">${open}</span> <span class="small muted">${e(ui.tr('open', '진행'))}${late ? ` · <b style="color:var(--bad)">${late} ${e(ui.tr('late', '지연'))}</b>` : ''}</span></div><span class="avs">${team(p).map((x) => ui.avatar(x)).join('')}</span></div>
             <div><div class="bar ok"><i style="width:${pr.pct}%"></i></div><div class="row small muted" style="justify-content:space-between;margin-top:6px"><span>${pr.pct}% ${e(ui.tr('done', '완료'))}</span><span>${sp ? 'Sprint: ' + e(sp.name) + ' · ' : ''}${p.due ? e(ui.tr('target ', '목표일 ')) + e(ui.fmtDate(p.due)) : ''}</span></div></div></a>`;
@@ -183,7 +182,7 @@
       if (state.sprint === null) state.sprint = active ? active.id : 'all';
       const all = store.list('tasks').filter((t) => t.projectId === id);
       const st = PSTATUS.find((x) => x[0] === p.status) || PSTATUS[0];
-      el.innerHTML = `<div class="page-head"><div>${(() => { const gl = p.goalId ? store.get('goals', p.goalId) : null; return `<nav class="crumbs" aria-label="Where this sits">${gl ? `<a href="#goals">Goals</a><span>/</span><a href="#goals/${e(gl.id)}" title="The objective this project drives">${e(gl.title)}</a><span>/</span>` : ''}<a href="#projects">Projects</a><span>/</span>${(() => { const chain = []; let up = p.parentId ? store.get('projects', p.parentId) : null; while (up && chain.length < 4) { chain.unshift(up); up = up.parentId ? store.get('projects', up.parentId) : null; } return chain.map((x) => `<a href="#projects/${e(x.id)}">${e(x.name)}</a><span>/</span>`).join(''); })()}</nav>`; })()}<h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#173849')};width:14px;height:14px"></span>${e(p.name)}</h1>
+      el.innerHTML = `<div class="page-head"><div>${(() => { const gl = p.goalId ? store.get('goals', p.goalId) : null; return `<nav class="crumbs" aria-label="Where this sits">${gl ? `<a href="#goals">Goals</a><span>/</span><a href="#goals/${e(gl.id)}" title="The objective this project drives">${e(gl.title)}</a><span>/</span>` : ''}<a href="#projects">Projects</a><span>/</span>${(() => { const chain = []; let up = p.parentId ? store.get('projects', p.parentId) : null; while (up && chain.length < 4) { chain.unshift(up); up = up.parentId ? store.get('projects', up.parentId) : null; } return chain.map((x) => `<a href="#projects/${e(x.id)}">${e(x.name)}</a><span>/</span>`).join(''); })()}</nav>`; })()}<h1 class="row"><span class="prj-sw" style="background:${e(p.color || '#2445d4')};width:14px;height:14px"></span>${e(p.name)}</h1>
         <p class="pd-h small"><span class="pill ${st[2]}">${st[1]}</span><span class="avs" title="${e(team(p).map((x) => ui.personName(x, true)).join(', '))}">${team(p).map((x) => ui.avatar(x)).join('')}</span><span class="muted">${e(ui.personName(p.owner, true))}${(p.members || []).length ? e(ui.tr(' + ' + (p.members || []).length + ' member' + ((p.members || []).length === 1 ? '' : 's'), ' 외 ' + (p.members || []).length + '명')) : ''}${p.due ? ' · ' + e(ui.tr('target ', '목표일 ')) + e(ui.fmtDate(p.due)) : ''}</span></p></div>
         <button class="btn" id="ep">Edit project</button><button class="btn primary" id="nt">${ui.icon('plus', 16)} Add task</button></div>
         <div class="tabs">${[['overview', 'Dashboard'], ['board', 'Board'], ['sprints', 'Sprints & backlog'], ['list', 'List']].filter(([v]) => v !== 'sprints' || ui.sprints).map(([v, l]) => `<button data-tab="${v}" class="${state.tab === v ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -324,7 +323,7 @@
           <div class="card"><div class="card-head"><h2>${ui.tr('People', '사람')}</h2>${ui.canEdit(p, 'projects') ? `<button class="btn sm ghost" data-edit-mem>${ui.tr('Edit members', '멤버 편집')}</button>` : ''}</div>
             ${ppl.map((id) => { const n = open.filter((t) => t.assignee === id).length; const l = late.filter((t) => t.assignee === id).length; return `<div class="pd-mem">${ui.avatar(id, 'lg')}<span><b>${e(ui.personName(id))}</b><small>${id === p.owner ? e(ui.tr('Owner', '담당자')) : e(ui.tr('Member', '멤버'))}</small></span><span class="small">${n} ${e(ui.tr('open', '진행'))}${l ? ` · <b style="color:var(--bad)">${l} ${e(ui.tr('late', '지연'))}</b>` : ''}</span></div>`; }).join('')}
             ${(() => { const others = Array.from(new Set(open.map((t) => t.assignee).filter((a) => a && !ppl.includes(a)))); return others.length ? `<div class="small muted" style="margin-top:10px">${e(ui.tr('Also has tasks here:', '이 프로젝트에 작업이 있는 다른 사람:'))} ${others.map((x) => e(ui.personName(x, true))).join(', ')}</div>` : ''; })()}</div>
-          ${sub.length ? `<div class="card"><div class="card-head"><h2>${ui.tr('Sub-projects', '하위 프로젝트')}</h2></div>${sub.map((x) => `<a class="pd-sub" href="#projects/${e(x.id)}"><span class="row" style="flex-wrap:nowrap"><span class="prj-sw" style="background:${e(x.color || '#173849')}"></span><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e(x.name)}</b></span><div class="bar ok"><i style="width:${subOf(x)}%"></i></div><b class="small" style="text-align:right">${subOf(x)}%</b></a>`).join('')}</div>` : ''}
+          ${sub.length ? `<div class="card"><div class="card-head"><h2>${ui.tr('Sub-projects', '하위 프로젝트')}</h2></div>${sub.map((x) => `<a class="pd-sub" href="#projects/${e(x.id)}"><span class="row" style="flex-wrap:nowrap"><span class="prj-sw" style="background:${e(x.color || '#2445d4')}"></span><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e(x.name)}</b></span><div class="bar ok"><i style="width:${subOf(x)}%"></i></div><b class="small" style="text-align:right">${subOf(x)}%</b></a>`).join('')}</div>` : ''}
           <div class="card"><div class="card-head"><h2>${ui.tr('About', '소개')}</h2></div><div>${p.description ? ui.md(p.description) : `<span class="muted">${e(ui.tr('No description yet.', '아직 설명이 없습니다.'))}</span>`}</div>
             <div class="small muted" style="margin-top:12px">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}${p.start ? ' · ' + e(ui.tr('started ', '시작 ')) + e(ui.fmtDate(p.start)) : ''}</div></div>
         </div></div>`;

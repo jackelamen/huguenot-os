@@ -655,6 +655,8 @@
     ['Line {n} ({a}): unit price {b} vs contract {c} (difference {e}).', '{n}행 ({a}): 단가 {b}, 계약 단가 {c} (차이 {e}).'],
     ['Line {n} ({a}): unit price {b} vs contract {c}.', '{n}행 ({a}): 단가 {b}, 계약 단가 {c}.'],
     ['Lines add up to {a} but the supply amount (공급가액) is {b}.', '품목 합계는 {a}인데 공급가액은 {b}입니다.'],
+    ['Same invoice number {p} from {r} appears {n} times.', '{r}의 계산서 번호 {p}이(가) {n}번 들어왔습니다.'],
+    ['VAT (세액) is {a}; {n}% of {b} is {c}.', '세액은 {a}인데 {b}의 {n}%는 {c}입니다.'],
     ['Supply {a} + VAT {b} = {c}, but the total says {d}.', '공급가액 {a} + 세액 {b} = {c}인데 합계는 {d}입니다.'],
     ['No due date on file. Assuming {d} (default terms).', '만기일이 없습니다. 기본 조건에 따라 {d}로 봅니다.'],
     ['Paid {a} is more than the total {b} by {c}.', '지급액 {a}이(가) 합계 {b}보다 {c} 많습니다.'],

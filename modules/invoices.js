@@ -166,10 +166,26 @@
 .inv-kpi span{color:var(--muted);font-size:12px}.inv-kpi b span{font-size:inherit}
 @media(max-width:1200px){.inv-kpi b{font-size:20px}}
 @media(max-width:900px){.inv-kpis{grid-auto-flow:row;grid-template-columns:1fr 1fr}.inv-kpi{border-left:0;border-top:1px solid var(--line)}}
-.inv-flag{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
-.inv-flag.bad{border-left:4px solid var(--bad)}.inv-flag.warn{border-left:4px solid var(--warn)}.inv-flag.info{border-left:4px solid var(--line)}
-.inv-flag .t{font-size:13px}
-@media(max-width:600px){.inv-flag{grid-template-columns:auto minmax(0,1fr)}.inv-flag>:last-child{grid-column:1/-1}}.inv-flag .s{font-size:12px;color:var(--muted)}
+.inv-flag{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel)}
+.inv-flag.bad,.inv-flag.warn,.inv-flag.info{border-left:0}
+.inv-list[data-l]{gap:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--lift)}
+.inv-group{padding:10px 16px 6px;font-size:12px;font-weight:600;border-top:1px solid var(--line);background:var(--bg)}.inv-group:first-child{border-top:0}
+.inv-group.bad{color:var(--bad)}.inv-group.warn{color:var(--warn)}.inv-group.info{color:var(--muted)}
+.inv-group+.inv-flag{border-top:0}
+.inv-list:not([data-l]) .inv-flag{border:1px solid var(--line);border-radius:10px}
+.inv-list[data-l]>.btn{margin:8px 16px 12px;align-self:flex-start}
+.inv-list[data-l]>.empty{border:0}
+.inv-dot{width:8px;height:8px;border-radius:50%;background:var(--line)}.inv-flag.bad .inv-dot{background:var(--bad)}.inv-flag.warn .inv-dot{background:var(--warn)}
+.inv-row-main{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0}.inv-row-main:hover .t{text-decoration:underline;text-underline-offset:3px}.inv-row-main:focus-visible{outline:2px solid var(--sky);outline-offset:4px;border-radius:4px}
+.inv-flag .t{font-size:14px;color:var(--ink)}
+.inv-sum{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px}
+.inv-fig{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 22px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--lift)}
+.inv-fig .l{font-size:13px;color:var(--muted)}.inv-fig b{font:650 30px/1.1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.inv-fig .s{font-size:13px;color:var(--muted)}.inv-fig .s.bad{color:var(--bad);font-weight:600}
+.inv-lh{margin:22px 0 10px;align-items:baseline;gap:10px}.inv-lh h3{margin:0;font-size:16px}
+.inv-c{font-size:13px;font-weight:600}.inv-c.bad{color:var(--bad)}.inv-c.warn{color:var(--warn)}
+@media(max-width:700px){.inv-sum{grid-template-columns:1fr}}
+@media(max-width:600px){.inv-flag{grid-template-columns:auto minmax(0,1fr)}.inv-flag>:last-child{grid-column:2}}.inv-flag .s{font-size:12px;color:var(--muted)}
 .inv-list{display:flex;flex-direction:column;gap:8px}
 .inv table.tbl td.n,.inv table.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
 .inv table.tbl tr.clk{cursor:pointer}.inv table.tbl tr.clk:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
@@ -300,14 +316,15 @@
       // One row per duplicate pair, not one per copy.
       const seenDup = new Set(); all = all.filter((x) => { if (x.f.code !== 'DUP_NUMBER') return true; const k = x.f.msg; if (seenDup.has(k)) return false; seenDup.add(k); return true; });
       const counts = { bad: 0, warn: 0, info: 0 }; all.forEach((x) => { if (!x.f.dismissed) counts[x.f.sev]++; });
-      b.innerHTML = `<div class="inv-kpis">
-        <div class="inv-kpi"><span>${trR('Receivables open', '미수금')}</span><b>${krw(sumBal(ar))}</b></div>
-        <div class="inv-kpi"><span>Receivables overdue</span><b style="color:${overdue(ar).length ? 'var(--bad)' : 'inherit'}">${krw(sumBal(overdue(ar)))}</b><span>${overdue(ar).length} invoices</span></div>
-        <div class="inv-kpi"><span>Payables open</span><b>${krw(sumBal(ap))}</b></div>
-        <div class="inv-kpi"><span>Payables due in ${s.dueSoonDays} days</span><b>${krw(sumBal(apSoon))}</b><span>${apSoon.length} invoices</span></div>
-        <div class="inv-kpi"><span>Problems / checks</span><b><span style="color:var(--bad)">${counts.bad}</span> / <span style="color:var(--warn)">${counts.warn}</span></b></div></div>
-        <div class="row" style="margin:14px 0 8px;align-items:center"><b style="margin-right:auto">Needs a look</b>
-          <label class="inv-note"><input type="checkbox" data-sd ${st.showDismissed ? 'checked' : ''} style="width:auto"> Show dismissed</label></div>
+      const nInv = (n) => trR(n + (n === 1 ? ' invoice' : ' invoices'), n + '건');
+      const ovA = overdue(ar);
+      b.innerHTML = `<div class="inv-sum">
+        <div class="inv-fig"><span class="l">${trR('We are owed', '받을 돈')}</span><b>${krw(sumBal(ar))}</b>
+          <span class="s ${ovA.length ? 'bad' : ''}">${ovA.length ? trR(`${krw(sumBal(ovA))} overdue · ${nInv(ovA.length)}`, `${krw(sumBal(ovA))} 연체 · ${nInv(ovA.length)}`) : trR('Nothing overdue', '연체 없음')}</span></div>
+        <div class="inv-fig"><span class="l">${trR('We owe', '줄 돈')}</span><b>${krw(sumBal(ap))}</b>
+          <span class="s">${apSoon.length ? trR(`${krw(sumBal(apSoon))} due in ${s.dueSoonDays} days · ${nInv(apSoon.length)}`, `${s.dueSoonDays}일 안에 ${krw(sumBal(apSoon))} 지급 · ${nInv(apSoon.length)}`) : trR(`Nothing due in ${s.dueSoonDays} days`, `${s.dueSoonDays}일 안에 지급할 것 없음`)}</span></div></div>
+        <div class="row inv-lh"><h3>${trR('Needs a look', '확인 필요')}</h3><span style="margin-left:auto"></span>
+          <label class="inv-note"><input type="checkbox" data-sd ${st.showDismissed ? 'checked' : ''} style="width:auto"> ${trR('Show dismissed', '넘긴 항목 보기')}</label></div>
         <div class="inv-list" data-l></div>`;
       b.insertBefore(rq, b.firstChild);
       b.querySelector('[data-sd]').onchange = (e) => { st.showDismissed = e.target.checked; renderBody(); };
@@ -319,11 +336,13 @@
       const L = b.querySelector('[data-l]');
       if (!invs.length) { L.innerHTML = '<div class="empty">No invoices yet. Import a CSV from SIMS or your bank, add one by hand, or load sample data.</div>'; return; }
       if (!all.length) L.innerHTML = '<div class="empty">Nothing to check. All invoices pass.</div>';
+      let lastSev = null;
       all.forEach(({ inv, f }) => {
+        if (f.sev !== lastSev) { lastSev = f.sev; const g = document.createElement('div'); g.className = 'inv-group ' + f.sev; g.textContent = trR(({ bad: 'Problems', warn: 'Worth checking', info: 'Notes' })[f.sev], ({ bad: '문제', warn: '점검하면 좋은 것', info: '메모' })[f.sev]) + ' ' + all.filter((x) => x.f.sev === f.sev).length; L.appendChild(g); }
         const r = document.createElement('div'); r.className = `inv-flag ${f.sev}`; if (f.dismissed) r.style.opacity = '.55';
-        r.innerHTML = `<span class="pill ${f.sev === 'info' ? '' : f.sev}">${SEV[f.sev]}</span>
-          <div><div class="t">${esc(f.msg)}</div><div class="s">${esc(dirLabel(inv.dir))} · ${esc(partyName(inv))} · ${esc(inv.number || 'no number')} · ${esc(inv.issueDate || '')} · ${krw(inv.total)}</div></div>
-          <div class="row"><button class="btn ghost" data-o>Open</button>${f.sev !== 'info' ? `<button class="btn ghost" data-d>${f.dismissed ? 'Undo' : 'Dismiss'}</button>` : ''}</div>`;
+        r.innerHTML = `<span class="inv-dot" title="${esc(trR(SEV[f.sev], ({ Problem: '문제', Check: '점검', Note: '메모' })[SEV[f.sev]]))}"></span>
+          <button class="inv-row-main" data-o><span class="t">${esc(f.msg)}</span><span class="s">${esc(dirLabel(inv.dir))} · ${esc(partyName(inv))} · ${esc(inv.number || trR('no number', '번호 없음'))} · ${esc(inv.issueDate || '')} · ${krw(inv.total)}</span></button>
+          ${f.sev !== 'info' ? `<button class="btn ghost sm" data-d>${f.dismissed ? trR('Undo', '되돌리기') : trR('Dismiss', '넘기기')}</button>` : '<span></span>'}`;
         r.querySelector('[data-o]').onclick = () => editInvoice(inv.id);
         const d = r.querySelector('[data-d]'); if (d) d.onclick = () => { const x = store.get('inv_invoices', inv.id); x.dismissed = Object.assign({}, x.dismissed); if (f.dismissed) delete x.dismissed[f.code]; else x.dismissed[f.code] = today(); store.put('inv_invoices', x); };
         L.appendChild(r);

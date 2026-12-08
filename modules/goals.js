@@ -142,11 +142,11 @@
 .gl-pace s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55;border-radius:2px}
 .gl-feed{background:var(--panel2);border-top:1px solid var(--line);padding:16px 28px 20px}
 .gl-fh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.gl-fh h3{margin:0!important}.gl-fh .btn{min-height:26px;padding:2px 8px}
-.gl-feed h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;margin-bottom:10px}
+.gl-feed h3{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px}
 .gl-chips{display:flex;flex-wrap:wrap;gap:8px}
 .gl-chip{display:inline-flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;text-decoration:none;font-size:13px;box-shadow:0 1px 1px rgba(16,32,42,.03);max-width:100%}
 .gl-chip:hover{border-color:var(--line-2)}
-.gl-chip .ty{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650}
+.gl-chip .ty{font-size:12px;color:var(--muted);font-weight:500}
 .gl-chip b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gl-chip em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .gl-chip i{width:8px;height:8px;border-radius:50%;flex:none}
@@ -180,7 +180,7 @@
     const f = feeders(g);
     const ms = (g.krs || []).map((k) => {
       const p = krPct(k); const tone = q.current && p < ex - 25 ? 'bad' : '';
-      return `<div class="gl-m"><div><span class="t">${e(k.title)}</span>${k.source ? `<span class="src">${e(tr('Live from ', '자동 반영: '))}${e(srcLabel(k.source).replace(/^.*\((.*)\)$/, '$1'))}</span>` : ''}</div>${pace(p, ex, tone, q.current)}<div class="v"><b>${e(fmtV(krCurrent(k), k.unit))}</b> / ${e(fmtV(k.target, k.unit))}</div></div>`;
+      return `<div class="gl-m"><div><span class="t">${e(k.title)}</span>${k.source ? `<span class="src">${e(tr('Live from ', '자동 반영: '))}${e(srcLabel(k.source).replace(/^.*\((.*)\)$/, '$1'))}</span>` : ''}</div>${pace(p, ex, tone, q.current)}<div class="v"><b>${e(fmtV(krCurrent(k), k.unit))}</b>${k.unit === 'done' ? '' : ` ${e(tr('of', '/'))} ${e(fmtV(k.target, k.unit))}`}</div></div>`;
     }).join('');
     const chip = (href, ty, dot, label, meta, pctv) => `<a class="gl-chip" href="#${e(href)}"><span class="ty">${e(ty)}</span>${dot ? `<i style="background:${e(dot)}"></i>` : ''}<b>${e(label)}</b>${pctv != null ? `<span class="mini"><u style="width:${pctv}%"></u></span>` : ''}${meta ? `<em>${meta}</em>` : ''}</a>`;
     const chips = [];
@@ -274,10 +274,10 @@
       const openFeeding = live.reduce((a, g) => a + feeders(g).open.length, 0);
       const avg = live.length ? Math.round(live.reduce((a, g) => a + goalPct(g), 0) / live.length) : 0;
       const behind = live.filter((g) => ['risk', 'off'].includes(health(g).key)).length;
-      el.innerHTML = `<div class="page-head"><div><h1>${e(tr('Company goals', '회사 목표'))}</h1><p>${e(tr('The few things Huguenot is working toward. Projects, CRM pipelines and checklists feed them, so progress moves as the work gets done.', '위그노가 향하는 몇 가지 목표입니다. 프로젝트, CRM 파이프라인, 체크리스트가 목표를 움직이므로 일이 끝나는 만큼 진행률이 올라갑니다.'))}</p></div>
+      el.innerHTML = `<div class="page-head"><div><h1>${e(tr('Company goals', '회사 목표'))}</h1></div>
           ${admin ? `<button class="btn primary" id="ng">${ui.icon('plus', 16)} ${e(tr('New goal', '새 목표'))}</button>` : ''}</div>
         ${admin ? '' : `<div class="gl-note">${ui.icon('flag', 15)}<span>${e(tr('Admins set and change company goals. Everyone can see them and the work that feeds them.', '회사 목표는 관리자가 정하고 바꿉니다. 목표와 관련된 일은 누구나 볼 수 있습니다.'))}</span></div>`}
-        ${live.length ? `<div class="figs"><div><span class="fig-n">${live.length}</span><span class="fig-l">${e(tr('Goals', '목표'))}</span></div><div><span class="fig-n">${avg}%</span><span class="fig-l">${e(tr('Average progress', '평균 진행률'))}</span></div><div><span class="fig-n"${behind ? ' style="color:var(--warn)"' : ''}>${behind}</span><span class="fig-l">${e(tr('Behind pace', '속도가 뒤처진 목표'))}</span></div><a href="#projects"><span class="fig-n">${feeding}<small style="font-size:16px;color:var(--muted);font-weight:600"> / ${projects.length}</small></span><span class="fig-l">${e(tr('Open projects feeding a goal', '목표에 기여하는 프로젝트'))}</span></a><div><span class="fig-n">${openFeeding}</span><span class="fig-l">${e(tr('Open tasks behind them', '관련된 진행 중인 작업'))}</span></div></div>` : ''}
+        ${live.length ? `<div class="figs"><div><span class="fig-n">${live.length}</span><span class="fig-l">${e(tr('Goals', '목표'))}</span></div><div><span class="fig-n">${avg}%</span><span class="fig-l">${e(tr('Average progress', '평균 진행률'))}</span></div><div><span class="fig-n"${behind ? ' style="color:var(--warn)"' : ''}>${behind}</span><span class="fig-l">${e(tr('Behind pace', '속도가 뒤처진 목표'))}</span></div><a href="#projects"><span class="fig-n">${feeding}<small style="font-size:16px;color:var(--muted);font-weight:600"> ${e(tr('of', '/'))} ${projects.length}</small></span><span class="fig-l">${e(tr('Open projects feeding a goal', '목표에 기여하는 프로젝트'))}</span></a><div><span class="fig-n">${openFeeding}</span><span class="fig-l">${e(tr('Open tasks behind them', '관련된 진행 중인 작업'))}</span></div></div>` : ''}
         <div class="gl-list">${live.length ? live.map((g) => goalCard(ctx, g)).join('') : `<div class="empty">${e(admin ? tr('No company goals yet. Add three or four big-picture goals; everything else in the OS will link to them.', '아직 회사 목표가 없습니다. 큰 그림의 목표를 서너 개 추가하세요. OS의 다른 모든 일이 여기에 연결됩니다.') : tr('No company goals yet. An admin sets them.', '아직 회사 목표가 없습니다. 관리자가 정합니다.'))}</div>`}</div>
         ${loose.length && live.length ? `<div class="gl-loose"><h2 style="margin-bottom:10px">${e(tr('Not feeding a goal', '목표와 연결되지 않은 프로젝트'))} <span class="muted" style="font-weight:500">${loose.length}</span></h2><p class="small muted" style="margin:0 0 12px">${e(tr('Work that does not move a company goal. Link it, or ask whether it should happen now.', '회사 목표를 움직이지 않는 일입니다. 목표에 연결하거나, 지금 해야 하는 일인지 따져 보세요.'))}</p><div class="gl-chips">${loose.map((p) => `<a class="gl-chip" href="#projects/${e(p.id)}"><i style="background:${e(p.color || '#2f7fc1')}"></i><b>${e(p.name)}</b><em>${e(ui.personName(p.owner, true))}</em></a>`).join('')}</div></div>` : ''}
         ${past.length ? `<details style="margin-top:28px"><summary class="muted" style="cursor:pointer;font-weight:600">${e(tr('Past goals', '지난 목표'))} (${past.length})</summary><div class="gl-list" style="margin-top:14px">${past.map((g) => goalCard(ctx, g)).join('')}</div></details>` : ''}`;

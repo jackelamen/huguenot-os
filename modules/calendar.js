@@ -156,7 +156,7 @@
 .cal-page .cal-li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:13px;cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left}
 .cal-page .cal-li:first-of-type{border-top:0}
 .cal-page .cal-li .cal-d{color:var(--muted);font-variant-numeric:tabular-nums;display:block}
-.cal-page .cal-li .cal-sw{width:3px;align-self:stretch;border-radius:2px;flex:none}
+.cal-page .cal-li .cal-sw{width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px}
 .cal-page .cal-list{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 .cal-page .cal-lday{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .cal-page .cal-lday:first-child{border-top:0}
