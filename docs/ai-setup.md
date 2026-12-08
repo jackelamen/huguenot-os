@@ -51,7 +51,7 @@ Settings > AI then shows "checked 2 minutes ago" for mail and Drive.
 
 How it decides what to take:
 - Mail: only messages sent to huguenothealthcare+notes@gmail.com, from an address on the OS sign-in list (or a person's email in Settings > Team), and only when Gmail's sender checks passed. Others get the Gmail label "OS/not imported" and show in Settings > AI > Received notes.
-- Drive: Google Docs (including Meet's "Take notes with Gemini"), .txt, .md, .vtt, .srt, .docx and PDF (converted by Google with OCR). The file owner must be a team member. A file is picked up 10 minutes after its last change.
+- Drive: Google Docs (including Meet's "Take notes with Gemini"), .txt, .md, .vtt, .srt, .docx and PDF (converted by Google with OCR). The file owner must be a team member; files owned by the company account go to the first admin. A file is picked up 3 minutes after its last change. If several folders share the name, all are read (or set the Script property FOLDER_ID). To test, run `pollDrive` by hand: the Execution log lists each file and what happened to it.
 - Each note joins the meeting on the same day that the sender attends with a similar title, or becomes a new meeting owned by the sender.
 
 ## 5. Team habit

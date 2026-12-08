@@ -13,10 +13,12 @@
  *   INTAKE_SECRET  the same value as the Supabase secret INTAKE_SECRET
  *   INBOX_ADDRESS  huguenothealthcare+notes@gmail.com   (optional, this is the default)
  *   FOLDER_NAME    회의록 수신함                          (optional, this is the default)
+ *   FOLDER_ID      the folder's id from its Drive link       (optional, when several folders share the name)
  */
 var DONE_LABEL = 'OS/imported';
 var SKIP_LABEL = 'OS/not imported';
 var MAX_PER_RUN = 20;
+var WAIT_MINUTES = 3; // a Drive file is picked up this long after its last change
 
 function prop_(k, d) { return PropertiesService.getScriptProperties().getProperty(k) || d || ''; }
 
@@ -66,31 +68,46 @@ function pollMail() {
 }
 
 // ------------------------------------------------------------------ Drive folder
-function folder_() {
-  var name = prop_('FOLDER_NAME', '회의록 수신함');
-  var it = DriveApp.getFoldersByName(name);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(name);
+/** Every folder with the inbox name that this account can see (its own and ones shared with it), or FOLDER_ID if set. */
+function folders_() {
+  var id = prop_('FOLDER_ID');
+  if (id) return [DriveApp.getFolderById(id)];
+  var out = [], it = DriveApp.getFoldersByName(prop_('FOLDER_NAME', '회의록 수신함'));
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) out.push(f); }
+  return out;
 }
+function folder_() { var all = folders_(); return all.length ? all[0] : DriveApp.createFolder(prop_('FOLDER_NAME', '회의록 수신함')); }
 function seen_() { try { return JSON.parse(prop_('DRIVE_SEEN', '[]')); } catch (e) { return []; } }
+function emailOfUser_(u) { try { return u ? u.getEmail() : ''; } catch (e) { return ''; } }
 
+/** Sends new files to the OS. Run it by hand to test: the log (and Settings > AI in the OS) says what happened to each file. */
 function pollDrive() {
-  var seen = seen_(), n = 0;
-  var files = folder_().getFiles();
-  while (files.hasNext() && n < MAX_PER_RUN) {
-    var f = files.next(); var key = f.getId();
-    if (seen.indexOf(key) >= 0) continue;
-    if (Date.now() - f.getLastUpdated().getTime() < 10 * 60e3) continue; // still being written (Gemini notes, uploads)
-    n++;
-    try {
-      var text = textOf_(f);
-      var owner = f.getOwner();
-      send_({ type: 'note', source: 'drive', id: f.getId(), from: owner ? owner.getEmail() : '', fileName: f.getName(), subject: f.getName(),
-        date: f.getDateCreated().toISOString(), text: text, url: f.getUrl() });
-      seen.push(key);
-    } catch (e) { console.error(f.getName() + ': ' + e); }
-  }
+  var seen = seen_(), n = 0, report = { folders: [], files: [] };
+  folders_().forEach(function (folder) {
+    var files = folder.getFiles(), count = 0;
+    while (files.hasNext()) {
+      var f = files.next(); count++;
+      var row = { name: f.getName(), type: f.getMimeType(), owner: emailOfUser_(f.getOwner()) };
+      report.files.push(row);
+      if (seen.indexOf(f.getId()) >= 0) { row.result = 'already sent'; continue; }
+      var age = Date.now() - f.getLastUpdated().getTime();
+      if (age < WAIT_MINUTES * 60e3) { row.result = 'waiting ' + Math.ceil((WAIT_MINUTES * 60e3 - age) / 60e3) + ' min (still being edited?)'; continue; }
+      if (n >= MAX_PER_RUN) { row.result = 'next run'; continue; }
+      n++;
+      try {
+        var text = textOf_(f);
+        var r = send_({ type: 'note', source: 'drive', id: f.getId(), from: row.owner, fileName: f.getName(), subject: f.getName(),
+          date: f.getDateCreated().toISOString(), text: text, url: f.getUrl() });
+        row.result = 'sent: ' + (r.status || '') + (r.reason ? ' (' + r.reason + ')' : '');
+        seen.push(f.getId());
+      } catch (e) { row.result = 'error: ' + String(e && e.message || e).slice(0, 200); console.error(f.getName() + ': ' + e); }
+    }
+    report.folders.push({ id: folder.getId(), owner: emailOfUser_(folder.getOwner()), files: count });
+  });
+  if (!report.folders.length) report.error = 'No folder named ' + prop_('FOLDER_NAME', '회의록 수신함') + ' found';
   PropertiesService.getScriptProperties().setProperty('DRIVE_SEEN', JSON.stringify(seen.slice(-400)));
-  try { send_({ type: 'heartbeat', source: 'drive' }); } catch (e) { console.error(e); }
+  Logger.log(JSON.stringify(report, null, 1));
+  try { send_({ type: 'heartbeat', source: 'drive', report: report }); } catch (e) { console.error(e); }
 }
 
 /** Plain text of a notes file. Word files and PDFs are converted with Google's own converter (with OCR), then the copy is removed. */

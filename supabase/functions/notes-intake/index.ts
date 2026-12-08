@@ -34,7 +34,16 @@ Deno.serve(async (req) => {
   try {
     if (b.type === 'heartbeat') {
       const row = (await db.get('ai_settings', 'pickup')) || { id: 'pickup' };
-      await db.put('ai_settings', Object.assign({}, row, { id: 'pickup', [b.source]: now.toISOString() }));
+      const extra: Record<string, unknown> = { [b.source]: now.toISOString() };
+      // What the script saw on this run (folders, files and what happened to each), shown in Settings > AI.
+      if (b.report && typeof b.report === 'object') {
+        const cut = (v: unknown) => String(v ?? '').slice(0, 200);
+        const r = b.report;
+        extra[b.source + 'Report'] = { at: now.toISOString(), error: r.error ? cut(r.error) : '',
+          folders: (Array.isArray(r.folders) ? r.folders : []).slice(0, 10).map((f: Row) => ({ id: cut(f.id), owner: cut(f.owner), files: Number(f.files) || 0 })),
+          files: (Array.isArray(r.files) ? r.files : []).slice(0, 50).map((f: Row) => ({ name: cut(f.name), type: cut(f.type), owner: cut(f.owner), result: cut(f.result) })) };
+      }
+      await db.put('ai_settings', Object.assign({}, row, { id: 'pickup' }, extra));
       return json({ ok: true });
     }
     if (b.type !== 'note' || typeof b.id !== 'string' || !b.id) return json({ error: 'bad request' }, 400);
