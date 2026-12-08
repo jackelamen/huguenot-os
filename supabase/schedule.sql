@@ -18,7 +18,7 @@ end $$;
 
 create or replace function public.ai_cron_ok(secret text) returns boolean
 language sql security definer set search_path = public, vault as $$
-  select exists (select 1 from vault.decrypted_secrets where name = 'ai_cron_secret' and decrypted_secret = secret)
+  select exists (select 1 from vault.decrypted_secrets s where s.name = 'ai_cron_secret' and s.decrypted_secret = $1)
 $$;
 revoke all on function public.ai_cron_ok(text) from public, anon, authenticated;
 grant execute on function public.ai_cron_ok(text) to service_role;

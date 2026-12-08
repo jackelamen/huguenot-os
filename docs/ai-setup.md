@@ -65,3 +65,11 @@ Granola (free plan): at the end of a meeting, Share > Send via email > huguenoth
 - `supabase/functions/_shared/llm.ts`: the only place a model is called. Model and budget come from Settings > AI.
 - `supabase/functions/_prompts/meeting_extract.ts`: the prompt. Bump `VERSION` when changing it; each suggestion stores the version that made it.
 - Data: `ai_suggestions`, `ai_runs`, `ai_settings`, `ai_intake` in the records table. Rules in `records_guard()` (schema.sql) and `blockedReason()` (app/core.js).
+
+## v2.1: OS Insights and the 07:50 morning briefing
+
+- Function `ai-insights` (verify_jwt off, checks callers itself). Actions: `scan` (plain rules, no AI, no cost) and `brief` (Haiku ranks and writes; falls back to a plain list when AI is off, over budget or failing).
+- Run `supabase/schema.sql`, then `supabase/schedule.sql` once (or the combined `ai-v2.1-setup.sql`). The schedule enables pg_cron and pg_net, stores a random secret in the vault, and adds two jobs: scan every 15 minutes, briefing at 07:50 KST Monday to Friday. The function skips holidays, company closed days and anyone away all day.
+- Test: Home > Me > "Make my briefing now", Inbox > Needs attention > Check now, Settings > AI for the rule switches and thresholds.
+- Collections: `insights`, `ai_briefings` (the person it is for reads and rates it). Rules live in `supabase/functions/_shared/insights.js`, shared with the browser and `qa/insights.test.mjs`.
+- Gotcha: inside `ai_cron_ok`, name vault columns with an alias; a bare `secret` matches the encrypted column.
