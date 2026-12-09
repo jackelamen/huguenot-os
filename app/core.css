@@ -492,3 +492,30 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
 @media (max-width: 700px) { .twhen-g { grid-template-columns: 1fr 1fr; } }
 .toast { display: flex; align-items: center; gap: 14px; }
 .toast-undo { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0; margin-left: auto; }
+
+/* ---------- installed app (PWA): safe areas, install card, update bar (app/pwa.js) ----------
+   viewport-fit=cover lets the page reach under the notch and the home indicator; these insets keep
+   bars and floating buttons clear of them. env() is 0 everywhere else, so nothing moves on desktop. */
+.topbar { padding-left: max(clamp(16px, 3vw, 44px), env(safe-area-inset-left)); padding-right: max(clamp(16px, 3vw, 44px), env(safe-area-inset-right)); padding-top: max(12px, env(safe-area-inset-top)); }
+.view { padding-left: max(clamp(16px, 3vw, 44px), env(safe-area-inset-left)); padding-right: max(clamp(16px, 3vw, 44px), env(safe-area-inset-right)); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+.side { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); box-sizing: border-box; }
+.toasts { bottom: calc(18px + env(safe-area-inset-bottom)); right: calc(18px + env(safe-area-inset-right)); }
+.overlay { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.pwa-app body { overscroll-behavior-y: none; }
+.pwa-app .side .nav { overscroll-behavior: contain; }
+
+.pwa-card { position: fixed; z-index: 57; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); width: min(360px, calc(100vw - 36px)); display: flex; gap: 12px; align-items: flex-start;
+  background: var(--panel); color: var(--ink); border-radius: var(--radius); padding: 14px 14px 12px; box-shadow: var(--shadow), 0 0 0 1px var(--line); animation: tin .18s ease-out; word-break: keep-all; overflow-wrap: anywhere; }
+.pwa-card img { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+.pwa-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pwa-txt b { font-size: 14px; }
+.pwa-txt > span { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.pwa-act { display: flex; gap: 8px; margin-top: 10px; }
+.pwa-update { position: fixed; z-index: 205; left: 0; right: 0; margin: 0 auto; width: max-content; top: calc(12px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; white-space: nowrap;
+  background: var(--ink); color: var(--bg); border-radius: 12px; padding: 8px 8px 8px 16px; font-size: 14px; box-shadow: var(--shadow); animation: tin .18s ease-out; }
+@media (min-width: 901px) { .pwa-card { left: calc(252px + 24px); } }
+@media (max-width: 600px) {
+  /* Leave room on the right for the assistant button. */
+  .pwa-card { left: calc(12px + env(safe-area-inset-left)); width: auto; right: calc(92px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .pwa-update { white-space: normal; max-width: calc(100vw - 24px); }
+}

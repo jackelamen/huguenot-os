@@ -155,7 +155,7 @@ body.ask-open .toasts{right:440px}
   .ask-fab{right:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
   .ask-fab>button{width:54px;height:54px;border-radius:18px}
   .ask-fab .tip{display:none}
-  .ask-pane{inset:0;width:auto;height:auto;border-radius:0}
+  .ask-pane{inset:0;width:auto;height:auto;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
   .ask-fab.open{display:none}
   body.has-ask-fab .toasts{bottom:84px}
   body.ask-open .toasts{right:18px}

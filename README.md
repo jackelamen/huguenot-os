@@ -102,3 +102,12 @@ The Calendar keeps time off in `cal_away` and company days in `cal_events`. Kore
 Checklists (`modules/playbooks.js`) turn recurring business steps into work that starts itself. A template lists steps with an owner, a day offset and an optional sign-off; a business event starts a run of it, and each step becomes a normal task (`tasks.run` = run id, `tasks.step`), so it shows up in Home, Tasks, Calendar and the bell. Built in: **New account set-up** (starts when a CRM clinic moves to Trading) and **Month-end close** (starts a week before each month ends; page `#close`). Admins edit steps, owners, days and stand-ins at `#playbooks`. Checklist steps go straight to their owner without propose-and-accept, because the Roles chart already decided who does them; this exception is in both `blockedReason()` and `records_guard()`. Runs (`pb_runs`) have no owner field, so anyone can close them; a run closes itself when its last step is done. `window.HHOS_PLAYBOOKS` has `onCrmStage(account)`, `runsFor(kind, id)` and `renderAccountCard(el, account, won)` for other modules.
 
 Goals drive the rest: a task or a project points at the objective it moves with `goalId`. `window.HHOS_GOALS` exposes the shared maths (`goalPct`, `krPct`, `quarter`, `health`, `checkinDue`) so other modules show the same numbers as the Goals page.
+
+## Installable app (PWA)
+
+The OS installs as an app on desktop (Chrome, Edge, Safari's Add to Dock) and phones (Android install, iPhone and iPad Add to Home Screen).
+
+- `manifest.webmanifest`: name, icons (`icons/icon-*`, `icons/maskable-*`), colors. Icons are the sidebar mark on the near-black sidebar color.
+- `sw.js`: same-origin only. Pages always come from the network (offline: `offline.html`); fonts, icons and the vendor bundle are cache first. Supabase and every other origin are never cached. **Bump `VERSION` in `sw.js`** whenever you change that file, its precache list or an icon: open copies then show "A new version is ready" with a Refresh button.
+- `app/pwa.js`: registers the worker, the update bar, the install card (from the second visit, dismissible for 30 days), the Install card in Settings > Language and display, and keeps `theme-color` in step with the theme.
+- Safe areas: `viewport-fit=cover` plus `env(safe-area-inset-*)` rules at the end of `app/core.css`.
