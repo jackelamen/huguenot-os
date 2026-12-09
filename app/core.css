@@ -144,12 +144,12 @@ h3 { font-size: 14px; font-weight: 650; }
 .brand small { color: var(--side-muted); font-size: 12px; }
 .nav { padding: 4px 12px 16px; flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
 .nav .grp { color: var(--side-muted); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; padding: 20px 12px 6px; opacity: .85; }
-.nav a, .side-foot .navset { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--side-ink); font-size: 14.5px; font-weight: 500; min-height: 40px; position: relative; }
-.nav a svg, .side-foot .navset svg { flex: none; color: var(--side-muted); }
-.nav a:hover, .side-foot .navset:hover { background: var(--side-hover); }
-.nav a.on, .side-foot .navset.on { background: var(--side-2); color: var(--side-on); font-weight: 600; }
-.nav a.on::before, .side-foot .navset.on::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--side-mark); }
-.nav a.on svg, .nav a.in svg, .side-foot .navset.on svg { color: var(--side-on); }
+.nav a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--side-ink); font-size: 14.5px; font-weight: 500; min-height: 40px; position: relative; }
+.nav a svg { flex: none; color: var(--side-muted); }
+.nav a:hover { background: var(--side-hover); }
+.nav a.on { background: var(--side-2); color: var(--side-on); font-weight: 600; }
+.nav a.on::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--side-mark); }
+.nav a.on svg, .nav a.in svg { color: var(--side-on); }
 .nav a.in { color: var(--side-on); }
 .nav a .count { margin-left: auto; background: var(--brass); color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px; line-height: 18px; min-width: 18px; text-align: center; }
 .nprow { display: flex; align-items: center; }
@@ -173,11 +173,8 @@ button.tw:hover { background: var(--side-hover); color: var(--side-ink); }
 .np.d1 a.sub.on::before { left: -38px; }
 .np.d2 a.sub.on::before { left: -52px; }
 .side-foot { padding: 10px 12px 14px; border-top: 1px solid var(--side-line); font-size: 13px; }
-.side-foot .navset { margin-bottom: 8px; }
 .side-foot .demo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 4px; }
-.side-foot .acct { padding: 0 6px; }
 .side-foot label { color: var(--side-muted); font-size: 11px; display: block; margin-bottom: 3px; }
-.side-foot .acct .avatar { width: 30px; height: 30px; }
 .side-foot select option { color: #13232c; }
 .side .btn.ghost { color: var(--side-muted); }
 .side-foot select { width: 100%; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: var(--side-ink); border-radius: 8px; padding: 4px 8px; min-height: 32px; font-size: 13px; }
@@ -207,14 +204,14 @@ button.tw:hover { background: var(--side-hover); color: var(--side-ink); }
 .amenu header > div { min-width: 0; }
 .amenu header > div > b { display: block; font-size: 14px; }
 .amenu header > div > span { display: block; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
-.amenu header > div > small { color: var(--muted); font-size: 11.5px; }
+.amenu header > div > small { color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.topbar .setbtn { flex: none; }
+.topbar .setbtn.on { color: var(--accent); background: var(--panel2); }
 .amenu a, .amenu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; text-align: left; cursor: pointer; }
 .amenu a svg, .amenu button svg { color: var(--muted); flex: none; }
 .amenu a:hover, .amenu button:hover, .amenu a:focus-visible, .amenu button:focus-visible { background: var(--panel2); }
 .amenu .out { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; color: var(--bad); }
 .amenu .out svg { color: var(--bad); }
-.side .btn.side-out { width: 100%; justify-content: center; gap: 8px; margin-top: 10px; background: rgba(255,255,255,.06); border: 1px solid var(--side-line); color: var(--side-ink); }
-.side .btn.side-out:hover { background: rgba(255,255,255,.11); }
 .view { padding: 32px clamp(16px, 3vw, 44px) 56px; flex: 1; max-width: 1400px; width: 100%; }
 .banner { margin: 0; padding: 7px clamp(16px, 3vw, 44px); line-height: 1.4; background: var(--brass-soft); color: #7a2e17; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .banner b { color: #6b4a0e; font-weight: 650; }
