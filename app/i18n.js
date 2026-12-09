@@ -746,6 +746,13 @@
     return [new RegExp('^' + src + '$'), names, ko];
   });
 
+  /** Korean for a whole sentence, whatever language this browser shows (notifications carry both). */
+  function toKo(s) {
+    const k = String(s || '').trim(); if (!k) return s;
+    if (KO[k] != null) return KO[k];
+    for (const [rx, names, ko] of RX) { const m = rx.exec(k); if (m) return ko.replace(/\{(\w+)\}/g, (x, n) => { const v = m[names.indexOf(n) + 1]; return KO[v] || v; }); }
+    return s;
+  }
   function one(k) {
     if (!k) return k; if (KO[k] != null) return KO[k];
     for (const [rx, names, ko] of RX) { const m = rx.exec(k); if (m) return ko.replace(/\{(\w+)\}/g, (x, n) => { const v = m[names.indexOf(n) + 1]; return KO[v] || v; }); }
@@ -813,6 +820,6 @@
     weekday: (i) => (lang === 'ko' ? WD_KO[i] + '요일' : null),
   };
 
-  window.HHOS_I18N = { get lang() { return lang; }, t, setLang, translateTree, KO, PATTERNS, fmt, missing: () => Array.from(misses).sort() };
+  window.HHOS_I18N = { get lang() { return lang; }, t, toKo, setLang, translateTree, KO, PATTERNS, fmt, missing: () => Array.from(misses).sort() };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

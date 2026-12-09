@@ -628,7 +628,7 @@
   const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
-  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings', 'asst_requests', 'reminders'];
+  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings', 'asst_requests', 'reminders', 'push_prefs'];
   // Company goals, the roles chart and AI settings are set by admins; everyone reads them.
   const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake)$/;
   // AI suggestions (modules/ai.js) come only from the server; the person one is for may record their answer.
@@ -766,6 +766,8 @@
   }
   function notify(to, n) {
     if (!to || to === me() || !person(to)) return;
+    // Korean text travels with the notification, so a phone set to Korean gets a Korean push (app/push.js).
+    if (!n.textKo && n.text && window.HHOS_I18N && window.HHOS_I18N.toKo) { let k = window.HHOS_I18N.toKo(n.text); const pm = person(me()); if (k && pm && pm.ko && pm.name) k = k.split(pm.name).join(pm.ko); if (k && k !== n.text) n = Object.assign({}, n, { textKo: k }); }
     store.put('notifications', Object.assign({ to, from: me(), at: new Date().toISOString(), read: false }, n), { quiet: true });
   }
   /** Edits are batched: one unread "edited" note per item per half hour. */

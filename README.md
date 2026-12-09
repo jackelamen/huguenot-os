@@ -111,3 +111,12 @@ The OS installs as an app on desktop (Chrome, Edge, Safari's Add to Dock) and ph
 - `sw.js`: same-origin only. Pages always come from the network (offline: `offline.html`); fonts, icons and the vendor bundle are cache first. Supabase and every other origin are never cached. **Bump `VERSION` in `sw.js`** whenever you change that file, its precache list or an icon: open copies then show "A new version is ready" with a Refresh button.
 - `app/pwa.js`: registers the worker, the update bar, the install card (from the second visit, dismissible for 30 days), the Install card in Settings > Language and display, and keeps `theme-color` in step with the theme.
 - Safe areas: `viewport-fit=cover` plus `env(safe-area-inset-*)` rules at the end of `app/core.css`.
+
+## Push notifications (phones and computers)
+
+Each person turns notifications on per device in Settings > Notifications (the browser asks only after that click). Full setup and rules: [docs/push-setup.md](docs/push-setup.md).
+
+- `app/push.js`: opt-in, test button, my devices, per-person settings (`records` coll `push_prefs`), opening the right screen when a notification is clicked.
+- `sw.js`: `push` and `notificationclick`. When the OS is open in front, Chrome, Edge and Firefox skip the system pop-up (the bell and in-app pop-ups show it); Safari always shows it.
+- `supabase/functions/push`: sends (Web Crypto VAPID and aes128gcm, no npm package). `_shared/push.js` = rules, `_shared/webpush.js` = sender, tests in `qa/push.test.mjs`.
+- `supabase/migrations/2026-12-09-push.sql`: devices table, trigger on new notifications, cron every minute for reminders and meetings.

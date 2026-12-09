@@ -36,7 +36,11 @@
   // ---------------------------------------------------------------- this person's alert settings (this browser)
   const PK = () => 'hhos_alerts_' + (me() || 'anon');
   function prefs() { let p = {}; try { p = JSON.parse(localStorage.getItem(PK()) || '{}'); } catch {} return Object.assign({ lead: 10, sound: true, meetings: true }, p); }
-  function setPrefs(patch) { try { localStorage.setItem(PK(), JSON.stringify(Object.assign(prefs(), patch))); } catch {} }
+  function setPrefs(patch) {
+    try { localStorage.setItem(PK(), JSON.stringify(Object.assign(prefs(), patch))); } catch {}
+    // The server uses the same lead time for meeting pushes to phones and computers.
+    if (patch && patch.lead && window.HHOS_PUSH && window.HHOS_PUSH.prefs().lead !== +patch.lead) window.HHOS_PUSH.setPrefs({ lead: +patch.lead });
+  }
   const MK = () => 'hhos_mtgseen_' + (me() || 'anon');
   function mtgSeen() { try { return JSON.parse(localStorage.getItem(MK()) || '{}'); } catch { return {}; } }
   function markMtg(key, v) { const s = mtgSeen(); s[key] = v; const cut = Date.now() - 3 * 864e5; Object.keys(s).forEach((k) => { if ((s[k].at || 0) < cut) delete s[k]; }); try { localStorage.setItem(MK(), JSON.stringify(s)); } catch {} }
@@ -88,8 +92,11 @@
     } catch {}
   }
   const canNotify = () => 'Notification' in window;
-  function desktop(title, body, tag, onclick) {
+  /** A browser notification while the OS tab is in the background. Skipped when this device gets the same
+      alert as a push (app/push.js), so it does not show twice; both use the same tag anyway. */
+  function desktop(title, body, tag, onclick, cat) {
     if (!canNotify() || Notification.permission !== 'granted' || !document.hidden) return;
+    if (cat && window.HHOS_PUSH && window.HHOS_PUSH.covers(cat)) return;
     try { const n = new Notification(title, { body, tag, icon: 'icons/icon-192.png' }); n.onclick = () => { window.focus(); n.close(); if (onclick) onclick(); }; } catch {}
   }
   async function askDesktop() { if (!canNotify()) return 'unsupported'; try { return await Notification.requestPermission(); } catch { return Notification.permission; } }
@@ -216,12 +223,12 @@
     due(now).forEach((r) => {
       if (r.firedAt) return;
       rang = true; S().put(COLL, { id: r.id, firedAt: new Date(now).toISOString() });
-      desktop(tr('Reminder', '알림') + ' · ' + timeLabel(r.time), r.text, 'rmd-' + r.id);
+      desktop(tr('Reminder', '알림') + ' · ' + timeLabel(r.time), r.text, 'rmd-' + r.id, null, 'reminders');
     });
     meetingAlerts(now).forEach((a) => {
       if (!a.fresh) return;
       rang = true; markMtg(a.key, { v: 'shown', at: now });
-      desktop(a.m.title || tr('Meeting', '회의'), minsText(a.start - now) + ' · ' + timeLabel(a.m.time), 'mtg-' + a.key, () => U().go('meetings/' + a.m.id));
+      desktop(a.m.title || tr('Meeting', '회의'), minsText(a.start - now) + ' · ' + timeLabel(a.m.time), 'mtg-' + a.key, () => U().go('meetings/' + a.m.id), 'meetings');
     });
     if (rang) chime();
     draw(now);
@@ -339,8 +346,8 @@
         <label class="ln"><input type="checkbox" data-p="meetings"${p.meetings ? ' checked' : ''}> ${e(tr('Pop up before meetings I am invited to', '초대받은 회의 전에 알림 띄우기'))}</label>
         <label class="ln">${e(tr('How early', '얼마나 먼저'))} <select data-lead>${[5, 10, 15, 30].map((n) => `<option value="${n}"${+p.lead === n ? ' selected' : ''}>${e(tr(n + ' minutes before', n + '분 전'))}</option>`).join('')}</select></label>
         <label class="ln"><input type="checkbox" data-p="sound"${p.sound ? ' checked' : ''}> ${e(tr('Play a soft chime', '부드러운 알림음 재생'))}</label>
-        <label class="ln">${e(tr('Browser notifications', '브라우저 알림'))}: <b>${e(perm === 'granted' ? tr('On', '켜짐') : perm === 'denied' ? tr('Blocked in this browser', '이 브라우저에서 차단됨') : perm === 'unsupported' ? tr('Not supported here', '지원 안 됨') : tr('Off', '꺼짐'))}</b>${perm === 'default' ? ` <button type="button" class="btn sm" data-perm>${e(tr('Turn on', '켜기'))}</button>` : ''}</label>
-        <p>${e(tr('Alerts work while the OS is open in a browser tab, on this computer. Phone alerts will come through the Google Calendar sync.', '알림은 이 컴퓨터의 브라우저에서 OS가 열려 있을 때 작동합니다. 휴대폰 알림은 Google 캘린더 연동으로 받게 됩니다.'))}</p></div>`;
+        ${window.HHOS_PUSH ? '' : `<label class="ln">${e(tr('Browser notifications', '브라우저 알림'))}: <b>${e(perm === 'granted' ? tr('On', '켜짐') : perm === 'denied' ? tr('Blocked in this browser', '이 브라우저에서 차단됨') : perm === 'unsupported' ? tr('Not supported here', '지원 안 됨') : tr('Off', '꺼짐'))}</b>${perm === 'default' ? ` <button type="button" class="btn sm" data-perm>${e(tr('Turn on', '켜기'))}</button>` : ''}</label>`}
+        <p>${e(tr('These pop-ups show while the OS is open. To get reminders and meetings on your phone or computer when the OS is closed, turn on phone and computer notifications above.', '이 팝업은 OS가 열려 있을 때 보입니다. OS를 닫아 두어도 휴대폰이나 컴퓨터로 알림과 회의를 받으려면 위에서 휴대폰과 컴퓨터 알림을 켜세요.'))}</p></div>`;
       el.querySelectorAll('[data-p]').forEach((c) => (c.onchange = () => { setPrefs({ [c.dataset.p]: c.checked }); tick(); }));
       el.querySelector('[data-lead]').onchange = (ev) => { setPrefs({ lead: +ev.target.value }); tick(); };
       const b = el.querySelector('[data-perm]'); if (b) b.onclick = async () => { await askDesktop(); draw(); };

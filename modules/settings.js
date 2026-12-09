@@ -59,7 +59,7 @@
               <div class="field"><label>Theme</label><select id="theme">${[['', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}"${theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             </div><p class="small muted" style="margin-bottom:0">${e(T('The 한/EN button in the top bar switches language too. Both are saved in this browser.', '위쪽의 한/EN 버튼으로도 언어를 바꿀 수 있습니다. 둘 다 이 브라우저에 저장됩니다.'))}</p></div>
             <div id="pwa-card"></div>`,
-          alerts: () => `<div class="card"><div class="card-head"><h2>${e(T('In the OS', 'OS 안에서'))}</h2><a class="btn sm" href="#inbox">${e(T('Open Inbox', '받은 알림 열기'))}${unread ? ` <span class="pill">${unread}</span>` : ''}</a></div>
+          alerts: () => `<div id="push-card"></div><div class="card" data-no-i18n><div class="card-head"><h2>${e(T('In the OS', 'OS 안에서'))}</h2><a class="btn sm" href="#inbox">${e(T('Open Inbox', '받은 알림 열기'))}${unread ? ` <span class="pill">${unread}</span>` : ''}</a></div>
             <p class="small muted" style="margin:0" data-no-i18n>${e(T('The bell and your Inbox show when someone assigns you work, asks you to take a task, mentions you, or comments on or changes your work. These are always on.', '누군가 일을 맡기거나, 작업을 요청하거나, 나를 언급하거나, 내 작업에 댓글을 달거나 바꾸면 종 아이콘과 받은 알림에 표시됩니다. 항상 켜져 있습니다.'))}</p></div>
             <div class="card" id="alerts-card" data-alerts></div>`,
           assistant: () => '<div id="asst-card"></div>',
@@ -104,6 +104,7 @@
         if (window.HHOS_GCAL) window.HHOS_GCAL.mountSettings(el.querySelector('#gcal-card'), { part: cur.k === 'sync' ? 'company' : 'me' });
         if (window.HHOS_AI) window.HHOS_AI.mountSettings(el.querySelector('#ai-card'));
         if (window.HHOS_PWA) window.HHOS_PWA.mountSettings(el.querySelector('#pwa-card'));
+        if (window.HHOS_PUSH) window.HHOS_PUSH.mountSettings(el.querySelector('#push-card'));
         if (store.mode === 'supabase' && admin) drawMembers();
         el.querySelectorAll('[data-p]').forEach((r) => { r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }; r.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); r.onclick(); } }; });
         on('#editme', 'onclick', () => personModal(HHOS.person(meId) || mine));

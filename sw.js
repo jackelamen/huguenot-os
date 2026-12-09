@@ -6,12 +6,16 @@
      the app would only show stale or empty data: the OS needs Supabase to work.)
    - App code (app/, modules/): not touched, so the browser and Vercel's must-revalidate rules apply.
    - Fonts, icons and the versioned vendor bundle: cache first (their contents never change in place).
+   - Push: shows notifications sent by the `push` edge function, and a click opens the right task, meeting,
+     channel or reminder (app/push.js does the opening). When the OS is already open and in front, Chrome,
+     Edge and Firefox skip the pop-up because the in-app bell and pop-ups show it; Safari (iPhone, iPad, Mac)
+     always shows it, because Safari turns push off for sites that receive a push without showing one.
    Bump VERSION whenever this file or the PRECACHE list changes. The page then shows "New version ready". */
-const VERSION = 'v1-2026-12-09';
+const VERSION = 'v2-2026-12-10';
 const SHELL = 'hhos-shell-' + VERSION;
 const STATIC = 'hhos-static-' + VERSION;
 const PRECACHE = [
-  '/offline.html', '/favicon.svg', '/icons/icon-192.png',
+  '/offline.html', '/favicon.svg', '/icons/icon-192.png', '/icons/badge-96.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -63,4 +67,43 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // Everything else on this origin (app code, manifest, config): straight to the network.
+});
+
+// ---------------------------------------------------------------- push notifications
+const UA = (self.navigator && self.navigator.userAgent) || '';
+const SAFARI = /Safari\//.test(UA) && !/Chrome|Chromium|CriOS|Edg\/|Firefox|FxiOS|Android/.test(UA);
+
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const front = wins.find((c) => c.focused && c.visibilityState === 'visible');
+    if (front && !SAFARI && d.cat !== 'test') { front.postMessage({ type: 'hhos-push', data: d }); return; }
+    await self.registration.showNotification(d.title || 'Huguenot OS', {
+      body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag && d.cat === 'test',
+      icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', lang: d.lang || undefined,
+      requireInteraction: !!d.requireInteraction, timestamp: d.ts || Date.now(),
+      data: { href: d.href || '', link: d.link || null, nid: d.nid || '', cat: d.cat || '' },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const d = e.notification.data || {};
+  e.waitUntil((async () => {
+    const msg = { type: 'hhos-open', href: d.href || '', link: d.link || null, nid: d.nid || '', cat: d.cat || '' };
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((c) => c.focused) || wins[0];
+    if (win) {
+      try { await win.focus(); } catch {}
+      win.postMessage(msg);
+      return;
+    }
+    const url = new URL('/', self.location.origin);
+    url.searchParams.set('open', JSON.stringify({ link: msg.link, nid: msg.nid, cat: msg.cat }));
+    url.hash = msg.href;
+    await self.clients.openWindow(url.href);
+  })());
 });
