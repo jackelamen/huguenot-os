@@ -607,7 +607,8 @@
     const rr = box.querySelector('[data-reset]'); if (rr) rr.onclick = () => { progress.reset(); HHOS.ui.toast(t('Progress cleared. The tour starts again on your next visit.')); mountSettings(box); };
     box.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); start({ chapter: b.dataset.ch, returnTo: here() }); }));
     box.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => start({ step: b.dataset.step, returnTo: here() })));
-    const off = HHOS.store.on(COLL, () => { if (!box.isConnected) { off(); return; } if (!run) mountSettings(box); });
+    if (box._tourOff) box._tourOff();
+    const off = box._tourOff = HHOS.store.on(COLL, () => { if (!box.isConnected) { off(); return; } if (!run) mountSettings(box); });
   }
 
   window.HHOS_TOUR = { css: ensureCss, start, autoStart, mountSettings, steps: stepsFor, chapters: CHAPTERS, progress, get running() { return !!run; } };

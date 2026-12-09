@@ -4,7 +4,7 @@
    A step is either "info" (Next) or "do": the card waits until the person has done the thing
    (step.done(S) turns true), ticks, and moves on by itself.
    Adding a tutorial: push a definition onto TUTORIALS (or call HHOS_TUTORIALS.add(def) from another
-   module) with { id, en/ko {title, desc}, minutes, icon, setup(S), steps[] }. Steps:
+   module) with { id, en/ko {title, desc}, minutes, icon, setup(S), teardown(S)?, steps[] }. Steps:
      { id, en/ko {title, body}, route (hash or fn(S)), target (selector, list or fn(S)), do: true,
        done(S), enter(S), when(S), modal: true (needs a form open; goes back a step if it closes) }
    Text: English is the key; Korean is registered into HHOS_I18N.KO. Reuses the walkthrough's
@@ -26,6 +26,8 @@
   const ids = (c) => new Set(L(c).map((r) => r.id));
   const newIn = (c, before, f) => L(c).find((r) => !before.has(r.id) && (!f || f(r)));
   const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const AK = () => window.HHOS_ASK;
+  const REM_Q = /\b(remind|reminder)\b|알려\s?줘|알림|리마인드/i;
   const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
 
   // ------------------------------------------------------------------ practice records
@@ -204,6 +206,61 @@
           ko: { title: '프로젝트의 기본입니다', body: '만들고, 목표에 연결하고, 작업을 추가하고, 완료로 옮깁니다. 이 창을 닫으면 연습 프로젝트와 작업은 사라집니다.' } },
       ],
     },
+    {
+      id: 'assistant', icon: 'spark', tone: 'var(--violet)', minutes: 4,
+      en: { title: 'Work with your assistant', desc: 'Open your assistant, ask it about your work, have it set a reminder, get the reminder, and add one yourself.' },
+      ko: { title: '내 비서와 일하기', desc: '비서를 열고, 업무를 물어보고, 알림을 맡기고, 알림을 받아 보고, 직접 알림도 추가합니다.' },
+      setup(S) {
+        S.chat = AK() ? AK().thread() : []; if (AK()) { AK().close(); AK().restore([]); }
+        S.rem = ids('reminders'); S.tasks = ids('tasks');
+      },
+      teardown(S) { if (AK()) { AK().close(); AK().restore(S.chat || []); } },
+      steps: [
+        { id: 'as-intro',
+          en: { title: 'Meet your assistant', body: 'Everyone has their own assistant. It answers questions from the records you can open, sets reminders, drafts tasks and asks teammates for you. This is practice mode: reminders and tasks made here disappear when the tutorial ends.' },
+          ko: { title: '나만의 비서', body: '모든 사람에게 자기 비서가 있습니다. 내가 열 수 있는 기록으로 질문에 답하고, 알림을 설정하고, 할 일을 초안으로 만들고, 동료에게 대신 물어봅니다. 연습 모드라 여기서 만든 알림과 할 일은 튜토리얼이 끝나면 사라집니다.' } },
+        { id: 'as-open', do: true, target: '.ask-fab button', done: () => !!(AK() && AK().isOpen),
+          en: { title: 'Open the chat', body: 'Your assistant lives in this round button at the bottom right of every page. Click it.' },
+          ko: { title: '대화 열기', body: '비서는 모든 화면 오른쪽 아래의 이 동그란 버튼에 있습니다. 눌러 보세요.' } },
+        { id: 'as-ask', do: true, target: '.ask-pane', enter: () => { if (AK() && !AK().isOpen) AK().open(); },
+          done: () => !!(AK() && AK().thread().some((x) => x.q && !x.pending && !REM_Q.test(x.q))),
+          en: { title: 'Ask a question', body: 'Type a question about your work and press Enter, for example: What is due for me this week? Or click one of the suggestions.' },
+          ko: { title: '질문하기', body: '업무에 대해 질문을 쓰고 Enter를 누르세요. 예: 이번 주에 내 마감은 뭐야? 아래 제안을 눌러도 됩니다.' } },
+        { id: 'as-answer', target: '.ask-pane .ask-body',
+          en: { title: 'Answers come with their records', body: 'Small numbers in the answer link to the records it used; click one to open it. The assistant reads only what you are allowed to open. Your chat stays in this browser tab.' },
+          ko: { title: '답에는 근거 기록이 붙습니다', body: '답 안의 작은 숫자는 근거가 된 기록으로 연결됩니다. 눌러서 열어 보세요. 비서는 내가 열 수 있는 것만 읽습니다. 대화는 이 브라우저 탭에만 남습니다.' } },
+        { id: 'as-remind', do: true, target: '.ask-pane', enter: () => { if (AK() && !AK().isOpen) AK().open({ tab: 'chat' }); },
+          done: (S) => { const r = newIn('reminders', S.rem); if (r) { S.r1 = r.id; return true; } return false; },
+          en: { title: 'Ask for a reminder', body: 'Type: Remind me in 1 minute to stretch. Any wording works, like "at 3 PM" or "tomorrow at 9". The reminder is set at once; Undo on the card takes it back.' },
+          ko: { title: '알림 맡기기', body: '이렇게 써 보세요: 1분 뒤에 스트레칭하라고 알려 줘. "오후 3시에", "내일 9시에"처럼 편하게 말해도 됩니다. 알림은 바로 설정되고, 카드의 실행 취소로 되돌릴 수 있습니다.' } },
+        { id: 'as-tab', do: true, target: '.ask-pane .ask-tabs', enter: () => { if (AK() && !AK().isOpen) AK().open(); },
+          done: () => !!(AK() && AK().isOpen && AK().tab === 'reminders'),
+          en: { title: 'Your reminders', body: 'Click Reminders to see everything you asked to be reminded of.' },
+          ko: { title: '내 알림', body: '알림 탭을 눌러 맡겨 둔 알림을 모두 보세요.' } },
+        { id: 'as-add', do: true, target: '.ask-pane .rmd-quick', enter: () => { if (AK()) AK().open({ tab: 'reminders' }); },
+          done: (S) => !!newIn('reminders', S.rem, (r) => r.id !== S.r1),
+          en: { title: 'Add one yourself', body: 'Type what to remind you about, pick a time with a quick button such as Tomorrow 9 AM (or type "at 4 PM" in the text), then Add reminder.' },
+          ko: { title: '직접 추가하기', body: '알릴 내용을 쓰고 내일 오전 9시 같은 빠른 버튼으로 시간을 고르세요. 글에 "오후 4시"라고 써도 됩니다. 그런 다음 알림 추가를 누르세요.' } },
+        { id: 'as-pop', do: true, target: '.rmd-stack .rmd-card[data-r]',
+          enter: (S) => { if (AK()) AK().close(); if (window.HHOS_REMIND) window.HHOS_REMIND.tick(); },
+          done: (S) => { const r = S.r1 && G('reminders', S.r1); return !!(r && (r.status === 'done' || r.snoozedUntil)); },
+          en: { title: 'The reminder pops up', body: 'When the time comes, a card pops up here with a soft chime, on any page of the OS. It can take up to a minute. Press Done, or 10 min later to push it back.' },
+          ko: { title: '알림이 뜹니다', body: '시간이 되면 OS의 어느 화면에서든 부드러운 소리와 함께 여기에 카드가 뜹니다. 1분쯤 걸릴 수 있습니다. 완료를 누르거나 10분 뒤로 미뤄 보세요.' } },
+        { id: 'as-task', do: true, when: () => HHOS.store.mode === 'supabase', target: '.ask-pane', enter: () => { if (AK()) AK().open({ tab: 'chat' }); },
+          done: (S) => !!newIn('tasks', S.tasks, (x) => x.viaAssistant),
+          en: { title: 'Hand it a task', body: 'Type: Add a task for me to call the bank on Friday. Tasks and CRM notes come back as a card; nothing is saved until you press Add task.' },
+          ko: { title: '할 일 맡기기', body: '이렇게 써 보세요: 금요일에 은행에 전화하는 할 일 추가해 줘. 할 일과 CRM 기록은 카드로 돌아오고, 할 일 추가를 눌러야 저장됩니다.' } },
+        { id: 'as-meet', target: '.ask-fab button', enter: () => { if (AK()) AK().close(); },
+          en: { title: 'Meetings remind you too', body: 'If you are an attendee of a meeting in the OS, a card pops up 10 minutes before it starts, with a button to open the meeting. A count on this button means requests from teammates or reminders are waiting.' },
+          ko: { title: '회의도 알려 줍니다', body: 'OS 회의에 참석자로 들어가 있으면 시작 10분 전에 회의 열기 버튼이 있는 카드가 뜹니다. 이 버튼의 숫자는 동료의 요청이나 알림이 기다린다는 뜻입니다.' } },
+        { id: 'as-set', route: 'settings', target: '#asst-card [data-alerts]',
+          en: { title: 'Make it yours', body: 'In Settings, My assistant: change its name, voice and what it remembers, how early meeting alerts come, the chime, and browser notifications so alerts reach you in other tabs.' },
+          ko: { title: '내게 맞추기', body: '설정 > 내 비서에서 이름, 말투, 기억, 회의 알림 시점, 알림음을 바꾸고, 다른 탭을 볼 때도 알림을 받도록 브라우저 알림을 켤 수 있습니다.' } },
+        { id: 'as-end',
+          en: { title: 'That is your assistant', body: 'Ask it, tell it, or say "remind me". Close this and the practice reminders and tasks are gone; your own chat comes back.' },
+          ko: { title: '이것이 내 비서입니다', body: '묻거나, 맡기거나, "알려 줘"라고 말하세요. 이 창을 닫으면 연습한 알림과 할 일은 사라지고 원래 대화가 돌아옵니다.' } },
+      ],
+    },
   ];
   function goalCardT(S) { return goalCard(S); }
 
@@ -269,6 +326,8 @@
   .tour-card.tut-compact{width:min(640px,calc(100vw - 24px));padding:12px 44px 12px 16px}
   .tour-card.tut-compact h2{font-size:16px;margin-bottom:2px}.tour-card.tut-compact p{margin:0;font-size:13.5px}
   .tour-card.tut-compact .tour-bar,.tour-card.tut-compact .tour-ch{display:none}.tour-card.tut-compact .tut-do{margin:0;padding:5px 10px}.tour-card.tut-compact .tour-foot{margin-top:8px}.tour-card.tut-compact .btn{min-height:32px}
+  html.tut-on .tour-card{z-index:154}
+  @media (max-width:600px){html.tut-on .ask-pane{top:auto;height:60vh;border-radius:18px 18px 0 0}body.ask-open .tut-bar{bottom:76px}}
   html.tut-on .overlay,html.tut-on .crm-modal-bg{padding-top:158px}
   html.tut-on .overlay .modal,html.tut-on .crm-modal{max-height:calc(100vh - 176px)}
   @media (max-width:600px){html.tut-on .overlay,html.tut-on .crm-modal-bg{padding-top:180px}html.tut-on .overlay .modal,html.tut-on .crm-modal{max-height:calc(100vh - 196px)}}
@@ -432,7 +491,8 @@
       const cw = card.offsetWidth, ch = card.offsetHeight;
       card.style.bottom = ''; card.style.width = '';
       if (!els.target) {
-        if (els.step && els.step.do) { card.style.left = Math.max(m, vw - cw - m - 8) + 'px'; card.style.top = Math.max(m, vh - ch - m - 8) + 'px'; }
+        if (els.step && els.step.do && vw <= 600) { card.style.left = ''; card.style.top = m + 'px'; card.style.bottom = 'auto'; }
+        else if (els.step && els.step.do) { card.style.left = Math.max(m, vw - cw - m - 8) + 'px'; card.style.top = Math.max(m, vh - ch - m - 8) + 'px'; }
         else { card.style.left = Math.max(m, (vw - cw) / 2) + 'px'; card.style.top = Math.max(m, (vh - ch) / 2) + 'px'; }
         return;
       }
@@ -480,6 +540,7 @@
   async function end(msg, finished) {
     if (!run) return;
     const r = run; run = null; clearInterval(r.timer); teardown(); closeModals(); document.documentElement.classList.remove('tut-on');
+    try { if (r.tu.teardown) r.tu.teardown(r.S); } catch (e) { console.error(e); }
     if (S_().practice) await S_().practice.end();
     if (finished) progress.mark('done', r.tu.id);
     HHOS.ui.toast(t(msg));

@@ -11,7 +11,7 @@
    (sessionStorage), so a shared computer does not keep them.
    Demo mode, AI switched off or the budget used up: reminders are read here without AI
    (supabase/functions/_shared/when.js) and the same search runs here (plainSearch in _shared/ask.js).
-   Exposes window.HHOS_ASK { open(question | { tab, text, taskId }), close(), badge() }. */
+   Exposes window.HHOS_ASK { open(question | { tab, text, taskId }), close(), badge(), isOpen, tab, thread(), restore(t) }. */
 (function () {
   'use strict';
   const H = () => window.HHOS;
@@ -384,7 +384,13 @@ body.ask-open .toasts{right:440px}
     document.removeEventListener('keydown', onKey);
     if (lastFocus && lastFocus.focus && lastFocus.isConnected) try { lastFocus.focus(); } catch {}
   }
-  window.HHOS_ASK = { open, close, badge };
+  window.HHOS_ASK = {
+    open, close, badge,
+    get isOpen() { return !!document.querySelector('.ask-pane'); },
+    get tab() { return tab; },
+    /** The chat so far (this tab), and a way to put one back: the tutorial clears it and restores it after. */
+    thread, restore(t) { save(Array.isArray(t) ? t : []); draw(); },
+  };
   css();
   // The launcher appears once someone is signed in (or in demo mode) and the app shell is drawn.
   (function wire() {

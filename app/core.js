@@ -56,7 +56,8 @@
   let sb = null; // supabase client
   // Practice mode (tutorials): writes stay in memory only and are thrown away when it ends.
   let practice = false;
-  const emit = (coll) => { (listeners.get(coll) || []).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); (listeners.get('*') || []).forEach((f) => f(coll)); };
+  // Copies of the listener sets: a listener that subscribes again while it runs must not run again in the same emit (that looped forever).
+  const emit = (coll) => { Array.from(listeners.get(coll) || []).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); Array.from(listeners.get('*') || []).forEach((f) => f(coll)); };
   function lsRead(coll) { try { return JSON.parse(localStorage.getItem(LS + coll) || '[]'); } catch { return []; } }
   function lsWrite(coll) {
     try { localStorage.setItem(LS + coll, JSON.stringify(cache.get(coll) || [])); }
