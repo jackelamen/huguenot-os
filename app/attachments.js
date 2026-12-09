@@ -88,6 +88,7 @@
   }
   function urlOf(f) {
     if (local.has(f.id)) return local.get(f.id);
+    if (f.driveId && !f.path) return f.link || '';
     if (f.dataUrl) return f.dataUrl;
     const s = f.path && signed.get(f.path);
     return s ? s.url : '';
@@ -117,6 +118,50 @@
     return new File([file], nm, { type: file.type });
   }
 
+
+  // ------------------------------------------------------------ company Drive
+  // When the company Drive is connected (Supabase secret DRIVE_SCRIPT_URL, docs/drive-setup.md) new files go to the
+  // company Shared Drive, which every member can open in Google Drive. A small preview stays in Supabase Storage so
+  // photos show on task cards. If Drive is not connected or fails, files go to Supabase Storage as before.
+  const CHUNK = 12 * 262144;
+  let driveOn = null;
+  async function drivePost(path, init) {
+    const { data } = await H.supabase.auth.getSession();
+    const tok = data && data.session && data.session.access_token;
+    const res = await fetch(window.HHOS_CONFIG.supabaseUrl + '/functions/v1/drive-files' + path, Object.assign({ method: 'POST' }, init, {
+      headers: Object.assign({ Authorization: 'Bearer ' + tok, apikey: window.HHOS_CONFIG.supabaseAnonKey }, (init && init.headers) || {}),
+    }));
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out.error) { const e = new Error(out.error || 'Drive error ' + res.status); e.code = out.code; throw e; }
+    return out;
+  }
+  function driveEnabled() {
+    if (!H.supabase || store.practice.on) return Promise.resolve(false);
+    if (!driveOn) driveOn = drivePost('', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'status' }) }).then((r) => !!r.enabled, () => false);
+    return driveOn;
+  }
+  /** Send a file to the company Drive in 3 MB pieces. Returns { id, link }. */
+  async function driveSend(taskId, file) {
+    const t = store.get('tasks', taskId);
+    const { session } = await drivePost('', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'begin', taskId, title: t && t.title, name: file.name, type: file.type, size: file.size }) });
+    for (let start = 0; start < file.size; start += CHUNK) {
+      const piece = file.slice(start, Math.min(file.size, start + CHUNK));
+      const r = await drivePost('?action=chunk&start=' + start + '&total=' + file.size, { headers: { 'content-type': 'application/octet-stream', 'x-session': session }, body: piece });
+      if (start + piece.size >= file.size) { if (!r.done) throw new Error('Drive did not finish the file'); return { id: r.id, link: r.link }; }
+    }
+    throw new Error('Empty file');
+  }
+  /** A small JPEG (about 60 KB) kept in Supabase Storage so photos show as thumbnails without opening Drive. */
+  async function preview(file) {
+    if (!isImg(file) || !window.createImageBitmap || /svg/.test(file.type)) return null;
+    let bmp; try { bmp = await createImageBitmap(file); } catch { return null; }
+    const scale = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.78));
+  }
+  function driveRemove(rowId) { return drivePost('', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'remove', rowId }) }); }
+
   // ------------------------------------------------------------ upload
   function check(files) {
     const max = H.supabase || store.practice.on ? MAX : DEMO_MAX;
@@ -145,6 +190,24 @@
       return saved;
     }
     const sb = H.supabase;
+    if (sb && await driveEnabled()) {
+      try {
+        const sent = await driveSend(taskId, file);
+        row.driveId = sent.id; row.link = sent.link; row.where = 'company';
+        const thumb = await preview(file);
+        if (thumb) {
+          const tkey = 'tasks/' + taskId.replace(/[^\w-]/g, '_') + '/' + ui.uid() + '.jpg';
+          const { error } = await sb.storage.from('files').upload(tkey, thumb, { contentType: 'image/jpeg', cacheControl: '3600', upsert: false });
+          if (!error) row.path = tkey;
+        }
+        const saved = store.put(COLL, row);
+        if (!store.get(COLL, saved.id)) { driveRemove(saved.id).catch(() => {}); if (row.path) sb.storage.from('files').remove([row.path]); return null; }
+        return saved;
+      } catch (e) {
+        if (e && (e.code === 'off' || e.code === 'drive')) { driveOn = Promise.resolve(false); } // fall back to Supabase Storage below
+        else { ui.toast(tr('Could not upload ' + file.name + ': ' + e.message, file.name + ' 업로드 실패: ' + e.message), 'bad'); return null; }
+      }
+    }
     if (sb) {
       const key = 'tasks/' + taskId.replace(/[^\w-]/g, '_') + '/' + ui.uid() + (ext(file.name) ? '.' + ext(file.name) : '');
       const { error } = await sb.storage.from('files').upload(key, file, { contentType: row.type, cacheControl: '3600', upsert: false });
@@ -180,6 +243,7 @@
   }
   async function removeFile(f) {
     if (!canRemove(f)) { ui.toast(tr('Only the person who added this file or an admin can remove it.', '파일을 올린 사람이나 관리자만 삭제할 수 있습니다.'), 'bad'); return; }
+    if (f.driveId && H.supabase && !store.practice.on) { try { await driveRemove(f.id); } catch (e) { ui.toast(tr('Could not remove the file from Google Drive: ' + e.message, 'Google Drive에서 파일을 지우지 못했습니다: ' + e.message), 'bad'); return; } }
     store.remove(COLL, f.id);
     if (store.get(COLL, f.id)) return;
     if (local.has(f.id)) { URL.revokeObjectURL(local.get(f.id)); local.delete(f.id); }
@@ -190,7 +254,8 @@
     const rows = filesOf(taskId); if (!rows.length) return;
     setTimeout(() => {
       if (store.get('tasks', taskId)) return; // the delete was refused
-      rows.forEach((f) => store.remove(COLL, f.id, { raw: true }));
+      rows.forEach((f) => { if (f.driveId && H.supabase && !store.practice.on) driveRemove(f.id).catch(() => {}); });
+      setTimeout(() => rows.forEach((f) => store.remove(COLL, f.id, { raw: true })), 1500);
       const paths = rows.map((f) => f.path).filter(Boolean);
       if (paths.length && H.supabase && !store.practice.on) H.supabase.storage.from('files').remove(paths);
     }, 2500);
@@ -200,7 +265,7 @@
   function lightbox(f) {
     const url = urlOf(f); if (!url) return;
     const lb = document.createElement('div'); lb.className = 'tf-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', f.name);
-    lb.innerHTML = '<img alt="' + esc(f.name) + '" src="' + esc(url) + '"><div class="tf-bar"><b>' + esc(f.name) + '</b><span>' + esc(fmtSize(f.size)) + '</span><a class="btn sm" target="_blank" rel="noopener" href="' + esc(url) + '">' + esc(tr('Open original', '원본 열기')) + '</a><button type="button" class="btn sm" data-c>' + esc(tr('Close', '닫기')) + '</button></div>';
+    lb.innerHTML = '<img alt="' + esc(f.name) + '" src="' + esc(url) + '"><div class="tf-bar"><b>' + esc(f.name) + '</b><span>' + esc(fmtSize(f.size)) + '</span><a class="btn sm" target="_blank" rel="noopener" href="' + esc(f.link || url) + '">' + esc(f.driveId ? tr('Open in Google Drive', 'Google Drive에서 열기') : tr('Open original', '원본 열기')) + '</a><button type="button" class="btn sm" data-c>' + esc(tr('Close', '닫기')) + '</button></div>';
     const close = () => { lb.remove(); window.removeEventListener('keydown', onKey, true); };
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
     window.addEventListener('keydown', onKey, true);
@@ -208,7 +273,7 @@
     document.body.appendChild(lb);
     lb.querySelector('[data-c]').focus();
   }
-  function meta(f) { return [fmtSize(f.size), ui.personName(f.by, true), ui.timeAgo(f.at)].filter(Boolean).join(' · '); }
+  function meta(f) { return [fmtSize(f.size), ui.personName(f.by, true), ui.timeAgo(f.at), f.driveId ? tr('Company Drive', '회사 드라이브') : ''].filter(Boolean).join(' · '); }
   function xBtn(id, onImg) { return '<button type="button" class="tf-x" data-rm="' + esc(id) + '" aria-label="' + esc(tr('Remove', '삭제')) + '" title="' + esc(tr('Remove', '삭제')) + '">' + ui.icon('x', onImg ? 14 : 16) + '</button>'; }
 
   /** Wire the Files area of the task modal. Existing tasks upload at once; a new task queues files until it is saved. */
@@ -226,7 +291,7 @@
       if (!box.isConnected) { if (off) off(); return; }
       const rows = task.id ? filesOf(task.id) : [];
       await sign(rows);
-      const imgs = rows.filter((f) => isImg(f) && urlOf(f)), docs = rows.filter((f) => !imgs.includes(f));
+      const imgs = rows.filter((f) => isImg(f) && urlOf(f) && !(f.driveId && !f.path)), docs = rows.filter((f) => !imgs.includes(f));
       const total = rows.length + pending.length;
       box.innerHTML =
         '<div class="tf-h"><label>' + esc(tr('Files', '파일')) + '</label>' + (total ? '<span class="n">' + total + '</span>' : '') + '</div>' +

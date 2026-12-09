@@ -12,6 +12,8 @@ What it does: anyone on the team can attach photos, screenshots, PDFs and docume
 
 ## Where the files live
 
+New files go to the company Google Shared Drive when it is connected (docs/drive-setup.md); photos keep a small preview in the OS. Files added before that, or while Drive is not connected, live in the OS's own storage as described next.
+
 In the OS's own Supabase project, in the private storage bucket `files` (the same one Docs uses), under `tasks/<task id>/`. Nothing is public: a file opens only through a link the OS makes for a signed-in member, and that link stops working after one hour.
 
 Why not Google Drive: Drive would need a new Apps Script web app that accepts uploads, a shared secret, and every member signed in to Google with the folder shared to them, and the OS still could not show thumbnails without making files public. Supabase Storage was already set up with the same sign-in and access list as the rest of the OS, so it is the simpler and safer choice for five people. A nightly copy of task files to the company Drive can be added later if you want a backup there.
