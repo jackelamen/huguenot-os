@@ -139,37 +139,51 @@
     const s = document.createElement('style'); s.id = 'ins-css';
     s.textContent = `
 .ins-stack{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
-.ins-focus .card-head{gap:12px;flex-wrap:wrap}
-.ins-focus .card-head h2{margin-right:auto}
-.ins-prog{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
-.ins-prog .bar{width:64px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
-.ins-prog .bar i{display:block;height:100%;background:var(--sky);border-radius:3px}
-.ins-hl{font:600 16px/1.45 var(--display);margin:0 0 14px;color:var(--ink)}
-.ins-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 24px}
-.ins-col h3{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 2px}
-.ins-it{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;padding:7px 6px;margin:0 -6px;border-radius:8px;color:var(--ink);cursor:pointer;font-size:14px;line-height:1.45;border:0;background:none;width:calc(100% + 12px);text-align:left;font-family:inherit}
-.ins-it:hover{background:var(--panel2)}
-.ins-it:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.ins-it .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.ins-focus{--fx:#1f3bc1;--fx-ink:#fff;--fx-mut:rgba(255,255,255,.74);--fx-line:rgba(255,255,255,.16);--fx-tile:rgba(255,255,255,.09);--fx-tile-h:rgba(255,255,255,.16);
+  background:var(--fx);color:var(--fx-ink);border-color:transparent;box-shadow:0 1px 2px rgba(18,24,40,.1),0 12px 30px color-mix(in srgb,var(--fx) 32%,transparent)}
+:root[data-theme='dark'] .ins-focus{--fx:#22327a}
+.ins-focus .card-head{gap:12px;flex-wrap:wrap;align-items:center}
+.ins-focus .card-head h2{margin-right:auto;color:var(--fx-ink);font-size:18px}
+.ins-badge{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff;flex:none}
+.ins-focus .small,.ins-focus .muted{color:var(--fx-mut)!important}
+.ins-focus a{color:#fff;text-decoration:underline;text-underline-offset:2px}
+.ins-prog{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--fx-mut);white-space:nowrap}
+.ins-prog .bar{width:72px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.ins-prog .bar i{display:block;height:100%;background:#7ff0e2;border-radius:3px}
+.ins-tg,.ins-fold .tg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 12px;border-radius:8px;border:1px solid var(--fx-line);background:var(--fx-tile);color:#fff;font:600 12.5px/1 var(--font);cursor:pointer}
+.ins-tg:hover,.ins-fold:hover .tg{background:var(--fx-tile-h)}
+.ins-tg:focus-visible,.ins-fold:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cv{display:inline-grid;transform:rotate(90deg);transition:transform .15s ease}
+.cv.up{transform:rotate(-90deg)}
+.ins-hl{font:650 20px/1.4 var(--display);letter-spacing:-.01em;margin:4px 0 16px;color:#fff}
+.ins-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.ins-col h3{font-size:12px;font-weight:650;color:var(--fx-mut);margin:0 0 6px;letter-spacing:.02em}
+.ins-it{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;margin:0 0 6px;border-radius:10px;color:#fff;cursor:pointer;font-size:14px;line-height:1.45;border:0;background:var(--fx-tile);width:100%;text-align:left;font-family:inherit;transition:background .12s ease}
+.ins-it:hover{background:var(--fx-tile-h)}
+.ins-it:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.ins-it .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:#fff;color:var(--fx)}
 .ins-it .tx{padding-top:3px}
-.ins-it.critical .ic{background:var(--bad-soft);color:var(--bad)}
-.ins-it.warning .ic{background:var(--warn-soft);color:var(--warn)}
-.ins-it.done .ic{background:var(--ok-soft);color:var(--ok)}
-.ins-it.done .tx{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
-.ins-co{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.ins-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font:500 12.5px/1.35 var(--font);color:var(--ink);cursor:pointer;text-align:left}
-.ins-chip:hover{background:var(--panel2)}
-.ins-foot{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.ins-it.critical .ic{background:var(--bad);color:#fff}
+.ins-it.warning .ic{background:#ffcf7a;color:#5a3500}
+.ins-it.done{background:transparent;box-shadow:inset 0 0 0 1px var(--fx-line)}
+.ins-it.done .ic{background:#7ff0e2;color:#0b4f48}
+.ins-it.done .tx{color:var(--fx-mut);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.45)}
+.ins-co{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.ins-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;border:1px solid var(--fx-line);background:transparent;font:500 12.5px/1.35 var(--font);color:#fff;cursor:pointer;text-align:left}
+.ins-chip:hover{background:var(--fx-tile)}
+.ins-foot{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--fx-line)}
 .ins-foot > .small{margin-right:auto}
+.ins-focus .ins-foot .btn{color:#fff;background:transparent;border-color:transparent}
+.ins-focus .ins-foot .btn:hover{background:var(--fx-tile)}
+.ins-focus .ins-rate .btn.on{background:#fff;color:var(--fx);border-color:#fff}
+.ins-focus:not(.fold) .card-head .btn{background:#fff;color:var(--fx);border-color:#fff}
 .ins-focus.fold{padding:0}
-.ins-fold{display:flex;align-items:center;gap:10px;width:100%;padding:14px 20px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:left;border-radius:inherit}
-.ins-fold:hover{background:var(--panel2)}
-.ins-fold .ic{width:26px;height:26px;flex:none;border-radius:7px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
-.ins-fold .ic.ok{background:var(--ok-soft);color:var(--ok)}
-.ins-fold b{font-size:14.5px;white-space:nowrap}
-.ins-fold .nx{flex:1;min-width:0;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ins-fold .go{color:var(--muted);flex:none}
-@media (max-width:600px){.ins-fold{flex-wrap:wrap}.ins-fold .nx{flex-basis:100%;order:5;white-space:normal}}
+.ins-fold{display:flex;align-items:center;gap:12px;width:100%;padding:14px 20px;border:0;background:none;font:inherit;color:#fff;cursor:pointer;text-align:left;border-radius:inherit}
+.ins-fold .ic{width:30px;height:30px;flex:none;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff}
+.ins-fold .ic.ok{background:#7ff0e2;color:#0b4f48}
+.ins-fold b{font-size:15px;white-space:nowrap}
+.ins-fold .nx{flex:1;min-width:0;font-size:13.5px;color:var(--fx-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.ins-focus .card-head{flex-wrap:nowrap;gap:8px}.ins-focus .card-head h2{font-size:16px}.ins-focus .card-head .ins-prog .bar,.ins-fold .ins-prog .bar{display:none}.ins-fold{flex-wrap:wrap}.ins-fold .nx{flex-basis:100%;order:5;white-space:normal}}
 .ins-rate{display:inline-flex;gap:4px}
 .ins-rate .btn.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));color:var(--accent)}
 .ins-list{display:flex;flex-direction:column}
@@ -248,9 +262,10 @@
 
   /** Today's focus (Home > Me). Written at 07:50 (AI or plain rules), then kept live all day: items the person
       has dealt with tick off as the data changes, and once read it folds into one line. */
-  const FOLD = (b) => `hhos._focus.${me()}.${b.date}`;
-  function folded(b) { try { return localStorage.getItem(FOLD(b)) === '1'; } catch (x) { return false; } }
-  function setFold(b, v) { try { if (v) localStorage.setItem(FOLD(b), '1'); else localStorage.removeItem(FOLD(b)); } catch (x) { /* private mode */ } }
+  const FOLD = () => `hhos._focus.${me()}`;
+  /** '1' collapsed, '0' open, unset = open until everything is done. Kept across days until the person toggles it. */
+  function foldPref() { try { return localStorage.getItem(FOLD()); } catch (x) { return null; } }
+  function setFold(b, v) { try { localStorage.setItem(FOLD(), v ? '1' : '0'); } catch (x) { /* private mode */ } }
   /** Has this item been dealt with since the focus was written? Reads the live records. */
   function itemDone(it) {
     const p = me();
@@ -273,7 +288,7 @@
     const name = tr("Today's focus", '오늘의 핵심');
     if (!b) {
       const off = s.enabled === false || s.briefing === false;
-      return `<div class="card ins-focus"><div class="card-head"><h2>${e(name)}</h2>${off ? '' : `<button class="btn sm" data-brief-make>${e(tr('Make it now', '지금 만들기'))}</button>`}</div>
+      return `<div class="card ins-focus"><div class="card-head"><span class="ins-badge">${U().icon('target', 16)}</span><h2>${e(name)}</h2>${off ? '' : `<button class="btn sm" data-brief-make>${e(tr('Make it now', '지금 만들기'))}</button>`}</div>
         <p class="small muted" style="margin:0">${e(off ? tr("Today's focus is switched off in Settings > AI.", '오늘의 핵심이 설정 > AI에서 꺼져 있습니다.') : tr('Ready at 07:50 on working days: your meetings and deadlines, what waits on you, and the alerts that matter. Items tick off as you deal with them.', '영업일 07:50에 준비됩니다. 회의와 마감, 나를 기다리는 일, 중요한 알림을 모으고 처리하면 하나씩 체크됩니다.'))}</p></div>`;
     }
     const items = (b.items || []).map((it) => Object.assign({}, it, { done: itemDone(it) }));
@@ -282,12 +297,13 @@
     const at = b.at ? new Date(b.at).toLocaleTimeString(ko ? 'ko-KR' : 'en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' }) : '';
     const src = `${b.ai ? tr('Picked by AI', 'AI 선정') : tr('From the OS rules', 'OS 규칙')}${at ? ' · ' + at : ''}`;
     const progress = total ? `<span class="ins-prog" title="${e(src)}"><span class="bar"><i style="width:${Math.round(((total - left.length) / total) * 100)}%"></i></span>${e(left.length ? tr(`${left.length} of ${total} left`, `${total}개 중 ${left.length}개 남음`) : tr('All done', '모두 완료'))}</span>` : '';
-    if (folded(b) || (total && !left.length)) {
+    const pref = foldPref();
+    if (pref === '1' || (pref !== '0' && total && !left.length)) {
       const next = left[0];
       return `<div class="card ins-focus fold"><button type="button" class="ins-fold" data-focus-fold="0" data-id="${e(b.id)}" aria-expanded="false">
         <span class="ic ${left.length ? '' : 'ok'}">${U().icon(left.length ? 'target' : 'check', 14)}</span><b>${e(name)}</b>
         <span class="nx">${e(next ? text(next) : tr('Everything from this morning is dealt with.', '오늘 아침 항목을 모두 처리했습니다.'))}</span>
-        ${progress}<span class="go">${U().icon('chev', 14)}</span></button></div>`;
+        ${progress}<span class="tg">${e(tr('Show', '펼치기'))}<i class="cv">${U().icon('chev', 14)}</i></span></button></div>`;
     }
     const row = (it) => {
       const lv = !it.done && (it.level === 'critical' || it.level === 'warning') ? it.level : '';
@@ -297,8 +313,8 @@
     const co = (b.company || []).map((c) => `<button type="button" class="ins-chip" data-brief-item="${e(JSON.stringify({ href: c.href }))}">${U().icon(KIND_ICON[c.kind] || 'dot', 13)}<span>${e(ko ? c.ko : c.en)}</span></button>`).join('');
     const moved = b.moved && (ko ? b.moved.ko : b.moved.en);
     const r = (b.rating || {})[me()];
-    return `<div class="card ins-focus"><div class="card-head"><h2>${e(name)}</h2>${progress}
-        <button class="btn sm ghost" data-focus-fold="1" data-id="${e(b.id)}" aria-expanded="true">${e(tr('Fold', '접기'))}</button></div>
+    return `<div class="card ins-focus"><div class="card-head"><span class="ins-badge">${U().icon('target', 16)}</span><h2>${e(name)}</h2>${progress}
+        <button class="ins-tg" data-focus-fold="1" data-id="${e(b.id)}" aria-expanded="true">${e(tr('Hide', '접기'))}<i class="cv up">${U().icon('chev', 14)}</i></button></div>
       <p class="ins-hl">${e(left.length === total ? (ko ? b.headline : b.headlineEn || b.headline) : liveHeadline(left))}</p>
       ${cols ? `<div class="ins-cols">${cols}</div>` : `<p class="small muted" style="margin:0">${e(tr('Nothing needs you today.', '오늘 챙길 일이 없습니다.'))}</p>`}
       ${co ? `<div class="ins-co">${co}</div>` : ''}
