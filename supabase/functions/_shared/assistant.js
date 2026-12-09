@@ -125,14 +125,15 @@ export const PROPOSAL_SCHEMA = {
   items: {
     type: 'object', additionalProperties: false, required: ['kind'],
     properties: {
-      kind: { type: 'string', enum: Object.keys(KINDS), description: 'task: new task. reminder: a dated reminder for the asker (becomes their task on that day). task_update: change status, due date or priority of a task you read. crm_log: log a call, visit, email or note on a CRM account (optionally set its next action). memory: save a lasting fact or preference about the asker or their work. soul: change one of your own settings because the asker asked. request: ask a teammate (to) for information or help; their own assistant helps them reply, and they review the reply before it comes back.' },
+      kind: { type: 'string', enum: Object.keys(KINDS), description: 'task: new task. reminder: a timed reminder for the asker only; it pops up on their screen at due + time ("remind me at 3 PM to ...", "30분 뒤에 알려 줘"). Use it, not task, whenever they say remind / 알려 줘 / 알림. task_update: change status, due date or priority of a task you read. crm_log: log a call, visit, email or note on a CRM account (optionally set its next action). memory: save a lasting fact or preference about the asker or their work. soul: change one of your own settings because the asker asked. request: ask a teammate (to) for information or help; their own assistant helps them reply, and they review the reply before it comes back.' },
       title: { type: 'string', description: 'task / reminder: short imperative title.' },
       text: { type: 'string', description: 'crm_log: what happened. memory: the fact, one sentence, written about the asker ("Prefers ..."). request: the question or ask, written to the teammate, polite and self-contained.' },
       description: { type: 'string', description: 'task: optional details.' },
-      due: { type: 'string', description: 'YYYY-MM-DD. task, reminder (required), task_update.' },
+      due: { type: 'string', description: 'YYYY-MM-DD in Korea time. task, reminder (required), task_update.' },
+      time: { type: 'string', description: 'reminder: HH:MM, 24-hour Korea time (3 PM = 15:00). Work it out from <now>: "in 30 minutes" = now + 30 min, "this afternoon at 3" = 15:00. Leave out only when no time was given (then 09:00).' },
       priority: { type: 'string', enum: PRIORITIES },
       status: { type: 'string', enum: STATUSES, description: 'task_update only.' },
-      task_id: { type: 'string', description: 'task_update: id of a task returned by search, list or get.' },
+      task_id: { type: 'string', description: 'task_update: id of a task returned by search, list or get. reminder: optional task the reminder is about.' },
       project_id: { type: 'string', description: 'task: project id, when the asker named one.' },
       account_id: { type: 'string', description: 'crm_log: account id returned by a tool. task: optional link to the account.' },
       to: { type: 'string', description: 'Person id from the team list. task: give it to them (they must accept and are notified). request: who to ask (required).' },
@@ -166,7 +167,9 @@ export function cleanProposals(raw, ctx) {
         projectId: N.projects[p.project_id] ? p.project_id : '', accountId: N.accounts[p.account_id] ? p.account_id : '', to };
     } else if (p.kind === 'reminder') {
       const title = str(p.title || p.text, 140); const due = day(p.due); if (!title || !due) continue;
-      c = { kind: 'reminder', title, due };
+      const time = typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time.trim()) ? p.time.trim() : '09:00';
+      c = { kind: 'reminder', title, due, time };
+      const hit = p.task_id && seen.get('tasks/' + p.task_id); if (hit) c.taskId = hit.row.id;
     } else if (p.kind === 'task_update') {
       const hit = seen.get('tasks/' + p.task_id); if (!hit) continue;
       const patch = {};

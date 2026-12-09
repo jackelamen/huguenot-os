@@ -399,10 +399,12 @@
         else toast(t.id ? 'Task saved' : 'Task added');
       },
       saveLabel: editable ? 'Save' : 'Add comment',
+      footer: t.id && window.HHOS_REMIND ? '<button type="button" class="btn" data-remind>' + icon('bell', 15) + ' Remind me</button>' : '',
       onDelete: t.id && editable ? () => { store.remove('tasks', t.id); if (window.HHOS_FILES) window.HHOS_FILES.dropTask(t.id); toast('Task deleted'); } : null,
       onOpen(form, close) {
         const ct = form.querySelector('[name=_comment]'); if (ct) mentionPicker(ct);
         if (window.HHOS_FILES) window.HHOS_FILES.bind(form, t);
+        const rb = form.querySelector('[data-remind]'); if (rb) rb.onclick = () => { close(); if (window.HHOS_ASK) window.HHOS_ASK.open({ tab: 'reminders', text: t.title, taskId: t.id }); };
         const acc = form.querySelector('[data-acc]'), dec = form.querySelector('[data-dec]');
         if (acc) acc.onclick = () => { notifs.respond(store.get('tasks', t.id), true); close(); };
         if (dec) dec.onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
@@ -449,7 +451,7 @@
   const OWNER_KEYS = ['owner', 'assignee', 'createdBy', 'author', 'by', 'person', 'personId'];
   const PRIMARY_KEYS = ['owner', 'assignee', 'author', 'by', 'person', 'personId'];
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
-  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings', 'asst_requests'];
+  const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings', 'asst_requests', 'reminders'];
   // Company goals, the roles chart and AI settings are set by admins; everyone reads them.
   const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake)$/;
   // AI suggestions (modules/ai.js) come only from the server; the person one is for may record their answer.
@@ -511,6 +513,8 @@
     if (coll === 'insights') return old && (old.to || []).includes(me()) && JSON.stringify(next.to) === JSON.stringify(old.to) && changedKeys(old, next).every((k) => INSIGHT_KEYS.includes(k)) && INSIGHT_KEYS.every((k) => sameButMine(old[k], next[k])) ? '' : 'Only the people an insight is for can snooze or dismiss it, each for themselves.';
     if (coll === 'ai_briefings') return old && old.to === me() && next.to === me() && changedKeys(old, next).every((k) => k === 'rating') ? '' : 'Briefings are written by the OS. You can rate yours.';
     if (ADMIN_ONLY.test(coll) && /^ai_/.test(coll)) return 'Only admins change AI settings.';
+    // Reminders (modules/reminders.js) are private: only their person adds, changes or deletes them.
+    if (coll === 'reminders') return next.person === me() && (!old || old.person === me()) ? '' : 'Reminders are private to their person.';
     // Assistant requests (modules/assistant.js): sent in your own name to someone else; only they answer, only you withdraw.
     if (coll === 'asst_requests') {
       if (!old) return next.from === me() && next.to && next.to !== me() && next.status === 'open' ? '' : 'Requests are sent in your own name.';
@@ -1033,11 +1037,10 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
       '<div class="side-foot"><a href="#settings" class="navset">' + icon('settings') + '<span>Settings</span></a>' + (account
         ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:10px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(tr(ROLE_LABEL[account.role] || account.role, ROLE_KO[account.role]) + tr(' · shared team data', ' · 팀 공유 데이터')) + '</div><button class="btn sm side-out" data-signout>' + icon('logout', 15) + '<span>Sign out</span></button></div>'
         : '<div class="demo"><div><label for="me">Viewing as</label><select id="me"></select></div><div><label for="drole">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select></div></div><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
-      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><button class="btn ghost askbtn" id="askbtn" data-no-i18n title="' + esc(tr('Ask the OS', 'OS에 질문')) + '">' + icon('spark', 16) + '<span>' + esc(tr('Ask', '질문하기')) + '</span></button><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? '영어로 보기' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button>' + (account ? '<div class="acctw"><button class="acctbtn" id="acctbtn" aria-haspopup="true" aria-expanded="false" aria-label="Account" title="' + esc(account.email) + '">' + avatar(account.person_id) + '</button><div class="amenu" hidden></div></div>' : '') + '</div>' +
+      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? '영어로 보기' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button>' + (account ? '<div class="acctw"><button class="acctbtn" id="acctbtn" aria-haspopup="true" aria-expanded="false" aria-label="Account" title="' + esc(account.email) + '">' + avatar(account.person_id) + '</button><div class="amenu" hidden></div></div>' : '') + '</div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
-    document.querySelector('#askbtn').onclick = () => window.HHOS_ASK && window.HHOS_ASK.open();
     const meSel = document.querySelector('#me'); if (meSel) meSel.onchange = (e) => setMe(e.target.value);
     bindSignOut(document);
     bindAcctMenu();

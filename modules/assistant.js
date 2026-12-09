@@ -120,7 +120,7 @@
       if (acct) lines.push(acct.name);
       if (p.priority && p.priority !== 'med') lines.push(L(PRIO[p.priority]));
       if (p.description) lines.push(p.description);
-    } else if (p.kind === 'reminder') lines.push(dayText(p.due) + tr(', as a task for you', ', 내 할 일로'));
+    } else if (p.kind === 'reminder') lines.push(window.HHOS_REMIND ? window.HHOS_REMIND.label(p.due, p.time || '09:00') : dayText(p.due) + ' ' + (p.time || '09:00'));
     else if (p.kind === 'task_update') {
       const b = p.before || {};
       if (p.patch.status) lines.push(L(STATUS[b.status]) + ' → ' + L(STATUS[p.patch.status]));
@@ -142,6 +142,11 @@
   async function apply(p) {
     const st = S(); const me = H().me(); const ui = U();
     const saved = (coll, row) => { const r = st.put(coll, row); return r && r.id && st.get(coll, r.id) ? r : null; };
+    if (p.kind === 'reminder' && window.HHOS_REMIND) {
+      const R = window.HHOS_REMIND; const taskId = p.taskId && st.get('tasks', p.taskId) ? p.taskId : '';
+      const r = R.add({ text: p.title, date: p.due, time: p.time || '09:00', taskId, source: 'assistant' }); if (!r) return { ok: false };
+      return { ok: true, msg: (ko() ? '알려 드릴게요: ' + R.label(r.date, r.time) : 'I will remind you ' + R.label(r.date, r.time).replace(/^(Today|Tomorrow)/, (m) => m.toLowerCase())), reminderId: r.id, link: { tab: 'reminders' } };
+    }
     if (p.kind === 'task' || p.kind === 'reminder') {
       const row = { title: p.title, status: 'todo', priority: p.priority || 'med', due: p.due || '', assignee: p.kind === 'task' && p.to ? p.to : me, createdBy: me, viaAssistant: true };
       if (p.description) row.description = p.description;
@@ -182,7 +187,11 @@
     const s = document.createElement('style'); s.id = 'asst-css';
     s.textContent = `
 .ask-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;margin-left:2px}
-.asst-mono{display:inline-grid;place-items:center;flex:none;border-radius:30%;background:var(--violet);color:#fff;font-weight:700;letter-spacing:-.01em;line-height:1}
+.asst-mono{display:inline-block;flex:none;line-height:0;border-radius:32%}
+.asst-mono svg{display:block}
+.asst-eyes{transform-origin:20px 19px;transform-box:view-box;animation:asstblink 6s infinite}
+@keyframes asstblink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+@media (prefers-reduced-motion:reduce){.asst-eyes{animation:none}}
 .asst-page{max-width:1120px}
 .asst-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:960px){.asst-grid{grid-template-columns:1fr}}
@@ -215,8 +224,12 @@
 `;
     document.head.appendChild(s);
   }
-  /** The assistant's monogram: first letter of its name on violet. */
-  function mono(size) { const n = soul().name || 'A'; const sz = size || 26; return `<span class="asst-mono" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * 0.5)}px" aria-hidden="true">${e(Array.from(n)[0].toUpperCase())}</span>`; }
+  /** The assistant's face: a small rounded character on violet, used on the launcher, in the chat and in Settings.
+      Eyes blink now and then (not with reduced motion). The name stays in text next to it. */
+  function mono(size) {
+    const sz = size || 26;
+    return `<span class="asst-mono" style="width:${sz}px;height:${sz}px" aria-hidden="true"><svg viewBox="0 0 40 40" width="${sz}" height="${sz}"><rect width="40" height="40" rx="13" fill="var(--violet)"/><path d="M8 13c3-5 8-7 12-7s9 2 12 7" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-linecap="round"/><g class="asst-eyes"><rect x="12.4" y="15.5" width="4.4" height="7.4" rx="2.2" fill="#fff"/><rect x="23.2" y="15.5" width="4.4" height="7.4" rx="2.2" fill="#fff"/></g><path d="M15.2 27c2.9 2.3 6.7 2.3 9.6 0" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg></span>`;
+  }
 
   // ---------------------------------------------------------------- Settings card
   function mountSettings(el) {
@@ -225,7 +238,8 @@
       if (!el.isConnected && state.loaded) { subs.delete(draw); return; }
       const s = soul(); const n = state.memories.length;
       el.innerHTML = `<div class="card"><div class="card-head"><h2>${e(tr('My assistant', '내 비서'))}</h2><a class="btn sm" href="#assistant">${e(tr('Open', '열기'))}</a></div>
-        <div class="asst-set">${mono(36)}<p><b>${e(s.name)}</b> · ${e(n ? tr(n + (n === 1 ? ' memory' : ' memories'), '기억 ' + n + '개') : tr('No memories yet', '아직 기억 없음'))}<br>${e(tr('Its name, voice and memory are private to you.', '이름, 말투, 기억은 나만 볼 수 있습니다.'))}</p></div></div>`;
+        <div class="asst-set">${mono(36)}<p><b>${e(s.name)}</b> · ${e(n ? tr(n + (n === 1 ? ' memory' : ' memories'), '기억 ' + n + '개') : tr('No memories yet', '아직 기억 없음'))}<br>${e(tr('Its name, voice and memory are private to you.', '이름, 말투, 기억은 나만 볼 수 있습니다.'))}</p></div><div data-alerts></div></div>`;
+      if (window.HHOS_REMIND) window.HHOS_REMIND.mountSettings(el.querySelector('[data-alerts]'));
     };
     subs.add(draw); load().then(draw); draw();
   }
@@ -339,16 +353,6 @@
     },
   };
   window.HHOS_ASSIST_REQ = REQ;
-  // A count on the top bar's Ask button while requests or replies wait.
-  function badge() {
-    const btn = document.getElementById('askbtn'); if (!btn) return;
-    let b = btn.querySelector('.ask-badge'); const n = REQ.count();
-    if (!n) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement('span'); b.className = 'ask-badge'; btn.appendChild(b); }
-    b.textContent = n; btn.setAttribute('aria-label', tr(n + ' waiting for you', n + '건 대기 중'));
-  }
-  setTimeout(function wire() { if (!H().store || !document.getElementById('askbtn')) return setTimeout(wire, 400); S().on(RQ, badge); badge(); setInterval(badge, 1500); /* the top bar is redrawn on some changes */ }, 400);
-
   H().register({ id: 'assistant', label: 'My assistant', group: 'You', order: 96, icon: 'spark', hidden: true, mount: page });
   window.HHOS_ASSISTANT = { load, soul, mono, describe, apply, saveSoul, addMemory, removeMemory, mountSettings, get memories() { return state.memories.slice(); }, get ready() { return !!P; }, rules, subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
   css();

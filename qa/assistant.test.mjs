@@ -85,3 +85,16 @@ test('step 2: a request proposal needs a real teammate; reply mode drafts from t
   assert.ok(!prompt.includes('old answer'), 'earlier chat is not mixed into a reply');
   assert.deepEqual(r.proposals, []); assert.equal(db.store.ai_runs[0].trigger, 'reply');
 });
+
+test('reminders carry a 24-hour Korea time; bad or missing times become 09:00; the prompt knows the time now', () => {
+  const ctx = { names: { people: { jack: 'Jack' }, projects: {}, accounts: {} }, seen: new Map([['tasks/t2', { row: rows.tasks[0] }]]), asker: 'jack', today: '2026-12-09' };
+  const out = P.cleanProposals([
+    { kind: 'reminder', title: 'Call Dr. Kim', due: '2026-12-09', time: '15:00', task_id: 't2' },
+    { kind: 'reminder', title: 'Check stock', due: '2026-12-10', time: '3pm' },
+    { kind: 'reminder', title: 'No day', time: '10:00' },
+  ], ctx);
+  assert.equal(out.length, 2);
+  assert.deepEqual([out[0].due, out[0].time, out[0].taskId], ['2026-12-09', '15:00', 't2']);
+  assert.equal(out[1].time, '09:00');
+  assert.match(A.askContext({ now: NOW, asker: 'jack', people, question: 'x', lang: 'en' }), /<now>10:00 Korea time/);
+});

@@ -36,7 +36,7 @@
     'You': '나', 'Work': '업무', 'Team': '팀', 'Sales & finance': '영업·재무', 'Admin': '관리', 'Resources': '자료실',
     'Home': '홈', 'Inbox': '받은 알림', 'Tasks': '작업', 'Calendar': '캘린더', 'Goals': '목표', 'Projects': '프로젝트', 'Meetings': '회의',
     'Channels': '채널', 'Activity': '활동', 'Roles & duties': '역할과 책임', 'Docs & files': '문서·파일', 'CRM': 'CRM', 'Invoice checker': '계산서 점검', 'Settings': '설정', 'My assistant': '내 비서',
-    'New task': '새 작업', 'Notifications': '알림', 'Mark all read': '모두 읽음', 'Open inbox': '알림함 열기', 'Menu': '메뉴',
+    'New task': '새 작업', 'Remind me': '알림 받기', 'Reminders are private to their person.': '알림은 본인만 볼 수 있습니다.', 'Notifications': '알림', 'Mark all read': '모두 읽음', 'Open inbox': '알림함 열기', 'Menu': '메뉴',
     'Search tasks, projects, docs, accounts…  ( / )': '작업, 프로젝트, 문서, 거래처 검색…  ( / )', 'Nothing found': '결과 없음',
     'Viewing as': '보는 사람', 'Access': '권한', 'Member': '멤버', 'Demo mode: this browser only': '데모 모드: 이 브라우저에만 저장', 'Sign out': '로그아웃', 'Change sign-in email': '로그인 이메일 변경', 'Your sign-in': '내 로그인', 'Account': '계정', 'Sign out now': '지금 로그아웃',
     'Sample data': '샘플 데이터', 'Clear or connect': '지우기 또는 연결',

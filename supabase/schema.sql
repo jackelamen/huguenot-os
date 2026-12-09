@@ -71,7 +71,7 @@ drop policy if exists "team delete" on public.records;
 -- Notifications are private to the person they are for (and whoever sent them).
 -- AI suggestions are seen by their reviewer (to) and admins; the AI usage log and the notes intake log by admins.
 -- Insights are seen by the people they are for (to[]) and admins; a briefing by its person and admins.
--- Assistant requests between two people are seen only by those two.
+-- Assistant requests between two people are seen only by those two. Reminders only by their person (admins too).
 create policy "team read"   on public.records for select to authenticated using (
   public.is_member() and case
     when coll = 'notifications'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
@@ -80,6 +80,7 @@ create policy "team read"   on public.records for select to authenticated using 
     when coll = 'insights'       then coalesce(data -> 'to', '[]'::jsonb) ? public.my_person() or public.is_admin()
     when coll = 'ai_briefings'   then data->>'to' = public.my_person() or public.is_admin()
     when coll = 'asst_requests'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
+    when coll = 'reminders'      then data->>'person' = public.my_person()
     else true end);
 create policy "team insert" on public.records for insert to authenticated with check (public.can_write());
 create policy "team update" on public.records for update to authenticated using (public.can_write()) with check (public.can_write());
@@ -246,6 +247,22 @@ begin
 end $$;
 drop trigger if exists records_guard on public.records;
 create trigger records_guard before insert or update or delete on public.records for each row execute function public.records_guard();
+
+-- Reminders (modules/reminders.js): private to their person (data->>'person').
+-- Its own trigger, so records_guard stays as it is. The server (no signed-in user) may read and write
+-- any reminder, for example the Google Calendar sync.
+create or replace function public.reminders_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare me text := public.my_person();
+begin
+  if coalesce(new.coll, old.coll) <> 'reminders' or auth.uid() is null then return coalesce(new, old); end if;
+  if tg_op = 'INSERT' and new.data ->> 'person' = me then return new; end if;
+  if tg_op = 'UPDATE' and old.data ->> 'person' = me and new.data ->> 'person' = me then return new; end if;
+  if tg_op = 'DELETE' and old.data ->> 'person' = me then return old; end if;
+  raise exception 'Reminders are private to their person.' using errcode = '42501';
+end $$;
+drop trigger if exists records_reminders on public.records;
+create trigger records_reminders before insert or update or delete on public.records for each row execute function public.reminders_guard();
 
 -- Admins clear whole collections from Settings > Data (people and sign-in access are never touched).
 create or replace function public.admin_clear(colls text[]) returns integer
