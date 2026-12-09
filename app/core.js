@@ -930,8 +930,8 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
       else setNavState('p_' + k, !(navState()['p_' + k] === true));
       renderNav();
     }));
-    const set = document.querySelector('.side-foot .navset');
-    if (set) set.classList.toggle('on', r.id === 'settings');
+    const set = document.querySelector('#setbtn');
+    if (set) { set.classList.toggle('on', r.id === 'settings'); if (r.id === 'settings') set.setAttribute('aria-current', 'page'); else set.removeAttribute('aria-current'); }
     const sel = document.querySelector('#me');
     if (sel) sel.innerHTML = personOptions(me());
   }
@@ -1035,10 +1035,8 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   function shell() {
     document.body.innerHTML =
       '<div class="shell"><aside class="side"><div class="brand">' + MARK + '<div><b>Huguenot OS</b><small>위그노 헬스케어</small></div></div><nav class="nav"></nav>' +
-      '<div class="side-foot"><a href="#settings" class="navset">' + icon('settings') + '<span>Settings</span></a>' + (account
-        ? '<div class="acct"><div class="row" style="flex-wrap:nowrap;gap:10px">' + avatar(account.person_id) + '<div style="min-width:0"><b style="display:block;font-size:13px">' + esc(personName(account.person_id)) + '</b><span style="color:var(--side-muted);font-size:12px;overflow-wrap:anywhere">' + esc(account.email) + '</span></div></div><div class="mode"><span class="dot ok"></span>' + esc(tr(ROLE_LABEL[account.role] || account.role, ROLE_KO[account.role]) + tr(' · shared team data', ' · 팀 공유 데이터')) + '</div><button class="btn sm side-out" data-signout>' + icon('logout', 15) + '<span>Sign out</span></button></div>'
-        : '<div class="demo"><div><label for="me">Viewing as</label><select id="me"></select></div><div><label for="drole">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select></div></div><div class="mode"><span class="dot"></span>Demo mode: this browser only</div>') + '</div></aside>' +
-      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? '영어로 보기' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button>' + (account ? '<div class="acctw"><button class="acctbtn" id="acctbtn" aria-haspopup="true" aria-expanded="false" aria-label="Account" title="' + esc(account.email) + '">' + avatar(account.person_id) + '</button><div class="amenu" hidden></div></div>' : '') + '</div>' +
+      (account ? '' : '<div class="side-foot"><div class="demo"><div><label for="me">Viewing as</label><select id="me"></select></div><div><label for="drole">Access</label><select id="drole"><option value="admin">Admin</option><option value="member"' + (isAdmin() ? '' : ' selected') + '>Member</option></select></div></div><div class="mode"><span class="dot"></span>Demo mode: this browser only</div></div>') + '</aside>' +
+      '<div class="main"><div class="topbar"><button class="btn ghost icon menu" aria-label="Menu">' + icon('menu') + '</button><div class="search">' + icon('search', 16) + '<input id="q" type="text" placeholder="Search tasks, projects, docs, accounts…  ( / )" autocomplete="off"><div class="results" hidden></div></div><div class="bellw"><button class="btn ghost icon bell" id="bell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">' + icon('bell') + '<span class="nbadge" hidden></span></button><div class="npanel" hidden></div></div><button class="btn ghost langsw" id="langsw" data-no-i18n title="' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? '영어로 보기' : '한국어로 보기') + '">' + (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' ? 'EN' : '한') + '</button><button class="btn" id="newtask">' + icon('plus', 16) + '<span>New task</span></button><a href="#settings" class="btn ghost icon setbtn" id="setbtn" aria-label="Settings" title="Settings">' + icon('settings') + '</a>' + (account ? '<div class="acctw"><button class="acctbtn" id="acctbtn" aria-haspopup="true" aria-expanded="false" aria-label="Account" title="' + esc(account.email) + '">' + avatar(account.person_id) + '</button><div class="amenu" hidden></div></div>' : '') + '</div>' +
       '<div id="banner"></div><main class="view"></main></div></div>';
     document.querySelector('.menu').onclick = () => document.querySelector('.side').classList.toggle('open');
     document.querySelector('#newtask').onclick = () => taskModal(null);
@@ -1104,12 +1102,10 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
     b.onclick = (e) => {
       e.stopPropagation();
       if (!m.hidden) return closeAcct();
-      m.innerHTML = '<header>' + avatar(account.person_id) + '<div><b>' + esc(personName(account.person_id)) + '</b><span>' + esc(account.email) + '</span><small>' + esc(tr(ROLE_LABEL[account.role] || account.role, ROLE_KO[account.role])) + '</small></div></header>' +
-        '<a href="#settings" data-go>' + icon('settings', 16) + '<span>Settings</span></a>' +
+      m.innerHTML = '<header>' + avatar(account.person_id) + '<div><b>' + esc(personName(account.person_id)) + '</b><span>' + esc(account.email) + '</span><small><span class="dot ok"></span>' + esc(tr(ROLE_LABEL[account.role] || account.role, ROLE_KO[account.role]) + tr(' · shared team data', ' · 팀 공유 데이터')) + '</small></div></header>' +
         '<button type="button" data-email>' + icon('mail', 16) + '<span>Change sign-in email</span></button>' +
         '<button type="button" class="out" data-signout>' + icon('logout', 16) + '<span>Sign out</span></button>';
       m.hidden = false; b.setAttribute('aria-expanded', 'true');
-      m.querySelector('[data-go]').onclick = closeAcct;
       m.querySelector('[data-email]').onclick = () => { closeAcct(); changeEmail(); };
       bindSignOut(m);
     };
