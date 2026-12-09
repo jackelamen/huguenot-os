@@ -61,9 +61,9 @@
       const d = (n) => addDays(today(), n);
       return {
         tasks: [
-          { id: 'tp1', title: 'Call Yonsei Our clinic about January order volume', assignee: 'gscho', due: d(0), status: 'todo', priority: 'high' },
+          { id: 'tp1', title: 'Call Yonsei Our clinic about January order volume', assignee: 'gscho', due: d(0), startTime: '10:00', endTime: '10:30', duration: 30, status: 'todo', priority: 'high' },
           { id: 'tp2', title: 'Visit Seolleung Forest clinic opening site', assignee: 'jwsong', due: d(2), status: 'todo', priority: 'med' },
-          { id: 'tp3', title: 'Send weekly report (sales, cash, ops issues, marketing, next week)', assignee: 'jack', due: d(4), status: 'todo', priority: 'med' },
+          { id: 'tp3', title: 'Send weekly report (sales, cash, ops issues, marketing, next week)', assignee: 'jack', due: d(4), startTime: '14:00', endTime: '15:30', duration: 90, status: 'todo', priority: 'med' },
           { id: 'tp4', title: 'Scan this month’s transaction slips', assignee: 'cspark', due: d(9), status: 'todo', priority: 'low' },
           { id: 'tp5', title: 'Follow up referral from Dr. Song Jeong-eun', assignee: 'jwsong', due: d(-1), status: 'todo', priority: 'high' },
         ],

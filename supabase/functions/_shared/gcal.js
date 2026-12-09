@@ -4,21 +4,22 @@
    Two calendars live in the company Google account (huguenothealthcare@gmail.com), made by the Apps Script:
      company   "Huguenot OS": meetings, company days and time off. Shared read-only with each member who
                turns on "Show the company calendar" (Settings > Google Calendar).
-     personal  "Huguenot OS · 개인 알림": private reminders. Never shared; each reminder invites only its owner.
+     personal  "Huguenot OS · 개인 알림": private reminders and scheduled tasks (tasks with a start time). Never
+               shared; each one invites only its owner (the task's assignee).
    A meeting invites each attendee who turned on "Invite me to my meetings", so it lands on their own
    Google Calendar with Google's own pop-up and phone notification.
 
-   Company switches: ai_settings 'calendar' { enabled, meetings, events, away, reminders, lang 'ko'|'en', appUrl }.
-   Personal switches: gcal_prefs row with id = person id { person, email, invites, reminders, share }, each
+   Company switches: ai_settings 'calendar' { enabled, meetings, events, away, reminders, tasks, lang 'ko'|'en', appUrl }.
+   Personal switches: gcal_prefs row with id = person id { person, email, invites, reminders, tasks, share }, each
    person edits their own. Invites only ever go to one of that person's own sign-in addresses (public.members),
    so a wrong or forged row can never send someone's meetings to another inbox.
-   Item keys are stable ('m_<id>', 'e_<id>', 'a_<id>', 'r_<id>', 't_<id>') and every item carries a hash, so
+   Item keys are stable ('m_<id>', 'e_<id>', 'a_<id>', 'r_<id>', 't_<id>', 'k_<id>' for a scheduled task) and every item carries a hash, so
    the script only touches events that changed. */
 
 export const TZ = 'Asia/Seoul';
 export const WINDOW = { pastDays: 30, futureDays: 365 };
 export const NAMES = { company: 'Huguenot OS', personal: 'Huguenot OS · 개인 알림' };
-export const DEFAULTS = { enabled: false, meetings: true, events: true, away: true, reminders: true, lang: 'ko', appUrl: 'https://huguenot-os.vercel.app' };
+export const DEFAULTS = { enabled: false, meetings: true, events: true, away: true, reminders: true, tasks: true, lang: 'ko', appUrl: 'https://huguenot-os.vercel.app' };
 const AWAY = { vacation: ['Vacation', '연차'], half: ['Half day', '반차'], sick: ['Sick leave', '병가'], trip: ['Business trip', '출장'], training: ['Training', '교육'], personal: ['Personal', '개인 사유'], other: ['Away', '부재'] };
 
 export function settingsOf(row) {
@@ -57,11 +58,11 @@ const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\r/g, '').trim(
 export function contactsOf(prefs, members) {
   const out = {};
   (prefs || []).forEach((g) => {
-    if (!g || !g.id || g.person !== g.id || !(g.invites || g.reminders || g.share)) return;
+    if (!g || !g.id || g.person !== g.id || !(g.invites || g.reminders || g.share || g.tasks)) return;
     const mine = (members || []).filter((x) => x.person_id === g.id && x.active).map((x) => String(x.email || '').toLowerCase()).filter((x) => EMAIL.test(x));
     if (!mine.length) return; // only active members get anything
     const want = String(g.email || '').trim().toLowerCase();
-    out[g.id] = { email: mine.includes(want) ? want : mine[0], invites: !!g.invites, reminders: !!g.reminders, share: !!g.share };
+    out[g.id] = { email: mine.includes(want) ? want : mine[0], invites: !!g.invites, reminders: !!g.reminders, share: !!g.share, tasks: !!g.tasks };
   });
   return out;
 }
@@ -141,6 +142,18 @@ export function plan({ rows, members, settings, today }) {
         description: L('Open in the OS: ', 'OS에서 열기: ') + link('tasks'), startDate: t.due, endDate: addDays(t.due, 1), guests: [c.email], private: true });
     });
   }
+
+  // Scheduled tasks (a due date and a start time): timed events on the assignee's private calendar.
+  if (s.tasks) (rows.tasks || []).forEach((t) => {
+    if (!t || !t.id || t.status === 'done' || !t.assignee || !isTime(t.startTime) || !inWindow(t.due)) return;
+    const c = contacts[t.assignee]; if (!c || !c.tasks) return;
+    const startMin = minutesBetween('00:00', t.startTime);
+    let dur = isTime(t.endTime) && minutesBetween(t.startTime, t.endTime) > 0 ? minutesBetween(t.startTime, t.endTime) : Number(t.duration) > 0 ? Math.round(Number(t.duration)) : 60;
+    dur = Math.max(5, Math.min(dur, 1440 - startMin));
+    push({ key: 'k_' + t.id, cal: 'personal', summary: clip(L('Task: ', '작업: ') + (t.title || ''), 200),
+      description: [clip(t.description, 1000), L('Open in the OS: ', 'OS에서 열기: ') + link('calendar/' + t.due)].filter(Boolean).join('\n\n'),
+      start: t.due + 'T' + t.startTime + ':00', end: addMinutes(t.due, t.startTime, dur), guests: [c.email], popup: 10, private: true });
+  });
 
   out.share = [...new Set(Object.values(contacts).filter((c) => c.share).map((c) => c.email))].sort();
   return out;

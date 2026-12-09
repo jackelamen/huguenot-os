@@ -91,3 +91,25 @@ test('report is cleaned and capped', () => {
   const r = G.cleanReport({ created: '3', errors: Array(40).fill('x'.repeat(500)), calendars: { company: 'c@group' } }, 'now');
   assert.equal(r.created, 3); assert.equal(r.errors.length, 20); assert.equal(r.errors[0].length, 300); assert.equal(r.calendars.company, 'c@group');
 });
+
+test('scheduled tasks go to the assignee who opted in, timed, private', () => {
+  const r = {
+    people: [], meetings: [], cal_events: [], cal_away: [], reminders: [],
+    gcal_prefs: [{ id: 'jack', person: 'jack', tasks: true }, { id: 'gscho', person: 'gscho', invites: true }],
+    tasks: [
+      { id: 'k1', title: 'Call bank', assignee: 'jack', due: '2026-12-10', startTime: '14:00', endTime: '15:30', status: 'todo' },
+      { id: 'k2', title: 'Dur only', assignee: 'jack', due: '2026-12-10', startTime: '23:30', duration: 120, status: 'todo' },
+      { id: 'k3', title: 'No time', assignee: 'jack', due: '2026-12-10', status: 'todo' },
+      { id: 'k4', title: 'Done', assignee: 'jack', due: '2026-12-10', startTime: '09:00', status: 'done' },
+      { id: 'k5', title: 'Not opted in', assignee: 'gscho', due: '2026-12-10', startTime: '09:00', status: 'todo' },
+    ],
+  };
+  const out = G.plan({ rows: r, members, settings: { enabled: true, lang: 'en' }, today: '2026-12-09' });
+  const ks = out.items.filter((i) => i.key.startsWith('k_'));
+  assert.deepEqual(ks.map((i) => i.key), ['k_k1', 'k_k2']);
+  assert.equal(ks[0].start, '2026-12-10T14:00:00'); assert.equal(ks[0].end, '2026-12-10T15:30:00');
+  assert.equal(ks[0].cal, 'personal'); assert.deepEqual(ks[0].guests, ['jack@x.com']); assert.equal(ks[0].private, true);
+  assert.equal(ks[1].end, '2026-12-11T00:00:00'); // clipped at midnight
+  const off = G.plan({ rows: r, members, settings: { enabled: true, tasks: false }, today: '2026-12-09' });
+  assert.equal(off.items.filter((i) => i.key.startsWith('k_')).length, 0);
+});

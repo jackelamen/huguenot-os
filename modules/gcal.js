@@ -1,7 +1,7 @@
 /* Huguenot OS · Google Calendar card in Settings.
    The sync itself runs in the company Google account (tools/apps-script/calendar-sync.gs) and asks the
    calendar-sync function what to show (supabase/functions/_shared/gcal.js). This card holds the switches:
-     gcal_prefs/<person>    each person's own: invites (meetings I attend), reminders (my reminders), share (company calendar)
+     gcal_prefs/<person>    each person's own: invites (meetings I attend), reminders (my reminders), tasks (my tasks with a start time), share (company calendar)
      ai_settings/calendar   admins: on/off, what goes on the company calendar, language
      ai_settings/calsync    written by the server after each run: when, counts, errors, calendar ids
    One way: the OS is the source. Setup steps: docs/calendar-setup.md. */
@@ -10,7 +10,7 @@
   const H = () => window.HHOS;
   const tr = (en, ko) => H().ui.tr(en, ko);
   const e = (s) => H().ui.esc(s);
-  const DEF = { enabled: false, meetings: true, events: true, away: true, reminders: true, lang: 'ko' };
+  const DEF = { enabled: false, meetings: true, events: true, away: true, reminders: true, tasks: true, lang: 'ko' };
 
   function css() {
     if (document.getElementById('gc-css')) return;
@@ -36,7 +36,7 @@
 
   const settings = () => Object.assign({}, DEF, H().store.get('ai_settings', 'calendar') || {});
   const status = () => H().store.get('ai_settings', 'calsync') || null;
-  const prefs = (me) => H().store.get('gcal_prefs', me) || { id: me, person: me, invites: false, reminders: false, share: false, email: '' };
+  const prefs = (me) => H().store.get('gcal_prefs', me) || { id: me, person: me, invites: false, reminders: false, tasks: false, share: false, email: '' };
 
   function stateLine(st, sy) {
     const ui = H().ui;
@@ -66,6 +66,7 @@
           ${st.enabled ? '' : `<p class="small muted" style="margin:0 0 4px">${e(tr('An admin turns the sync on below first.', '먼저 관리자가 아래에서 동기화를 켜야 합니다.'))}</p>`}
           ${sw('data-gp="invites"', p.invites, 'Invite me to my meetings', '내 회의에 초대받기', 'Meetings you attend arrive as Google invites, with a pop-up 10 minutes before on your phone and computer.', '참석하는 회의가 Google 초대로 와서, 휴대폰과 컴퓨터에서 10분 전에 알림이 뜹니다.', mine)}
           ${sw('data-gp="reminders"', p.reminders, 'Send my reminders', '내 알림 보내기', 'Reminders you set (also through your assistant) appear in your Google Calendar at their time. Only you see them.', '설정한 알림(비서로 만든 것 포함)이 그 시각에 내 Google 캘린더에 나타납니다. 나만 볼 수 있습니다.', mine)}
+          ${sw('data-gp="tasks"', p.tasks, 'Send my scheduled tasks', '내 시간 지정 작업 보내기', 'Your tasks that have a start time appear in your Google Calendar at that time, with a pop-up 10 minutes before. Only you see them.', '시작 시간이 있는 내 작업이 그 시각에 내 Google 캘린더에 나타나고 10분 전에 알림이 뜹니다. 나만 볼 수 있습니다.', mine)}
           ${sw('data-gp="share"', p.share, 'Show the company calendar', '회사 캘린더 보기', 'Adds the Huguenot OS calendar to your Google Calendar: all meetings, company days and who is away.', 'Huguenot OS 캘린더를 내 Google 캘린더에 추가합니다: 모든 회의, 회사 일정, 부재자.', mine)}
           ${mine && p.invites && p.share ? `<div class="gc-err" data-no-i18n>${e(tr('Both are on, so meetings you attend show twice in Google Calendar. Keep "Invite me to my meetings" (with alerts) and turn off "Show the company calendar", or the other way round.', '둘 다 켜져 있어 내가 참석하는 회의가 Google 캘린더에 두 번 보입니다. "내 회의에 초대받기"(알림 포함)만 켜고 "회사 캘린더 보기"를 끄거나, 반대로 하세요.'))}</div>` : ''}
           ${H().account ? `<div class="small muted" style="margin-top:4px">${e(tr('Sent to', '받는 주소'))} <b data-no-i18n style="color:var(--ink)">${e(p.email || H().account.email)}</b><span id="gc-other"></span></div>` : ''}
@@ -76,6 +77,7 @@
           ${sw('data-gs="events"', st.events, 'Company days', '회사 일정', 'Company events and closed days.', '회사 행사와 휴무일.', admin && st.enabled)}
           ${sw('data-gs="away"', st.away, 'Time off', '부재', 'Who is away, as all-day entries. The note is included; nothing else.', '누가 부재인지 종일 일정으로. 메모만 포함합니다.', admin && st.enabled)}
           ${sw('data-gs="reminders"', st.reminders, 'Personal reminders', '개인 알림', 'Only for people who turn on Send my reminders, on a private calendar.', '내 알림 보내기를 켠 사람만, 비공개 캘린더로.', admin && st.enabled)}
+          ${sw('data-gs="tasks"', st.tasks, 'Scheduled tasks', '시간 지정 작업', 'Tasks with a start time, only for people who turn on Send my scheduled tasks, on the same private calendar.', '시작 시간이 있는 작업. 내 시간 지정 작업 보내기를 켠 사람만, 같은 비공개 캘린더로.', admin && st.enabled)}
           <div class="row" style="margin-top:6px"><label class="small muted" for="gc-lang">${e(tr('Event titles in', '일정 제목 언어'))}</label><select id="gc-lang" data-no-i18n style="width:auto" ${admin && st.enabled ? '' : 'disabled'}><option value="ko"${st.lang !== 'en' ? ' selected' : ''}>한국어</option><option value="en"${st.lang === 'en' ? ' selected' : ''}>English</option></select></div>
         </div></div>`;
       el.querySelectorAll('[data-gp]').forEach((i) => (i.onchange = () => {

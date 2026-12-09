@@ -244,6 +244,7 @@
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
     mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    tick: '<path d="M20 6 9 17l-5-5"/>',
     clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -327,10 +328,58 @@
     const l = (STATUSES.find((x) => x[0] === s) || [s, s])[1];
     return '<span class="pill ' + (map[s] || '') + '">' + esc(l) + '</span>';
   }
+  // Task times (9 Dec 2026): a task has a due date and may have a start time, an end time and a duration.
+  //   startTime / endTime 'HH:MM' (KST, same day as due), duration in minutes. With no start time, duration is an
+  //   estimate. End is kept in step with start + duration everywhere a task is saved (form, calendar drag, resize).
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const toMin = (t) => (TIME_RE.test(String(t || '')) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+  const fromMin = (m) => { m = Math.max(0, Math.min(1439, Math.round(m))); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
+  /** { start, end, dur } in minutes from midnight (start/end null when the task has no time). */
+  function taskTime(t) {
+    const s = toMin(t && t.startTime); const e = toMin(t && t.endTime);
+    let dur = t && Number(t.duration) > 0 ? Number(t.duration) : null;
+    if (s == null) return { start: null, end: null, dur };
+    if (e != null && e > s) dur = e - s;
+    if (!dur) dur = 60;
+    return { start: s, end: Math.min(1439, s + dur), dur };
+  }
+  function fmtDur(min) {
+    min = Math.round(Number(min) || 0); if (!min) return '';
+    const h = Math.floor(min / 60), m = min % 60;
+    return tr((h ? h + 'h' : '') + (h && m ? ' ' : '') + (m ? m + 'm' : ''), (h ? h + '시간' : '') + (h && m ? ' ' : '') + (m ? m + '분' : ''));
+  }
+  /** "14:00–15:30" for a timed task, '' otherwise. */
+  function timeRange(t) { const x = taskTime(t); return x.start == null ? '' : fromMin(x.start) + '–' + fromMin(x.end); }
   function dueHtml(t) {
     if (!t.due) return '';
     const n = daysBetween(today(), t.due); const cls = t.status !== 'done' && n < 0 ? 'over' : n === 0 && t.status !== 'done' ? 'today' : '';
-    return '<span class="due ' + cls + '">' + esc(t.status === 'done' ? fmtDate(t.due) : relDay(t.due)) + '</span>';
+    const tm = TIME_RE.test(t.startTime || '') ? ' ' + t.startTime : '';
+    return '<span class="due ' + cls + '">' + esc((t.status === 'done' ? fmtDate(t.due) : relDay(t.due)) + tm) + '</span>';
+  }
+  /** Toast with an Undo button. */
+  function toastUndo(msg, undo) {
+    toast(msg);
+    const box = document.querySelector('.toasts'); const t = box && box.lastElementChild; if (!t || !undo) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-undo'; b.textContent = tr('Undo', '되돌리기');
+    b.onclick = () => { t.remove(); undo(); }; t.appendChild(b);
+  }
+  /** Change a task's date and time (calendar and list drag). Respects ownership and tells the owner. */
+  function reschedule(id, patch, opts) {
+    const t = store.get('tasks', id); if (!t) return null;
+    if (!canEdit(t)) { toastOnce(tr('This task belongs to ' + ownerText(t) + '. Only they or an admin can change it.', '이 작업은 ' + ownerText(t) + '의 작업입니다. 본인이나 관리자만 바꿀 수 있습니다.')); return null; }
+    const before = { due: t.due || '', startTime: t.startTime || '', endTime: t.endTime || '', duration: t.duration == null ? null : t.duration };
+    const row = Object.assign({ id }, patch);
+    if ('due' in row && !row.due) { row.startTime = ''; row.endTime = ''; }
+    if ('startTime' in row && !row.startTime) row.endTime = '';
+    const same = Object.keys(row).every((k) => k === 'id' || String(row[k] == null ? '' : row[k]) === String(before[k] == null ? '' : before[k]));
+    if (same) return t;
+    const saved = store.put('tasks', row);
+    if (!(opts && opts.silent)) {
+      const n = saved.due ? daysBetween(today(), saved.due) : null;
+      const when = (saved.due ? (n >= -1 && n < 7 ? relDay(saved.due) + (n > 1 ? ' ' + fmtDate(saved.due) : '') : fmtDate(saved.due)) : tr('No date', '날짜 없음')) + (saved.startTime ? ' ' + saved.startTime : '');
+      toastUndo(tr('Moved to ', '옮김: ') + when, () => store.put('tasks', Object.assign({ id }, before)));
+    }
+    return saved;
   }
   function taskRow(t, opts) {
     opts = opts || {};
@@ -346,8 +395,37 @@
       if (cb) { cb.onclick = (e) => { e.stopPropagation(); const t = store.get('tasks', id); if (t && !canEdit(t)) { cb.checked = t.status === 'done'; toastOnce('This task belongs to ' + ownerText(t) + '. Only they or an admin can change it.'); return; } if (t) store.put('tasks', { id, status: cb.checked ? 'done' : (t.prevStatus || 'todo'), prevStatus: t.status, doneAt: cb.checked ? new Date().toISOString() : null }); }; }
       row.addEventListener('click', (e) => { if (e.target.closest('[data-done]')) return; taskModal(store.get('tasks', id)); });
     });
+    if (window.HHOS_DRAG) window.HHOS_DRAG.taskRows(el);
   }
-  function taskModal(t, defaults) {
+  /** Open a task: an existing one shows its read-only view first, a new one opens the form. */
+  function taskModal(t, defaults) { return t && t.id && store.get('tasks', t.id) ? taskView(t) : taskEdit(t && t.id ? null : t, defaults); }
+  const DURS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+  /** Make the time fields of formData consistent. Returns false (and says why) when they cannot be saved. */
+  function normTime(d) {
+    d.duration = d.duration ? Number(d.duration) : null;
+    if (!d.startTime) { d.endTime = ''; return d; }
+    if (!d.due) { toast(tr('Pick a due date for a task with a start time', '시작 시간이 있는 작업은 마감일을 골라 주세요'), 'bad'); return false; }
+    const s = toMin(d.startTime), e = toMin(d.endTime);
+    if (e != null && e <= s) { toast(tr('The end time must be after the start time', '종료 시간은 시작 시간보다 늦어야 합니다'), 'bad'); return false; }
+    if (e != null) d.duration = e - s;
+    else { if (!d.duration) d.duration = 60; d.endTime = fromMin(s + d.duration); d.duration = toMin(d.endTime) - s; }
+    return d;
+  }
+  /** Keep start, end and duration in step while the form is filled in. */
+  function wireTime(form) {
+    const st = form.querySelector('[name=startTime]'), en = form.querySelector('[name=endTime]'), du = form.querySelector('[name=duration]'), h = form.querySelector('[data-twh]');
+    if (!st) return;
+    const setDur = (m) => { if (!m) return; if (!Array.from(du.options).some((o) => Number(o.value) === m)) { const o = document.createElement('option'); o.value = m; o.textContent = fmtDur(m); du.appendChild(o); } du.value = String(m); };
+    const hint = () => {
+      en.disabled = !st.value;
+      h.textContent = !st.value ? (du.value ? tr('No start time: the duration is an estimate of the work.', '시작 시간이 없으면 소요 시간은 예상 작업 시간입니다.') : tr('Add a start time to put this task in the week and day calendar.', '시작 시간을 넣으면 주간·일간 캘린더에 표시됩니다.')) : '';
+    };
+    st.addEventListener('change', () => { const s = toMin(st.value); if (s == null) { hint(); return; } const d = Number(du.value) || 60; en.value = fromMin(s + d); setDur(toMin(en.value) - s); hint(); });
+    en.addEventListener('change', () => { const s = toMin(st.value), e = toMin(en.value); if (s != null && e != null && e > s) setDur(e - s); });
+    du.addEventListener('change', () => { const s = toMin(st.value); if (s != null && du.value) en.value = fromMin(s + Number(du.value)); });
+    hint();
+  }
+  function taskEdit(t, defaults) {
     t = t || Object.assign({ status: 'todo', priority: 'med', assignee: me() }, defaults || {});
     const projects = store.list('projects');
     const sprints = store.list('sprints').filter((s) => !t.projectId || s.projectId === t.projectId);
@@ -364,8 +442,13 @@
     const body = note + '<div class="form"><fieldset style="display:contents"' + (editable ? '' : ' disabled') + '>' +
       '<div class="field full"><label>Task</label><input name="title" required value="' + esc(t.title || '') + '" placeholder="What needs to be done?"></div>' +
       '<div class="field"><label>Assignee</label><select name="assignee">' + personOptions(t.proposedAssignee && t.proposedBy === me() ? t.proposedAssignee : t.assignee, true) + '</select><small class="muted" data-hint></small></div>' +
-      '<div class="field"><label>Due date</label><input type="date" name="due" value="' + esc(t.due || '') + '"></div>' +
       '<div class="field"><label>Project</label><select name="projectId"><option value="">No project</option>' + projects.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === t.projectId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
+      '<div class="field full twhen"><div class="twhen-g">' +
+        '<div class="field"><label>Due date</label><input type="date" name="due" value="' + esc(t.due || '') + '"></div>' +
+        '<div class="field"><label>' + esc(tr('Start time', '시작 시간')) + '</label><input type="time" step="900" name="startTime" value="' + esc(t.startTime || '') + '"></div>' +
+        '<div class="field"><label>' + esc(tr('End time', '종료 시간')) + '</label><input type="time" step="900" name="endTime" value="' + esc(t.startTime ? t.endTime || '' : '') + '"></div>' +
+        '<div class="field"><label>' + esc(tr('Duration', '소요 시간')) + '</label><select name="duration"><option value="">' + esc(tr('Not set', '없음')) + '</option>' + DURS.concat(t.duration && !DURS.includes(Number(t.duration)) ? [Number(t.duration)] : []).sort((a, b) => a - b).map((m) => '<option value="' + m + '"' + (Number(t.duration) === m ? ' selected' : '') + '>' + esc(fmtDur(m)) + '</option>').join('') + '</select></div>' +
+      '</div><small class="muted" data-twh></small></div>' +
       '<div class="field full"><label>Details</label><textarea name="description" style="min-height:64px" placeholder="Notes, links, what done looks like">' + esc(t.description || '') + '</textarea></div>' +
       '<details class="more"' + (moreOpen ? ' open' : '') + '><summary>More options <span class="muted">status, priority, sprint, team, goal</span></summary><div class="form">' +
       '<div class="field"><label>Status</label><select name="status">' + STATUSES.map(([v, l]) => '<option value="' + v + '"' + (t.status === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
@@ -388,6 +471,7 @@
           return;
         }
         if (!d.title) return false;
+        const tn = normTime(d); if (tn === false) return false;
         // Re-picking the person already asked keeps the request as it is.
         if (t.proposedAssignee && d.assignee === t.proposedAssignee) d.assignee = t.assignee || '';
         const row = Object.assign({}, t, d);
@@ -409,6 +493,7 @@
         const acc = form.querySelector('[data-acc]'), dec = form.querySelector('[data-dec]');
         if (acc) acc.onclick = () => { notifs.respond(store.get('tasks', t.id), true); close(); };
         if (dec) dec.onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
+        wireTime(form);
         const as = form.querySelector('[name=assignee]'), hint = form.querySelector('[data-hint]');
         const showHint = () => { hint.textContent = !isAdmin() && as.value && as.value !== me() && as.value !== (t.assignee || '') ? personName(as.value, true) + (t.id && t.assignee ? ' will be asked to accept. Until then it stays with ' + personName(t.assignee, true) + '.' : ' will be asked to accept. Until they do, it has no assignee.') : ''; };
         as.addEventListener('change', showHint); showHint();
@@ -417,6 +502,87 @@
         form.querySelectorAll('a[data-x]').forEach((a) => a.addEventListener('click', () => setTimeout(() => document.querySelector('.overlay')?.remove(), 0)));
       },
     });
+  }
+
+  /** Read-only view of a task: everything about it, with Mark done and Edit. Comments and files work here too. */
+  function taskView(t0) {
+    let t = store.get('tasks', t0.id) || t0;
+    let off = null;
+    const ov = modal({ title: tr('Task', '작업'), body: '', wide: true, onClose: () => { if (off) off(); off = null; } });
+    const m = ov.el.querySelector('.modal'); m.classList.add('tv');
+    const body = m.querySelector('.body'); const foot = m.querySelector('footer');
+    const close = () => { if (m.isConnected) ov.close(); };
+    const fact = (label, html) => html ? '<div class="tv-f"><dt>' + esc(label) + '</dt><dd>' + html + '</dd></div>' : '';
+    const draw = () => {
+      t = store.get('tasks', t.id); if (!t) { close(); return; }
+      const editable = canEdit(t); const done = t.status === 'done';
+      const proj = t.projectId ? store.get('projects', t.projectId) : null;
+      const goal = t.goalId ? store.get('goals', t.goalId) : null;
+      const spr = SPRINTS && t.sprintId ? store.get('sprints', t.sprintId) : null;
+      const tt = taskTime(t);
+      const askedMe = t.proposedAssignee === me();
+      const n = t.due ? daysBetween(today(), t.due) : null;
+      const late = t.due && !done && n < 0;
+      const when = t.due ? '<b' + (late ? ' class="tv-late"' : '') + '>' + esc(fmtDate(t.due)) + '</b> <span class="muted">' + esc(relDay(t.due)) + '</span>' + (tt.start != null ? '<span class="tv-time">' + esc(timeRange(t)) + ' · ' + esc(fmtDur(tt.dur)) + '</span>' : tt.dur ? '<span class="tv-time muted">' + esc(tr('about ', '약 ') + fmtDur(tt.dur)) + '</span>' : '') : '<span class="muted">' + esc(tr('No due date', '마감일 없음')) + '</span>' + (tt.dur ? ' <span class="tv-time muted">' + esc(tr('about ', '약 ') + fmtDur(tt.dur)) + '</span>' : '');
+      const note = askedMe
+        ? '<div class="tnote"><span><b>' + esc(personName(t.proposedBy, true)) + '</b> ' + esc(tr('asks you to take this task.', '님이 이 작업을 맡아 달라고 요청했습니다.')) + '</span><button type="button" class="btn sm primary" data-acc>' + esc(tr('Accept', '수락')) + '</button><button type="button" class="btn sm" data-dec>' + esc(tr('Decline', '거절')) + '</button></div>'
+        : t.proposedAssignee ? '<div class="tnote info"><span>' + esc(tr('Waiting for ' + personName(t.proposedAssignee, true) + ' to accept.', personName(t.proposedAssignee, true) + '님의 수락을 기다리는 중입니다.')) + '</span></div>' : '';
+      const comments = (t.comments || []).map((c) => '<div class="tv-c">' + avatar(c.by) + '<div><div class="small"><b>' + esc(personName(c.by, true)) + '</b> <span class="muted">' + esc(timeAgo(c.at)) + '</span></div><div class="tv-ct">' + mentionHtml(esc(c.text)) + '</div></div></div>').join('');
+      const prio = (PRIOS.find((x) => x[0] === t.priority) || [])[1];
+      body.innerHTML = note +
+        '<div class="tv-top"><button type="button" class="tv-check' + (done ? ' on' : '') + '" data-tog' + (editable ? '' : ' disabled') + ' aria-pressed="' + done + '" aria-label="' + esc(done ? tr('Mark not done', '완료 취소') : tr('Mark done', '완료 표시')) + '">' + icon('tick', 18) + '</button>' +
+          '<div style="min-width:0"><h3 class="tv-title' + (done ? ' done' : '') + '">' + esc(t.title) + '</h3>' +
+          '<div class="tv-pills">' + statusPill(t.status) + (prio && t.priority !== 'med' ? '<span class="tv-prio"><span class="prio ' + esc(t.priority) + '"></span>' + esc(prio) + '</span>' : '') +
+            (proj ? '<a class="pill" href="#projects/' + esc(proj.id) + '" data-go>' + (proj.color ? '<i class="pdot" style="background:' + esc(proj.color) + '"></i>' : '') + esc(proj.name) + '</a>' : '') + '</div></div></div>' +
+        '<dl class="tv-facts">' +
+          fact(tr('When', '일정'), when) +
+          fact(tr('Assignee', '담당자'), t.assignee ? '<span class="row" style="gap:6px;flex-wrap:nowrap">' + avatar(t.assignee) + esc(personName(t.assignee)) + '</span>' : '<span class="muted">' + esc(tr('Nobody yet', '아직 없음')) + '</span>') +
+          fact(tr('Supports goal', '기여하는 목표'), goal ? '<a href="#goals/' + esc(goal.id) + '" data-go>' + esc(goal.title) + '</a>' : '') +
+          fact(tr('Sprint', '스프린트'), spr ? esc(spr.name) : '') +
+          fact(tr('Linked to', '연결'), t.link && t.link.module ? '<a href="#' + esc(t.link.module) + '/' + esc(t.link.id || '') + '" data-go>' + esc(t.link.label || t.link.module) + '</a>' : '') +
+          fact(tr('Created', '만든 사람'), esc((t.createdBy ? personName(t.createdBy, true) : '') + (t.createdAt ? (t.createdBy ? ' · ' : '') + timeAgo(t.createdAt) : '')) || '') +
+          (done && t.doneAt ? fact(tr('Completed', '완료'), esc(fmtDate(t.doneAt, { time: true }))) : '') +
+        '</dl>' +
+        '<div class="tv-sec"><h4>' + esc(tr('Details', '내용')) + '</h4>' + (t.description ? '<div class="tv-desc">' + md(t.description) + '</div>' : '<p class="muted small" style="margin:0">' + esc(tr('No details.', '내용이 없습니다.')) + '</p>') + '</div>' +
+        (window.HHOS_FILES ? '<div class="tv-sec tf" data-tf></div>' : '') +
+        '<div class="tv-sec"><h4>' + esc(tr('Comments', '댓글')) + ((t.comments || []).length ? ' <span class="muted">' + (t.comments || []).length + '</span>' : '') + '</h4>' + (comments || '<p class="muted small" style="margin:0 0 8px">' + esc(tr('No comments yet.', '아직 댓글이 없습니다.')) + '</p>') +
+          '<div class="tv-add"><textarea data-cm placeholder="' + esc(tr('Add a comment. Type @ to mention someone.', '댓글을 남기세요. @를 입력해 사람을 부를 수 있습니다.')) + '"></textarea><button type="button" class="btn sm" data-cmsend>' + esc(tr('Comment', '댓글 달기')) + '</button></div></div>' +
+        (!editable && !askedMe ? '<p class="small muted" style="margin:14px 0 0">' + esc(tr('This task belongs to ' + ownerText(t) + '. You can comment; only they or an admin can change it.', '이 작업은 ' + ownerText(t) + '의 작업입니다. 댓글은 달 수 있고, 변경은 본인이나 관리자만 할 수 있습니다.')) + '</p>' : '');
+      foot.innerHTML = (window.HHOS_REMIND ? '<button type="button" class="btn" data-remind>' + icon('bell', 15) + ' ' + esc(tr('Remind me', '알림 받기')) + '</button>' : '') + '<span class="sp"></span>' +
+        (editable ? '<button type="button" class="btn" data-edit>' + icon('edit', 15) + ' ' + esc(tr('Edit task', '작업 편집')) + '</button><button type="button" class="btn ' + (done ? '' : 'primary') + '" data-done>' + (done ? esc(tr('Reopen', '다시 열기')) : icon('tick', 15) + ' ' + esc(tr('Mark done', '완료 표시'))) + '</button>'
+          : '<button type="button" class="btn" data-x2>' + esc(tr('Close', '닫기')) + '</button>');
+      wire();
+    };
+    const toggle = () => {
+      const cur = store.get('tasks', t.id); if (!cur || !canEdit(cur)) return;
+      const toDone = cur.status !== 'done';
+      const before = { status: cur.status, prevStatus: cur.prevStatus || '', doneAt: cur.doneAt || null };
+      store.put('tasks', { id: cur.id, status: toDone ? 'done' : (cur.prevStatus && cur.prevStatus !== 'done' ? cur.prevStatus : 'todo'), prevStatus: cur.status, doneAt: toDone ? new Date().toISOString() : null });
+      if (toDone) { close(); toastUndo(tr('Marked done', '완료했습니다'), () => store.put('tasks', Object.assign({ id: cur.id }, before))); }
+    };
+    const wire = () => {
+      const q = (s) => m.querySelector(s);
+      if (q('[data-tog]')) q('[data-tog]').onclick = toggle;
+      if (q('[data-done]')) q('[data-done]').onclick = toggle;
+      if (q('[data-edit]')) q('[data-edit]').onclick = () => { const cur = store.get('tasks', t.id); close(); taskEdit(cur); };
+      if (q('[data-x2]')) q('[data-x2]').onclick = close;
+      if (q('[data-remind]')) q('[data-remind]').onclick = () => { close(); if (window.HHOS_ASK) window.HHOS_ASK.open({ tab: 'reminders', text: t.title, taskId: t.id }); };
+      if (q('[data-acc]')) q('[data-acc]').onclick = () => notifs.respond(store.get('tasks', t.id), true);
+      if (q('[data-dec]')) q('[data-dec]').onclick = () => { notifs.respond(store.get('tasks', t.id), false); close(); };
+      m.querySelectorAll('[data-go]').forEach((a) => a.addEventListener('click', () => setTimeout(close, 0)));
+      const ta = q('[data-cm]'); if (ta) {
+        mentionPicker(ta);
+        const send = () => { const v = ta.value.trim(); if (!v) return; const cur = store.get('tasks', t.id); store.put('tasks', { id: t.id, comments: (cur.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: v }]) }); };
+        q('[data-cmsend]').onclick = send;
+        ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } });
+      }
+      if (window.HHOS_FILES && q('[data-tf]')) window.HHOS_FILES.bind(ov.form, t);
+    };
+    ov.form.onsubmit = (e) => e.preventDefault();
+    draw();
+    // Redraw when the task changes (a comment, a teammate's edit), but not while a comment is half typed.
+    off = store.on('tasks', () => { const ta = m.querySelector('[data-cm]'); if (ta && ta.value.trim() && document.activeElement === ta) return; if (m.isConnected) draw(); });
+    return ov;
   }
 
   // ---------------------------------------------------------------- teams
@@ -626,7 +792,7 @@
       }
     }
     if (rest.length) {
-      const what = rest.includes('due') ? ' changed the due date of ' : ' edited ';
+      const what = rest.every((k) => ['due', 'startTime', 'endTime', 'duration'].includes(k)) ? (rest.includes('due') ? ' changed the due date of ' : ' changed the time of ') : ' edited ';
       primaryOwners(old).filter((p) => p !== me()).forEach((p) => notifyEdit(p, link, who + what + q(label)));
     }
   }
@@ -845,7 +1011,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
 
   /** Inline bilingual text for sentences built from data: tr('3 open', '진행 3'). */
   function tr(en, ko) { return window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && ko != null ? ko : en; }
-  const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskRow, bindTaskRows, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
+  const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskEdit, taskView, taskRow, bindTaskRows, taskTime, timeRange, fmtDur, toMin, fromMin, reschedule, toastUndo, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
     canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), tr, ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
 
