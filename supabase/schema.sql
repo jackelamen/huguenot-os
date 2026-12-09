@@ -72,6 +72,13 @@ drop policy if exists "team delete" on public.records;
 -- AI suggestions are seen by their reviewer (to) and admins; the AI usage log and the notes intake log by admins.
 -- Insights are seen by the people they are for (to[]) and admins; a briefing by its person and admins.
 -- Assistant requests between two people are seen only by those two. Reminders only by their person (admins too).
+-- Private channels (chat_channels.private, invite only) and their messages and reactions are seen only by the
+-- channel's members (members[]), admins included: being an admin does not open someone else's private channel.
+create or replace function public.chat_visible(cid text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select coalesce(r.data ->> 'private', '') <> 'true' or coalesce(r.data -> 'members', '[]'::jsonb) ? public.my_person()
+                   from public.records r where r.coll = 'chat_channels' and r.id = cid), false)
+$$;
 create policy "team read"   on public.records for select to authenticated using (
   public.is_member() and case
     when coll = 'notifications'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
@@ -81,6 +88,8 @@ create policy "team read"   on public.records for select to authenticated using 
     when coll = 'ai_briefings'   then data->>'to' = public.my_person() or public.is_admin()
     when coll = 'asst_requests'  then data->>'to' = public.my_person() or data->>'from' = public.my_person()
     when coll = 'reminders'      then data->>'person' = public.my_person()
+    when coll = 'chat_channels'  then coalesce(data->>'private', '') <> 'true' or coalesce(data->'members', '[]'::jsonb) ? public.my_person()
+    when coll in ('chat_messages', 'chat_reactions') then public.chat_visible(data->>'channelId')
     else true end);
 create policy "team insert" on public.records for insert to authenticated with check (public.can_write());
 create policy "team update" on public.records for update to authenticated using (public.can_write()) with check (public.can_write());
@@ -201,6 +210,31 @@ begin
     raise exception 'Only admins change AI settings.' using errcode = '42501';
   end if;
 
+  -- Channels (modules/chat.js). A private channel is invite only: its members (members[]) change it, for example
+  -- to invite someone; only the person who made it (createdBy) removes others or deletes it; anyone may leave.
+  -- Only members post or react in it. Whoever made a channel may clear its messages and reactions to delete it.
+  if c = 'chat_channels' and (coalesce(old.data ->> 'private', '') = 'true' or coalesce(new.data ->> 'private', '') = 'true') then
+    if tg_op = 'INSERT' and coalesce(new.data -> 'members', '[]'::jsonb) ? me then return new; end if;
+    if tg_op = 'UPDATE' and coalesce(old.data -> 'members', '[]'::jsonb) ? me and new.data ->> 'private' = 'true'
+       and new.data ->> 'createdBy' is not distinct from old.data ->> 'createdBy'
+       and (old.data ->> 'createdBy' = me or not exists (
+         select 1 from jsonb_array_elements_text(coalesce(old.data -> 'members', '[]'::jsonb)) x(p)
+         where x.p <> me and not coalesce(new.data -> 'members', '[]'::jsonb) ? x.p)) then
+      return new;
+    end if;
+    if tg_op = 'DELETE' and old.data ->> 'createdBy' = me then return old; end if;
+    raise exception 'Only members of a private channel can change it.' using errcode = '42501';
+  end if;
+  if c in ('chat_messages', 'chat_reactions') then
+    if tg_op = 'INSERT' and not public.chat_visible(new.data ->> 'channelId') then
+      raise exception 'Only members can post in a private channel.' using errcode = '42501';
+    end if;
+    if tg_op = 'DELETE' and exists (select 1 from public.records r where r.coll = 'chat_channels'
+                                     and r.id = old.data ->> 'channelId' and r.data ->> 'createdBy' = me) then
+      return old;
+    end if;
+  end if;
+
   -- Task files (app/attachments.js): the uploader (by) owns the row. Anyone may clear the files of a task
   -- that no longer exists, so deleting a task takes its files with it.
   if c = 'task_files' then
@@ -248,6 +282,20 @@ end $$;
 drop trigger if exists records_guard on public.records;
 create trigger records_guard before insert or update or delete on public.records for each row execute function public.records_guard();
 
+-- Leaving a private channel hides it from you, so the changed row cannot pass the read rule and a plain update is
+-- refused. This removes only you from the channel's members[]; records_guard still checks the change.
+create or replace function public.chat_leave(cid text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me text := public.my_person();
+begin
+  if not public.can_write() then raise exception 'Your account is read-only.' using errcode = '42501'; end if;
+  update public.records
+     set data = jsonb_set(data, '{members}', coalesce((select jsonb_agg(p) from jsonb_array_elements_text(data -> 'members') p where p <> me), '[]'::jsonb))
+   where coll = 'chat_channels' and id = cid and coalesce(data -> 'members', '[]'::jsonb) ? me;
+end $$;
+revoke all on function public.chat_leave(text) from public, anon;
+grant execute on function public.chat_leave(text) to authenticated;
+
 -- Reminders (modules/reminders.js): private to their person (data->>'person').
 -- Its own trigger, so records_guard stays as it is. The server (no signed-in user) may read and write
 -- any reminder, for example the Google Calendar sync.
@@ -289,7 +337,9 @@ on conflict (id) do update set public = false, file_size_limit = 26214400;
 drop policy if exists "team files read"   on storage.objects;
 drop policy if exists "team files write"  on storage.objects;
 drop policy if exists "team files delete" on storage.objects;
-create policy "team files read"   on storage.objects for select to authenticated using (bucket_id = 'files' and public.is_member());
+-- Files sent in a private channel (chat/<channelId>/...) open only for that channel's members.
+create policy "team files read"   on storage.objects for select to authenticated using (
+  bucket_id = 'files' and public.is_member() and (name not like 'chat/%' or public.chat_visible(split_part(name, '/', 2))));
 create policy "team files write"  on storage.objects for insert to authenticated with check (bucket_id = 'files' and public.can_write());
 -- A file is removed by whoever uploaded it or an admin. Task files (tasks/<taskId>/...) may also be removed
 -- by anyone once their task is deleted, so the task's files go with it.

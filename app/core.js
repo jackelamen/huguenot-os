@@ -107,6 +107,16 @@
       else lsWrite(coll);
       if (old && !(opts && opts.raw)) { try { afterRemove(coll, old); } catch (e) { console.error(e); } }
     },
+    /** Drop rows from this browser only, with no server call: for rows the server no longer lets you see,
+        such as a private channel you just left. */
+    /** Add or refresh rows read from the server outside the normal load, with no save: for example the
+        history of a private channel someone just invited you to. */
+    learn(coll, rows) {
+      const cur = store.list(coll); const byId = new Map(cur.map((r) => [r.id, r]));
+      rows.forEach((r) => byId.set(r.id, r));
+      cache.set(coll, Array.from(byId.values())); emit(coll);
+    },
+    forget(coll, ids) { const set = new Set([].concat(ids)); cache.set(coll, store.list(coll).filter((r) => !set.has(r.id))); emit(coll); },
     /** Subscribe to changes in one collection ('*' = any). Returns an unsubscribe function. */
     on(coll, fn) {
       if (!listeners.has(coll)) listeners.set(coll, new Set());
@@ -656,6 +666,9 @@
     if (coll === 'ai_suggestions') return false; // answered with store.put (AI_REVIEW_KEYS), never deleted by members
     if (coll === 'insights' || coll === 'ai_briefings') return false; // written by the server, answered with store.put
     if (coll === 'asst_requests') return row.from === me(); // the asker may withdraw; the person asked answers with store.put
+    // Channels: a private channel is deleted by whoever made it; that person may also clear the channel's messages.
+    if (coll === 'chat_channels' && row.private) return row.createdBy === me();
+    if ((coll === 'chat_messages' || coll === 'chat_reactions') && (store.get('chat_channels', row.channelId) || {}).createdBy === me()) return true;
     return canEdit(row);
   }
   function ownerText(row) {
@@ -689,6 +702,20 @@
       if (old.to === me() && next.to === me() && next.from === old.from && ch.every((k) => ASK_ANSWER_KEYS.includes(k))) return '';
       if (old.from === me() && next.from === me() && next.to === old.to && ch.every((k) => ['status', 'seenByFrom'].includes(k)) && ['open', 'withdrawn', old.status].includes(next.status)) return '';
       return 'Only the person asked can answer this request.';
+    }
+    // Channels (modules/chat.js): a private channel is invite only. Its members change it (invite, rename); only the
+    // person who made it removes others. Only members post or react in it. Mirrors records_guard in supabase/schema.sql.
+    if (coll === 'chat_channels' && ((old && old.private) || next.private)) {
+      const mem = (x) => (x.members || []).includes(me());
+      if (!old) return mem(next) ? '' : 'Add yourself to a private channel you create.';
+      if (!mem(old)) return 'Only members of a private channel can change it.';
+      if (!next.private || next.createdBy !== old.createdBy) return 'A private channel stays private.';
+      const gone = (old.members || []).filter((p) => !(next.members || []).includes(p));
+      return old.createdBy === me() || gone.every((p) => p === me()) ? '' : 'Only the person who made this channel can remove others.';
+    }
+    if ((coll === 'chat_messages' || coll === 'chat_reactions') && !old) {
+      const c = store.get('chat_channels', next.channelId);
+      if (c && c.private && !(c.members || []).includes(me())) return 'Only members can post in a private channel.';
     }
     // A checklist step (tasks.run) goes straight to its owner: the Roles chart already decided who does it (modules/playbooks.js).
     if (!old) return next.assignee && next.assignee !== me() && !(coll === 'tasks' && next.run) ? 'Giving work to someone else needs their acceptance.' : '';

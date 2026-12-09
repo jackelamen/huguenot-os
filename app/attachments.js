@@ -357,5 +357,27 @@
   function badge(taskId) { const n = count(taskId); return n ? '<span class="clip" title="' + esc(tr(n + ' files', '파일 ' + n + '개')) + '">' + ui.icon('clip', 13) + n + '</span>' : ''; }
 
   css();
-  window.HHOS_FILES = { bind, flush, count, badge, dropTask, fmtSize };
+  /** Store one file outside tasks (Channels uses chat/<channelId>/). Returns the file's details, or null.
+      Supabase Storage when signed in; inside the record as a data URL in demo and practice mode. */
+  async function putFile(prefix, file) {
+    file = pastedName(file);
+    if (!check([file]).length) return null;
+    file = await shrink(file);
+    const d = await dims(file);
+    const row = { name: file.name, size: file.size, type: file.type || 'application/octet-stream' };
+    if (d) Object.assign(row, d);
+    const sb = H.supabase;
+    if (sb && !store.practice.on) {
+      const key = String(prefix).replace(/[^\w/-]/g, '_').replace(/\/?$/, '/') + ui.uid() + (ext(file.name) ? '.' + ext(file.name) : '');
+      const { error } = await sb.storage.from('files').upload(key, file, { contentType: row.type, cacheControl: '3600', upsert: false });
+      if (error) { ui.toast(tr('Could not upload ' + file.name + ': ' + error.message, file.name + ' 업로드 실패: ' + error.message), 'bad'); return null; }
+      row.path = key;
+      return row;
+    }
+    row.dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    return row;
+  }
+  function removePaths(paths) { paths = (paths || []).filter(Boolean); if (paths.length && H.supabase && !store.practice.on) H.supabase.storage.from('files').remove(paths); }
+
+  window.HHOS_FILES = { bind, flush, count, badge, dropTask, fmtSize, putFile, removePaths, sign, urlOf, lightbox, isImg, ext };
 })();
