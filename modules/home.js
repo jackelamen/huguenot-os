@@ -239,7 +239,7 @@
                 ${(() => { const list = G ? goals.map((g) => [g, G.health(g)]).filter(([g, h]) => h.key === 'off' || h.key === 'risk' || G.checkinDue(g)) : []; return list.length ? list.map(([g, h]) => `<a class="prow" href="#goals/${e(g.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${e(g.title)}</b><span class="small muted" style="display:block">${e(ui.personName(g.owner, true))}${G.checkinDue(g) ? ' · check-in due' : ''}</span></span>${h.key === 'off' || h.key === 'risk' ? hTag(g) : '<span></span>'}</a>`).join('') : '<div class="empty">Every objective is on track and checked in.</div>'; })()}</div></div></div>`;
         }
       };
-      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people', 'insights', 'ai_briefings', 'ai_settings'], draw);
+      const off = ui.live(el, ['tasks', 'sprints', 'projects', 'goals', 'meetings', 'chat_messages', 'chat_channels', 'crm_accounts', 'people', 'roles_raci', 'roles_people', 'insights', 'ai_briefings', 'ai_settings', 'ai_suggestions'], draw);
       return () => { off(); if (feedOff) feedOff(); };
     },
   });
