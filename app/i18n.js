@@ -155,7 +155,7 @@
     'Time off removed': '부재를 삭제했습니다', 'Removed': '삭제됨', "Christmas Day": '성탄절', "New Year's Day": '신정', 'Seollal holiday': '설날 연휴', 'Seollal': '설날', 'Substitute holiday (Seollal)': '대체공휴일 (설날)',
     'PM off': '오후 반차', 'AM off': '오전 반차', 'half day': '반차', 'business trip': '출장', 'vacation': '휴가', 'sick leave': '병가', 'training': '교육',
     // meetings
-    'No meetings yet.': '아직 회의가 없습니다.', 'Pick a meeting, or start one from a template.': '회의를 고르거나 템플릿으로 새로 시작하세요.', 'Related account (CRM)': '관련 거래처 (CRM)',
+    'No meetings yet.': '아직 회의가 없습니다.', 'Pick a meeting, or start one from a template.': '회의를 고르거나 템플릿으로 새로 시작하세요.', 'Related account (CRM)': '관련 거래처 (CRM)', 'Ends': '종료', 'Place': '장소',
     'What was discussed. Markdown works: **bold**, - lists, # headings': '논의 내용. 마크다운 사용 가능: **굵게**, - 목록, # 제목', 'One decision per line': '한 줄에 결정 하나', 'Action': '실행 항목', 'Action item': '실행 항목',
     'Client / clinic': '고객 / 의원', 'Operations check': '운영 점검', 'Clinic meeting': '의원 미팅', 'New from template…': '템플릿으로 새로 만들기…',
     // chat

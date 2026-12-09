@@ -1,5 +1,5 @@
 /* Huguenot OS · Meetings: agenda, notes, decisions and action items that become tasks.
-   Collection: meetings { title, date, time, type, attendees[], agenda, notes, decisions, actions:[{id,text,assignee,due,taskId}], links } */
+   Collection: meetings { title, date, time, endTime, place, type, attendees[], agenda, notes, decisions, actions:[{id,text,assignee,due,taskId}], links } */
 (function () {
   'use strict';
   const TYPES = [['weekly', 'Weekly management'], ['sales', 'Sales review'], ['ops', 'Operations'], ['client', 'Client / clinic'], ['supplier', 'Supplier'], ['marketing', 'Marketing'], ['1on1', '1:1'], ['other', 'Other']];
@@ -47,7 +47,7 @@
         if (q) ms = ms.filter((m) => [m.title, m.notes, m.agenda, m.decisions].join(' ').toLowerCase().includes(q.toLowerCase()));
         const T = ui.today();
         const up = ms.filter((m) => m.date >= T).reverse(); const past = ms.filter((m) => m.date < T);
-        const item = (m) => `<a href="#meetings/${e(m.id)}" data-m="${e(m.id)}" class="${m.id === sel ? 'on' : ''}"><div><b>${e(m.title)}</b></div><div class="d">${e(ui.fmtDate(m.date))}${m.time ? ' · ' + e(m.time) : ''} · ${e((TYPES.find((t) => t[0] === m.type) || ['', ''])[1])} · ${(m.attendees || []).length} people</div></a>`;
+        const item = (m) => `<a href="#meetings/${e(m.id)}" data-m="${e(m.id)}" class="${m.id === sel ? 'on' : ''}"><div><b>${e(m.title)}</b></div><div class="d">${e(ui.fmtDate(m.date))}${m.time ? ' · ' + e(m.time) + (m.endTime ? '–' + e(m.endTime) : '') : ''} · ${e((TYPES.find((t) => t[0] === m.type) || ['', ''])[1])} · ${(m.attendees || []).length} people</div></a>`;
         return (up.length ? '<div class="sec">Upcoming</div>' + up.map(item).join('') : '') + (past.length ? '<div class="sec">Past</div>' + past.map(item).join('') : '') || '<div class="empty" style="border:0">No meetings yet.</div>';
       }
       function doc(m) {
@@ -57,6 +57,8 @@
           <div class="field full"><label>Title</label><input data-f="title" value="${e(m.title)}" style="font-size:20px;font-weight:700">${AI() ? AI().sourceLine(m) : ''}</div>
           <div class="field"><label>Date</label><input type="date" data-f="date" value="${e(m.date || '')}"></div>
           <div class="field"><label>Time</label><input type="time" data-f="time" value="${e(m.time || '')}"></div>
+          <div class="field"><label>Ends</label><input type="time" data-f="endTime" value="${e(m.endTime || '')}"></div>
+          <div class="field"><label>Place</label><input data-f="place" value="${e(m.place || '')}" placeholder="${e(ui.tr('Office, clinic name or video link', '사무실, 병원 이름 또는 화상 회의 링크'))}"></div>
           <div class="field"><label>Type</label><select data-f="type">${TYPES.map(([v, l]) => `<option value="${v}"${m.type === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field"><label>Related account (CRM)</label><select data-f="accountId"><option value="">None</option>${store.list('crm_accounts').map((a) => `<option value="${e(a.id)}"${a.id === m.accountId ? ' selected' : ''}>${e(a.name)}</option>`).join('')}</select></div>
           <div class="field full"><label>Attendees</label><div class="row">${ctx.people.map((p) => `<label class="pill" style="cursor:pointer;padding:4px 10px"><input type="checkbox" data-att="${e(p.id)}" ${(m.attendees || []).includes(p.id) ? 'checked' : ''} style="width:14px;height:14px"> ${e(p.name)}</label>`).join('')}</div></div>

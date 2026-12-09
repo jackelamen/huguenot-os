@@ -43,6 +43,8 @@ To share data across the team and turn on accounts:
 
 AI reads meeting notes and suggests tasks, decisions and CRM updates; a person accepts each one. The browser part is `modules/ai.js` (panel on each meeting, Inbox > AI suggestions, Settings > AI at `#ai`). The server part is two Supabase Edge Functions in `supabase/functions` (Claude Haiku 5.5 through the `llm()` helper, budget guard, quote check), and notes arrive by email or a Drive folder through `tools/apps-script/notes-intake.gs`, which runs in the company Google account. Setup and deploy steps: `docs/ai-setup.md`. Server tests: `node --experimental-strip-types qa/ai.test.mjs`.
 
+Google Calendar sync (one way, OS to Google): `modules/gcal.js` (Settings > Google Calendar card), the `calendar-sync` Edge Function with its rules in `supabase/functions/_shared/gcal.js`, and `tools/apps-script/calendar-sync.gs` in the company Google account. Setup: `docs/calendar-setup.md`. Tests: `node qa/gcal.test.mjs`.
+
 ## Files on tasks
 
 `app/attachments.js` adds a Files area to every task (picker, drag and drop, paste, photo viewer). Rows are in `task_files` (`taskId`, `name`, `size`, `type`, `path`, `by`); the files are in the private Storage bucket `files` under `tasks/<taskId>/`, opened through one-hour signed links. The uploader or an admin removes a file; a deleted task takes its files with it (rules in `records_guard()` and the bucket policies in `supabase/schema.sql`). Practice mode never uploads. Plain-language notes: `docs/task-files.md`.

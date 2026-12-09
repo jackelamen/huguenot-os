@@ -27,7 +27,7 @@ function setup() {
   GmailApp.getUserLabelByName(DONE_LABEL) || GmailApp.createLabel(DONE_LABEL);
   GmailApp.getUserLabelByName(SKIP_LABEL) || GmailApp.createLabel(SKIP_LABEL);
   folder_();
-  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (/^poll(Mail|Drive)$/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); }); // leaves syncCalendar alone
   ScriptApp.newTrigger('pollMail').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('pollDrive').timeBased().everyMinutes(15).create();
   pollMail(); pollDrive();
