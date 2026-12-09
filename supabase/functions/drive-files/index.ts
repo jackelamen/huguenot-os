@@ -9,8 +9,40 @@
    POST bytes ?action=chunk&start=&total=  header x-session           -> { done, id?, link? }
    POST JSON { action: 'remove', rowId }                               -> { ok }   (trashes the Drive file of that task_files row)
    Viewers cannot upload. A file is removed by who added it, an admin, or anyone once its task is gone. */
-import { caller, CORS, db, json } from '../_shared/db.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2.88.0';
 import { chunkOk, cleanName, MAX_FILE, taskFolder, validSession } from '../_shared/drive.js';
+
+// Self-contained on purpose (no ../_shared/db.ts): the deploy then needs only this file and drive.js.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-session',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'content-type': 'application/json' } });
+function secretKey(): string {
+  const keys = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (keys) { try { const k = JSON.parse(keys); if (k.default) return k.default; } catch { /* legacy key below */ } }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+}
+const sb = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+const db = {
+  async get(coll: string, id: string): Promise<any | null> {
+    const { data, error } = await sb.from('records').select('id,data').eq('coll', coll).eq('id', id).maybeSingle();
+    if (error) throw error;
+    return data ? { ...(data.data as object), id: data.id } : null;
+  },
+};
+/** The signed-in, active team member calling, or null. */
+async function caller(req: Request) {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const { data, error } = await sb.auth.getUser(token);
+  const email = data?.user?.email?.toLowerCase();
+  if (error || !email) return null;
+  const { data: rows } = await sb.from('members').select('email,person_id,role,active').eq('email', email).eq('active', true).limit(1);
+  const m = rows && rows[0];
+  return m ? { ...m, isAdmin: m.role === 'admin' } : null;
+}
 
 const scriptUrl = () => Deno.env.get('DRIVE_SCRIPT_URL') || '';
 
