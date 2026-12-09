@@ -488,8 +488,8 @@
       if (!els) return;
       placeGlow();
       const card = els.card; const vw = window.innerWidth, vh = window.innerHeight; const pad = 6, gap = 14, m = 12;
+      card.style.bottom = ''; card.style.width = ''; // natural width first: measuring the width set by the last pass made the card flip between two places
       const cw = card.offsetWidth, ch = card.offsetHeight;
-      card.style.bottom = ''; card.style.width = '';
       if (!els.target) {
         if (els.step && els.step.do && vw <= 600) { card.style.left = ''; card.style.top = m + 'px'; card.style.bottom = 'auto'; }
         else if (els.step && els.step.do) { card.style.left = Math.max(m, vw - cw - m - 8) + 'px'; card.style.top = Math.max(m, vh - ch - m - 8) + 'px'; }
@@ -509,7 +509,8 @@
       // Beside the target if there is room; a slimmer card if the gap is a bit narrow (forms in the middle).
       card.style.width = '';
       const roomR = vw - (s.left + s.width) - gap - m, roomL = s.left - gap - m;
-      if (roomR < cw && roomL < cw && Math.max(roomR, roomL) >= 280 && vw > 600) { card.style.width = Math.floor(Math.max(roomR, roomL)) + 'px'; }
+      const roomV = Math.max(vh - (s.top + s.height) - gap - m, s.top - gap - m);
+      if (roomR < cw && roomL < cw && roomV < ch && Math.max(roomR, roomL) >= 280 && vw > 600) { card.style.width = Math.floor(Math.max(roomR, roomL)) + 'px'; }
       const cw2 = card.offsetWidth, ch2 = card.offsetHeight;
       return position(s, cw2, ch2, vw, vh, gap, m);
     });
