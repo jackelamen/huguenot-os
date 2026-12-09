@@ -40,7 +40,7 @@
       const draw = () => {
         const all = TM.list(); const mine = TM.mine(ctx.me);
         if (!all.length) {
-          el.innerHTML = `<div class="page-head"><div><h1>My team</h1></div></div><div class="empty">No teams yet. ${HHOS.isAdmin() ? '<a href="#settings">Create teams in Settings</a> (for example Executive, Sales, Operations, Marketing) and choose who is on each.' : 'An admin can create teams in Settings.'}</div>`;
+          el.innerHTML = `<div class="page-head"><div><h1>My team</h1></div></div><div class="empty">No teams yet. ${HHOS.isAdmin() ? '<a href="#settings/people">Create teams in Settings</a> (for example Executive, Sales, Operations, Marketing) and choose who is on each.' : 'An admin can create teams in Settings.'}</div>`;
           return;
         }
         let id = ctx.params.id; try { if (!id || !TM.get(id)) id = localStorage.getItem(KEY); } catch {}
@@ -79,7 +79,7 @@
             <div class="card"><div class="card-head"><h2>Open work</h2><span class="small muted">${openT.length} open</span></div>${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { status: true })).join('')}</div>` : '<div class="empty">No open tasks for this team.</div>'}
               <form class="mt-qa" id="mtqa"><input name="title" type="text" placeholder="Add a task for ${e(team.name)}" aria-label="New team task"><button class="btn sm">Add</button></form></div>
           </div><div class="stack">
-            <div class="card"><div class="card-head"><h2>People</h2>${HHOS.isAdmin() ? '<a class="btn sm ghost" href="#settings">Edit team</a>' : ''}</div>${peopleRows || '<div class="empty">Nobody on this team yet.</div>'}</div>
+            <div class="card"><div class="card-head"><h2>People</h2>${HHOS.isAdmin() ? '<a class="btn sm ghost" href="#settings/people">Edit team</a>' : ''}</div>${peopleRows || '<div class="empty">Nobody on this team yet.</div>'}</div>
             <div class="card"><div class="card-head"><h2>Recent activity</h2><a class="btn sm ghost" href="#activity">All activity</a></div><div data-feed></div></div>
           </div></div>`;
         ui.bindTaskRows(el);

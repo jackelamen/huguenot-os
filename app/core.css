@@ -395,11 +395,44 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
 .set-sign b { display: block; font-size: 15px; overflow-wrap: anywhere; }
 .set-sign .btn { gap: 8px; }
 .set-other { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* Settings: a section rail (Personal, then Company admin for admins) beside one section at a time. */
+.set-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 28px; align-items: start; }
+.set-rail { position: sticky; top: 76px; display: grid; gap: 20px; }
+.set-grp { display: grid; gap: 2px; }
+.set-grp.adm { padding-top: 18px; border-top: 1px solid var(--line-2); }
+.set-gl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--ink); padding: 0 10px 6px; }
+.set-gl small { flex-basis: 100%; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.set-grp.adm .set-gl { color: var(--accent); }
+.set-grp.adm .set-gl small { color: var(--muted); }
+.set-rail a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 10px; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 550; }
+.set-rail a .avatar { width: 20px; height: 20px; font-size: 9.5px; }
+.set-rail a svg { flex: none; }
+.set-rail a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.set-rail a.on { color: var(--ink); background: var(--panel); box-shadow: var(--lift); }
+.set-grp.adm a.on { color: var(--accent); }
+.set-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 2px 0 16px; }
+.set-h h2 { margin: 0; font-size: 20px; }
+.set-h:empty { display: none; }
+.set-scope { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: var(--muted); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.set-scope.admin { color: var(--accent); background: var(--accent-soft); }
+.set-body .stack > .card h2:only-child { margin-bottom: 0; }
+#alerts-card .rmd-set { margin-top: 0; padding-top: 0; border-top: 0; }
+#alerts-card .rmd-set h3 { font-size: 17px; font-weight: 650; margin-bottom: 4px; }
+@media (max-width: 900px) {
+  .set-shell { grid-template-columns: 1fr; gap: 20px; }
+  .set-rail { position: static; gap: 14px; }
+  .set-grp { display: flex; flex-wrap: wrap; gap: 6px; }
+  .set-grp.adm { padding-top: 14px; }
+  .set-gl { flex-basis: 100%; padding: 0 2px 2px; }
+  .set-rail a { min-height: 34px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 13.5px; }
+  .set-rail a.on { background: var(--ink); border-color: var(--ink); color: var(--panel); box-shadow: none; }
+  .set-grp.adm a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+}
 .set-ppl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .set-p { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
 .set-p.click { cursor: pointer; } .set-p.click:hover { border-color: var(--line-2); background: var(--panel2); }
 .set-p .avatar { width: 36px; height: 36px; font-size: 14px; }
-.set-p b { display: block; font-weight: 600; font-size: 14.5px; } .set-p span { display: block; font-size: 13px; color: var(--muted); } .set-p small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.set-p b { display: block; font-weight: 600; font-size: 14.5px; } .set-p > div > span { display: block; font-size: 13px; color: var(--muted); } .set-p b .pill { margin-left: 4px; } .set-p small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 /* Visible pickers instead of dropdowns that change the view (Jack, 8 Dec) */
 .hm-pp, .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .hm-pp a, .chips button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); text-decoration: none; font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; box-shadow: var(--lift); max-width: 320px; }

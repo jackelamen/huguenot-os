@@ -1,4 +1,5 @@
-/* Huguenot OS · Settings: team members, data mode, sample data, backup and restore, theme. */
+/* Huguenot OS · Settings at #settings/<section>. Personal sections (profile, language, notifications, assistant,
+   Google Calendar, walkthrough) for everyone; Company admin sections (people and access, checklists, AI, calendar sync, data) for admins only. */
 (function () {
   'use strict';
   HHOS.register({
@@ -13,61 +14,96 @@
     id: 'settings', label: 'Settings', group: 'You', order: 90, icon: 'settings',
     mount(el, ctx) {
       const { ui, store } = ctx; const e = ui.esc;
+      // Two groups. Personal changes only the person; Company admin changes it for everyone and only admins see it.
+      const SECTIONS = [
+        { k: 'me', g: 'me', icon: 'users', en: 'Profile and sign-in', ko: '프로필과 로그인' },
+        { k: 'display', g: 'me', icon: 'settings', en: 'Language and display', ko: '언어와 화면' },
+        { k: 'alerts', g: 'me', icon: 'bell', en: 'Notifications', ko: '알림' },
+        { k: 'assistant', g: 'me', icon: 'spark', en: 'My assistant', ko: '내 비서' },
+        { k: 'calendar', g: 'me', icon: 'calendar', en: 'Google Calendar', ko: 'Google 캘린더' },
+        { k: 'learn', g: 'me', icon: 'learn', en: 'Walkthrough and tutorials', ko: '안내와 튜토리얼' },
+        { k: 'people', g: 'admin', icon: 'roles', en: 'People and access', ko: '사람과 권한' },
+        { k: 'checklists', g: 'admin', icon: 'check', en: 'Checklists', ko: '체크리스트' },
+        { k: 'ai', g: 'admin', icon: 'pulse', en: 'AI and meeting notes', ko: 'AI와 회의록' },
+        { k: 'sync', g: 'admin', icon: 'calendar', en: 'Calendar sync', ko: '캘린더 동기화' },
+        { k: 'data', g: 'admin', icon: 'folder', en: 'Data and backup', ko: '데이터와 백업' },
+      ];
+      // Sections that are one card with its own title: no second heading above it.
+      const ONE_CARD = ['assistant', 'calendar', 'checklists', 'ai', 'sync'];
       const draw = () => {
         const ppl = HHOS.people();
         const colls = store.collections().filter((c) => store.list(c).length);
         const total = colls.reduce((a, c) => a + store.list(c).length, 0);
         let theme = ''; try { theme = localStorage.getItem('hhos._theme') || ''; } catch {}
         const admin = HHOS.isAdmin(); const meId = ctx.me; const tms = HHOS.teams.list(); const mine = HHOS.person(meId) || { id: meId, name: meId };
-        const acct = HHOS.account; const I = window.HHOS_I18N;
+        const acct = HHOS.account; const I = window.HHOS_I18N; const T = ui.tr;
         const roleLabel = acct ? ({ admin: 'Admin', member: 'Member', viewer: 'Viewer (read-only)' }[acct.role] || acct.role) : admin ? 'Admin (demo)' : 'Member (demo)';
         const unread = HHOS.notifs ? HHOS.notifs.unread() : 0;
-        el.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
-          <div class="stack">
-          <div class="card"><div class="card-head"><h2>Your profile</h2><button class="btn sm" id="editme">Edit profile</button></div>
+        const avail = SECTIONS.filter((s) => s.g === 'me' || admin);
+        const cur = avail.find((s) => s.k === (ctx.params && ctx.params.id)) || avail[0];
+        const link = (s) => `<a href="#settings/${s.k}" class="${s === cur ? 'on' : ''}"${s === cur ? ' aria-current="page"' : ''}>${s.k === 'me' ? ui.avatar(meId) : ui.icon(s.icon, 16)}<span>${e(T(s.en, s.ko))}</span></a>`;
+        const rail = `<nav class="set-rail" aria-label="${e(T('Settings sections', '설정 항목'))}" data-no-i18n>
+          <div class="set-grp"><div class="set-gl">${e(T('Personal', '개인'))}<small>${e(T('Only for you', '나에게만 적용'))}</small></div>${avail.filter((s) => s.g === 'me').map(link).join('')}</div>
+          ${admin ? `<div class="set-grp adm"><div class="set-gl">${ui.icon('roles', 14)}${e(T('Company admin', '회사 관리'))}<small>${e(T('Only admins see this. Changes apply to everyone.', '관리자만 봅니다. 모두에게 적용됩니다.'))}</small></div>${avail.filter((s) => s.g === 'admin').map(link).join('')}</div>` : ''}
+        </nav>`;
+        const SEC = {
+          me: () => `<div class="card"><div class="card-head"><h2>Your profile</h2><button class="btn sm" id="editme">Edit profile</button></div>
             <div class="row" style="flex-wrap:nowrap;gap:12px">${ui.avatar(meId, 'lg')}<div><b>${e(mine.name)}${mine.ko ? ' ' + e(mine.ko) : ''}</b><div class="small muted">${e(mine.role || 'No job title yet')}</div><div class="small muted">${acct ? e(acct.email) + ' · ' : ''}${e(roleLabel)}</div></div></div>
             <p class="small muted" style="margin-bottom:0">${admin ? 'As an admin you can change anything in the OS and manage the team.' : 'You can change your own work. To give a task to someone else, assign it and they will be asked to accept. Admins can change anything.'}</p></div>
           ${acct ? `<div class="card" id="signin-card"><div class="card-head"><h2>Your sign-in</h2></div>
-            <div class="set-sign"><div><span class="small muted">${e(ui.tr('Signed in as', '로그인 계정'))}</span><b data-no-i18n>${e(acct.email)}</b></div>
+            <div class="set-sign"><div><span class="small muted">${e(T('Signed in as', '로그인 계정'))}</span><b data-no-i18n>${e(acct.email)}</b></div>
               <div class="row"><button class="btn" id="chem">${ui.icon('mail', 15)}<span>Change sign-in email</span></button><button class="btn" data-signout>${ui.icon('logout', 15)}<span>Sign out</span></button></div></div>
-            <div id="otherem"></div></div>` : ''}
-          <div class="card"><h2>Preferences</h2>
-            <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+            <div id="otherem"></div></div>` : ''}`,
+          display: () => `<div class="card"><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
               <div class="field"><label>Language</label><select id="lang" data-no-i18n><option value="en">English</option><option value="ko"${I && I.lang === 'ko' ? ' selected' : ''}>한국어</option></select></div>
               <div class="field"><label>Theme</label><select id="theme">${[['', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<option value="${v}"${theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-            </div>
-            <p class="small muted" style="margin-bottom:0" data-no-i18n>${I && I.lang === 'ko' ? `누군가 일을 맡기거나, 작업을 요청하거나, 나를 언급하거나, 내 작업에 댓글을 달거나 바꾸면 종 아이콘과 <a href="#inbox">받은 알림</a>${unread ? ` (안 읽음 ${unread})` : ''}에 표시됩니다.` : `Notifications appear in the bell and your <a href="#inbox">Inbox</a>${unread ? ` (${unread} unread)` : ''}: when someone assigns you work, asks you to take a task, mentions you, comments on or changes your work.`}</p></div>
-          <div id="tour-card"></div>
-          <div id="asst-card"></div>
-          <div id="gcal-card"></div>
-          <div id="ai-card"></div>
-          <div class="card"><div class="card-head"><h2>Team</h2>${admin ? `<button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button>` : ''}</div>
-            <p class="small muted" style="margin-top:0">Everyone who can be assigned work. ${admin ? 'Add member creates the person and, with an email, lets them sign in.' : 'Ask an admin to add someone.'}</p>
-            <div class="set-ppl">${ppl.map((p) => `<div class="set-p ${admin || p.id === meId ? 'click' : ''}" data-p="${e(p.id)}"${admin || p.id === meId ? ' role="button" tabindex="0"' : ''}>${ui.avatar(p.id)}<div><b>${e(p.name)}${p.ko ? ` <span class="muted" style="font-weight:500">${e(p.ko)}</span>` : ''}${p.id === meId ? ` <span class="pill">${e(ui.tr('you', '나'))}</span>` : ''}</b><span>${e(p.role || '')}</span>${p.note ? `<small>${e(p.note)}</small>` : ''}</div></div>`).join('')}</div></div>
-          ${HHOS.teams.enabled ? `<div class="card"><div class="card-head"><h2>Teams</h2>${admin ? `<button class="btn sm" id="addt">${ui.icon('plus', 14)} New team</button>` : ''}</div>
+            </div><p class="small muted" style="margin-bottom:0">${e(T('The 한/EN button in the top bar switches language too. Both are saved in this browser.', '위쪽의 한/EN 버튼으로도 언어를 바꿀 수 있습니다. 둘 다 이 브라우저에 저장됩니다.'))}</p></div>`,
+          alerts: () => `<div class="card"><div class="card-head"><h2>${e(T('In the OS', 'OS 안에서'))}</h2><a class="btn sm" href="#inbox">${e(T('Open Inbox', '받은 알림 열기'))}${unread ? ` <span class="pill">${unread}</span>` : ''}</a></div>
+            <p class="small muted" style="margin:0" data-no-i18n>${e(T('The bell and your Inbox show when someone assigns you work, asks you to take a task, mentions you, or comments on or changes your work. These are always on.', '누군가 일을 맡기거나, 작업을 요청하거나, 나를 언급하거나, 내 작업에 댓글을 달거나 바꾸면 종 아이콘과 받은 알림에 표시됩니다. 항상 켜져 있습니다.'))}</p></div>
+            <div class="card" id="alerts-card" data-alerts></div>`,
+          assistant: () => '<div id="asst-card"></div>',
+          calendar: () => '<div id="gcal-card"></div>',
+          learn: () => `<div id="tour-card"></div>
+            <div class="card"><div class="card-head"><h2>${e(T('Tutorials', '튜토리얼'))}</h2><a class="btn sm" href="#learn">${e(T('Open tutorials', '튜토리얼 열기'))}</a></div>
+            <p class="small muted" style="margin:0">${e(T('Hands-on practice in the real screens: CRM, goals, projects and your assistant. Nothing you do there is saved.', '실제 화면에서 직접 해 보는 연습입니다: CRM, 목표, 프로젝트, 내 비서. 연습한 내용은 저장되지 않습니다.'))}</p></div>`,
+          people: () => `<div class="card"><div class="card-head"><h2>Team</h2><button class="btn sm primary" id="addm">${ui.icon('plus', 14)} Add member</button></div>
+            <p class="small muted" style="margin-top:0">Everyone who can be assigned work. Add member creates the person and, with an email, lets them sign in.</p>
+            <div class="set-ppl">${ppl.map((p) => `<div class="set-p click" data-p="${e(p.id)}" role="button" tabindex="0">${ui.avatar(p.id)}<div><b>${e(p.name)}${p.ko ? ` <span class="muted" style="font-weight:500">${e(p.ko)}</span>` : ''}${p.id === meId ? ` <span class="pill">${e(T('you', '나'))}</span>` : ''}</b><span>${e(p.role || '')}</span>${p.note ? `<small>${e(p.note)}</small>` : ''}</div></div>`).join('')}</div></div>
+          ${store.mode === 'supabase' ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2><button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button></div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : `<div class="card" id="access"><h2>Sign-in access</h2><p class="small muted" style="margin:0">${e(T('Demo mode: sign-in access is set up once Supabase is connected.', '데모 모드: Supabase를 연결하면 로그인 권한을 설정할 수 있습니다.'))}</p></div>`}
+          ${HHOS.teams.enabled ? `<div class="card"><div class="card-head"><h2>Teams</h2><button class="btn sm" id="addt">${ui.icon('plus', 14)} New team</button></div>
             <p class="small muted" style="margin-top:0">A team groups people with their projects, goals and tasks. Home's Team view shows only your team's work. Someone can be on more than one team.</p>
-            ${tms.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Team</th><th>People</th><th>Lead</th><th>Projects</th><th>Objectives</th></tr></thead><tbody>${tms.map((t) => `<tr class="${admin ? 'click' : ''}" data-t="${e(t.id)}"><td>${HHOS.teams.pill(t.id)}${(t.members || []).includes(meId) ? ' <span class="pill">you</span>' : ''}</td><td><span class="row" style="gap:2px;flex-wrap:wrap">${(t.members || []).map((m) => ui.avatar(m)).join('') || '<span class="muted small">Nobody yet</span>'}</span></td><td class="small">${t.lead ? e(ui.personName(t.lead, true)) : '–'}</td><td class="small">${store.list('projects').filter((x) => x.teamId === t.id).length}</td><td class="small">${store.list('goals').filter((x) => x.teamId === t.id).length}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">No teams yet.${admin ? ' Create one, for example Executive, Sales, Operations or Marketing.' : ' An admin can create them.'}</div>`}</div>` : ''}
-          <div class="card"><div class="card-head"><h2>Checklists</h2><a class="btn sm" href="#playbooks">${admin ? 'Edit checklists' : 'See checklists'}</a></div>
-            <p class="small muted" style="margin:0">New account set-up and Month-end close start by themselves and give each step to its owner. ${admin ? 'Change the steps, owners, days and stand-ins here.' : 'Admins change the steps and owners.'}</p></div>
-          ${store.mode === 'supabase' && admin ? `<div class="card" id="access"><div class="card-head"><h2>Sign-in access</h2><button class="btn sm" id="adda">${ui.icon('plus', 14)} Give access</button></div><p class="small muted" style="margin-top:0">People sign in with Google or a code sent to their email. Only addresses listed here get in. Members change their own work and ask before giving work to others; admins can change anything; viewers only read.</p><div id="mlist" class="muted small">Loading…</div></div>` : ''}
-          ${admin ? `<div class="card"><h2>Data</h2>
+            ${tms.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Team</th><th>People</th><th>Lead</th><th>Projects</th><th>Objectives</th></tr></thead><tbody>${tms.map((t) => `<tr class="click" data-t="${e(t.id)}"><td>${HHOS.teams.pill(t.id)}${(t.members || []).includes(meId) ? ' <span class="pill">you</span>' : ''}</td><td><span class="row" style="gap:2px;flex-wrap:wrap">${(t.members || []).map((m) => ui.avatar(m)).join('') || '<span class="muted small">Nobody yet</span>'}</span></td><td class="small">${t.lead ? e(ui.personName(t.lead, true)) : '–'}</td><td class="small">${store.list('projects').filter((x) => x.teamId === t.id).length}</td><td class="small">${store.list('goals').filter((x) => x.teamId === t.id).length}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No teams yet. Create one, for example Executive, Sales, Operations or Marketing.</div>'}</div>` : ''}
+          <div class="card"><div class="card-head"><h2>${e(T('Roles and duties', '역할과 책임'))}</h2><a class="btn sm" href="#roles">${e(T('Edit roles', '역할 편집'))}</a></div>
+            <p class="small muted" style="margin:0">${e(T('Who signs off, does, is asked and is told for each piece of work. Changed people are notified.', '업무마다 누가 승인하고, 하고, 먼저 묻고, 나중에 알리는지 정합니다. 바뀐 사람에게 알림이 갑니다.'))}</p></div>`,
+          checklists: () => `<div class="card"><div class="card-head"><h2>Checklists</h2><a class="btn sm" href="#playbooks">Edit checklists</a></div>
+            <p class="small muted" style="margin:0">New account set-up and Month-end close start by themselves and give each step to its owner. Change the steps, owners, days and stand-ins here.</p></div>`,
+          ai: () => '<div id="ai-card"></div>',
+          sync: () => '<div id="gcal-card"></div>',
+          data: () => `<div class="card"><h2>Data</h2>
             <p>${store.mode === 'supabase' ? '<span class="pill ok">Shared</span> Connected to Supabase. Everyone signed in sees the same data, live.' : '<span class="pill warn">Demo mode</span> Data is saved in this browser only. Nobody else sees it, and clearing the browser deletes it. Connect Supabase to share it with the team (see README in the repo).'}</p>
             <p class="small muted">${total} records saved.</p>
             <div class="row"><button class="btn" id="sample">Load sample data</button><button class="btn" id="export">Download backup (JSON)</button><label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="import" accept="application/json" hidden></label></div>
-            <p class="small muted">Sample data only fills sections that are empty. Restore merges records by id. Download a backup before deleting anything.</p>
-            <details class="more" style="margin-top:16px"><summary>Delete one section</summary>
+            <p class="small muted" style="margin-bottom:0">Sample data only fills sections that are empty. Restore merges records by id. Download a backup before deleting anything.</p></div>
+            <div class="card set-danger"><h2>${e(T('Delete and reset', '삭제와 초기화'))}</h2>
+            <details class="more" style="margin-top:0"><summary>Delete one section</summary>
             <p class="small muted">People and sign-in access are never deleted here. Deleting cannot be undone.</p>
             <div class="scroll"><table class="tbl"><tbody>${groups().map((g, i) => `<tr><td><b>${e(g.label)}</b><div class="small muted">${e(g.note)}</div></td><td class="small muted" style="text-align:right;white-space:nowrap">${g.count} record${g.count === 1 ? '' : 's'}</td><td style="text-align:right"><button class="btn sm danger" data-del="${i}" ${g.count ? '' : 'disabled'}>Delete</button></td></tr>`).join('')}</tbody></table></div></details>
-            <div class="row" style="margin-top:16px;padding:12px;border-radius:var(--radius);background:var(--warn-soft)"><span style="flex:1;min-width:220px"><b>Reset and load sample data</b><br><span class="small">Clears all work in every section above, keeps people and sign-in access, then loads the sample company so you can demo or onboard someone.</span></span><button class="btn danger" id="reset">Reset and load sample</button></div></div>
-          ` : ''}
-          </div>`;
+            <div class="row" style="margin-top:16px;padding:12px;border-radius:var(--radius);background:var(--warn-soft)"><span style="flex:1;min-width:220px"><b>Reset and load sample data</b><br><span class="small">Clears all work in every section above, keeps people and sign-in access, then loads the sample company so you can demo or onboard someone.</span></span><button class="btn danger" id="reset">Reset and load sample</button></div></div>`,
+        };
+        el.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
+          <div class="set-shell">${rail}
+            <section class="set-body" data-sec="${cur.k}" aria-label="${e(T(cur.en, cur.ko))}">
+              <div class="set-h">${ONE_CARD.includes(cur.k) ? '' : `<h2 id="set-h" data-no-i18n>${e(T(cur.en, cur.ko))}</h2>`}${cur.g === 'admin' ? `<span class="set-scope admin" data-no-i18n>${ui.icon('users', 13)}${e(T('Applies to everyone', '모두에게 적용'))}</span>` : ''}</div>
+              <div class="stack">${SEC[cur.k]()}</div>
+            </section></div>`;
         const on = (sel, ev, fn) => { const x = el.querySelector(sel); if (x) x[ev] = fn; };
         if (window.HHOS_TOUR) window.HHOS_TOUR.mountSettings(el.querySelector('#tour-card'));
-        if (window.HHOS_ASSISTANT) window.HHOS_ASSISTANT.mountSettings(el.querySelector('#asst-card'));
-        if (window.HHOS_GCAL) window.HHOS_GCAL.mountSettings(el.querySelector('#gcal-card'));
+        if (window.HHOS_ASSISTANT) window.HHOS_ASSISTANT.mountSettings(el.querySelector('#asst-card'), { alerts: false });
+        if (window.HHOS_REMIND) window.HHOS_REMIND.mountSettings(el.querySelector('#alerts-card'));
+        if (window.HHOS_GCAL) window.HHOS_GCAL.mountSettings(el.querySelector('#gcal-card'), { part: cur.k === 'sync' ? 'company' : 'me' });
         if (window.HHOS_AI) window.HHOS_AI.mountSettings(el.querySelector('#ai-card'));
         if (store.mode === 'supabase' && admin) drawMembers();
-        el.querySelectorAll('[data-p]').forEach((r) => (r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }));
+        el.querySelectorAll('[data-p]').forEach((r) => { r.onclick = () => { const p = ppl.find((x) => x.id === r.dataset.p); if (admin || p.id === meId) personModal(p); }; r.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); r.onclick(); } }; });
         on('#editme', 'onclick', () => personModal(HHOS.person(meId) || mine));
         on('#chem', 'onclick', () => HHOS.changeEmail());
         el.querySelectorAll('#signin-card [data-signout]').forEach((b) => (b.onclick = () => HHOS.signOut()));

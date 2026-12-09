@@ -1124,7 +1124,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
       renderNav();
     }));
     const set = document.querySelector('#setbtn');
-    if (set) { set.classList.toggle('on', r.id === 'settings'); if (r.id === 'settings') set.setAttribute('aria-current', 'page'); else set.removeAttribute('aria-current'); }
+    if (set) { const inSet = r.id === 'settings' || r.id === 'ai' || r.id === 'assistant'; set.classList.toggle('on', inSet); if (inSet) set.setAttribute('aria-current', 'page'); else set.removeAttribute('aria-current'); }
     const sel = document.querySelector('#me');
     if (sel) sel.innerHTML = personOptions(me());
   }
@@ -1339,7 +1339,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
             } else {
               const list = await members.list();
               const admins = [...new Set(list.filter((m) => m.role === 'admin' && m.active).map((m) => m.person_id))];
-              admins.forEach((to) => notify(to, { type: 'request', text: personName(me(), true) + tr(' asks to sign in with ' + email + '. Add it under Settings, Sign-in access.', '님이 ' + email + ' 주소로 로그인하게 해 달라고 요청했습니다. 설정의 로그인 권한에서 추가하세요.'), link: { href: 'settings' } }));
+              admins.forEach((to) => notify(to, { type: 'request', text: personName(me(), true) + tr(' asks to sign in with ' + email + '. Add it under Settings, Sign-in access.', '님이 ' + email + ' 주소로 로그인하게 해 달라고 요청했습니다. 설정의 로그인 권한에서 추가하세요.'), link: { href: 'settings/people' } }));
               toast(admins.length ? tr('Request sent to your admins', '관리자에게 요청을 보냈습니다') : tr('No admin found to ask', '요청할 관리자가 없습니다'), admins.length ? '' : 'bad');
               ui0.close();
             }

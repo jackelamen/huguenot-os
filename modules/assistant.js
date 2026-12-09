@@ -232,14 +232,16 @@
   }
 
   // ---------------------------------------------------------------- Settings card
-  function mountSettings(el) {
+  /** opts.alerts === false leaves out the reminder and meeting alert switches (Settings shows them under Notifications). */
+  function mountSettings(el, opts) {
     if (!el) return; css();
+    const alerts = !(opts && opts.alerts === false);
     const draw = () => {
       if (!el.isConnected && state.loaded) { subs.delete(draw); return; }
       const s = soul(); const n = state.memories.length;
       el.innerHTML = `<div class="card"><div class="card-head"><h2>${e(tr('My assistant', '내 비서'))}</h2><a class="btn sm" href="#assistant">${e(tr('Open', '열기'))}</a></div>
-        <div class="asst-set">${mono(36)}<p><b>${e(s.name)}</b> · ${e(n ? tr(n + (n === 1 ? ' memory' : ' memories'), '기억 ' + n + '개') : tr('No memories yet', '아직 기억 없음'))}<br>${e(tr('Its name, voice and memory are private to you.', '이름, 말투, 기억은 나만 볼 수 있습니다.'))}</p></div><div data-alerts></div></div>`;
-      if (window.HHOS_REMIND) window.HHOS_REMIND.mountSettings(el.querySelector('[data-alerts]'));
+        <div class="asst-set">${mono(36)}<p><b>${e(s.name)}</b> · ${e(n ? tr(n + (n === 1 ? ' memory' : ' memories'), '기억 ' + n + '개') : tr('No memories yet', '아직 기억 없음'))}<br>${e(tr('Its name, voice and memory are private to you.', '이름, 말투, 기억은 나만 볼 수 있습니다.'))}</p></div>${alerts ? '<div data-alerts></div>' : ''}</div>`;
+      if (alerts && window.HHOS_REMIND) window.HHOS_REMIND.mountSettings(el.querySelector('[data-alerts]'));
     };
     subs.add(draw); load().then(draw); draw();
   }
@@ -254,7 +256,7 @@
       const tones = P ? Object.entries(P.TONES) : []; const langs = P ? Object.entries(P.LANGS) : [];
       const ta = (name, label, hint) => `<div class="field wide"><label for="as-${name}">${e(label)}</label><textarea id="as-${name}" name="${name}" maxlength="600">${e(d[name] || '')}</textarea>${hint ? `<small class="muted">${e(hint)}</small>` : ''}</div>`;
       const mems = state.memories.map((m) => `<li data-id="${e(m.id)}">${editing === m.id ? `<input type="text" maxlength="300" value="${e(m.text)}" data-edit aria-label="${e(tr('Memory', '기억'))}">` : `<span class="t">${e(m.text)}</span>`}<span class="m">${e(m.source === 'chat' ? tr('From a conversation', '대화에서 저장') : tr('Added by you', '직접 추가'))} · ${e(U().timeAgo(m.at))}</span><span class="a">${editing === m.id ? `<button class="btn sm primary" data-save>${e(tr('Save', '저장'))}</button><button class="btn sm ghost" data-cancel>${e(tr('Cancel', '취소'))}</button>` : `<button class="btn ghost icon" data-ed aria-label="${e(tr('Edit', '수정'))}">${U().icon('edit', 15)}</button><button class="btn ghost icon" data-rm aria-label="${e(tr('Delete', '삭제'))}">${U().icon('trash', 15)}</button>`}</span></li>`).join('');
-      el.innerHTML = `<div class="asst-page"><div class="page-head"><div><a href="#settings" class="small muted" style="text-decoration:none">${e(tr('Settings', '설정'))}</a><h1>${e(tr('My assistant', '내 비서'))}</h1><p>${e(tr('Your own assistant in the Ask panel. Shape who it is here, and see everything it remembers about you.', '질문 창에 있는 나만의 비서입니다. 어떤 비서인지 정하고, 나에 대해 기억하는 모든 것을 여기서 확인하세요.'))}</p></div><button class="btn primary" data-ask>${U().icon('spark', 15)}<span>${e(tr('Talk to ' + s.name, s.name + '에게 말하기'))}</span></button></div>
+      el.innerHTML = `<div class="asst-page"><div class="page-head"><div><a href="#settings/assistant" class="small muted" style="text-decoration:none">${e(tr('Settings', '설정'))}</a><h1>${e(tr('My assistant', '내 비서'))}</h1><p>${e(tr('Your own assistant in the Ask panel. Shape who it is here, and see everything it remembers about you.', '질문 창에 있는 나만의 비서입니다. 어떤 비서인지 정하고, 나에 대해 기억하는 모든 것을 여기서 확인하세요.'))}</p></div><button class="btn primary" data-ask>${U().icon('spark', 15)}<span>${e(tr('Talk to ' + s.name, s.name + '에게 말하기'))}</span></button></div>
         ${state.error ? `<div class="asst-private" style="background:var(--warn-soft)">${U().icon('flag', 15)}<span>${e(notReady())}</span></div>` : ''}
         <div class="asst-grid">
           <form class="card" data-soul><div class="card-head"><h2>${e(tr('Soul', '성격과 말투'))}</h2></div>
