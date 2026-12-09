@@ -130,7 +130,7 @@ export function plan({ rows, members, settings, today }) {
       const c = contacts[r.person]; if (!c || !c.reminders) return;
       const time = isTime(r.time) ? r.time : '09:00';
       push({ key: 'r_' + r.id, cal: 'personal', summary: clip(L('Reminder: ', '알림: ') + (r.text || ''), 200),
-        description: L('Set in the Huguenot OS. Open: ', '휴게노 OS에서 설정한 알림입니다. 열기: ') + link('home'),
+        description: L('Set in the Huguenot OS. Open: ', '위그노 OS에서 설정한 알림입니다. 열기: ') + link('home'),
         start: r.date + 'T' + time + ':00', end: addMinutes(r.date, time, 15), guests: [c.email], popup: 0, private: true });
     });
     // Older reminders made as tasks (task.reminder = true): all-day on the due date, for the assignee.
